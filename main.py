@@ -47,6 +47,8 @@ import themes
 import updater
 import explanations as EX
 import skills as SK
+import wrapped as WR
+import wrapped_ui as WRUI
 
 APP_TITLE = "Holly's Chess Analyzer"
 APP_VERSION = updater.APP_VERSION
@@ -5132,10 +5134,15 @@ class LibraryDialog(QDialog):
         "knight": "wN",
     }
 
-    def __init__(self, lib: LIB.GameLibrary, parent=None):
+    def __init__(self, lib: LIB.GameLibrary, parent=None, wrapped_store=None):
         super().__init__(parent)
         self.lib = lib
         self.main_win = parent
+        self.wrapped_store = (
+            wrapped_store
+            if wrapped_store is not None
+            else (getattr(parent, "wrapped_store", None) if parent else None)
+        )
         self.selected_id = None
         self.setWindowTitle(f"{APP_TITLE} — Saved Games Library")
         self.resize(1160, 640)
@@ -5202,38 +5209,59 @@ class LibraryDialog(QDialog):
                 f"QFrame#BrilCard {{ background:#262626; border:1px solid #444; border-left:3px solid {self.BRIL_COLOR}; border-radius:4px; padding:4px 8px; }}"
             )
             cl = QVBoxLayout(card)
-            cl.setContentsMargins(6, 4, 6, 4)
+            cl.setContentsMargins(6, 6, 6, 6)
             cl.setSpacing(2)
-            hdr = QHBoxLayout()
-            hdr.setContentsMargins(0, 0, 0, 0)
-            hdr.setSpacing(6)
+            cl.setAlignment(Qt.AlignCenter)
             ic_lbl = QLabel()
             ic_lbl.setStyleSheet("border:none; background:transparent; padding:0px;")
-            ic_lbl.setFixedSize(22, 22)
+            ic_lbl.setFixedSize(26, 26)
             ic_lbl.setAlignment(Qt.AlignCenter)
             ic_pm = None
             if key == "underpromotion":
-                ic_pm = icons.pixmap_for_key("!!", 20)
+                ic_pm = icons.pixmap_for_key("!!", 22)
             else:
                 p_path = inkwell_pieces.get(self._SAC_PIECE_KEYS.get(key, ""), "")
                 if p_path and os.path.exists(p_path):
                     raw_pm = QPixmap(p_path)
                     if not raw_pm.isNull():
-                        ic_pm = raw_pm.scaled(22, 22, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+                        ic_pm = raw_pm.scaled(24, 24, Qt.KeepAspectRatio, Qt.SmoothTransformation)
             if ic_pm is not None:
                 ic_lbl.setPixmap(ic_pm)
-                hdr.addWidget(ic_lbl)
+                cl.addWidget(ic_lbl, 0, Qt.AlignHCenter)
             t_lbl = QLabel(title)
+            t_lbl.setAlignment(Qt.AlignCenter)
             t_lbl.setStyleSheet("font-size:11px; color:#ccc; border:none; padding:0px;")
-            hdr.addWidget(t_lbl, 1)
+            cl.addWidget(t_lbl, 0, Qt.AlignHCenter)
             v_lbl = QLabel("0")
-            v_lbl.setStyleSheet(f"font-size:15px; font-weight:bold; color:{self.BRIL_COLOR}; border:none; padding:0px;")
-            cl.addLayout(hdr)
-            cl.addWidget(v_lbl)
+            v_lbl.setAlignment(Qt.AlignCenter)
+            v_lbl.setStyleSheet(f"font-size:16px; font-weight:bold; color:{self.BRIL_COLOR}; border:none; padding:0px;")
+            cl.addWidget(v_lbl, 0, Qt.AlignHCenter)
             cards_row.addWidget(card, 1)
             self.cat_labels[key] = v_lbl
         bp_lay.addLayout(cards_row)
         lay.addWidget(self.bril_panel)
+
+        # ---- Chess Wrapped & Hidden Library Bar ----
+        self.wrapped_panel = QFrame()
+        self.wrapped_panel.setObjectName("WrappedBanner")
+        wp_lay = QHBoxLayout(self.wrapped_panel)
+        wp_lay.setContentsMargins(10, 6, 10, 6)
+        wp_lay.setSpacing(8)
+        self.wrapped_banner_lbl = QLabel()
+        self.wrapped_banner_lbl.setTextFormat(Qt.RichText)
+        wp_lay.addWidget(self.wrapped_banner_lbl, 1)
+        self.btn_wrapped_open = QPushButton("🎄 Open Wrapped ✨")
+        self.btn_wrapped_open.clicked.connect(self.open_wrapped_showcase)
+        wp_lay.addWidget(self.btn_wrapped_open)
+        self.btn_wrapped_past = QPushButton("Past Wraps…")
+        self.btn_wrapped_past.clicked.connect(self.open_past_wraps)
+        wp_lay.addWidget(self.btn_wrapped_past)
+        self.btn_wrapped_manage = QPushButton("Manage Wrapped…")
+        self.btn_wrapped_manage.clicked.connect(self.open_wrapped_manager)
+        wp_lay.addWidget(self.btn_wrapped_manage)
+        lay.addWidget(self.wrapped_panel)
+        if self.wrapped_store is None:
+            self.wrapped_panel.setVisible(False)
 
         self.table = QTableWidget(0, len(self.COLS))
         self.table.setHorizontalHeaderLabels(self.COLS)
@@ -5274,6 +5302,7 @@ class LibraryDialog(QDialog):
         lay.addLayout(btns)
         QShortcut(QKeySequence(Qt.Key_F2), self, activated=self.rename_selected)
         self.refresh()
+        self._refresh_wrapped_banner()
 
     def _current_username(self) -> str:
         if self.main_win and getattr(self.main_win, "settings", None):
@@ -5466,6 +5495,75 @@ class LibraryDialog(QDialog):
             self.reject()
             self.main_win.load_path(p)
 
+    def _refresh_wrapped_banner(self):
+        ws = self.wrapped_store
+        if ws is None or not hasattr(self, "wrapped_panel"):
+            return
+        ws.ensure_year_rollover()
+        yr = time.localtime().tm_year
+        hid_n = len(ws.list_hidden_games(yr))
+        past = ws.list_past_wraps()
+        enabled = ws.is_enabled()
+        season = WR.is_wrapped_season()
+        if season:
+            self.wrapped_panel.setStyleSheet(
+                "QFrame#WrappedBanner { background: qlineargradient(x1:0,y1:0,x2:1,y2:0, stop:0 #0b2b1d, stop:1 #2b1218); "
+                "border:1px solid #d4af37; border-radius:4px; }"
+            )
+            state_tag = "" if enabled else " <i>(collection paused)</i>"
+            self.wrapped_banner_lbl.setText(
+                f"🎄 <b>{yr} Chess Wrapped is here!</b>{state_tag} "
+                f"&nbsp;·&nbsp; {hid_n} game(s) tracked &nbsp;·&nbsp; {len(past)} past wrap(s)"
+            )
+            self.btn_wrapped_open.setVisible(True)
+            self.btn_wrapped_open.setText(f"🎄 Open {yr} Wrapped ✨")
+            self.btn_wrapped_open.setStyleSheet(
+                "background:#15803d; color:#ffffff; font-weight:bold; padding:4px 12px; border-radius:4px;"
+            )
+        else:
+            self.wrapped_panel.setStyleSheet(
+                "QFrame#WrappedBanner { background:#1f1f1f; border:1px solid #3c3c3c; border-radius:4px; }"
+            )
+            st_str = "Enabled" if enabled else "Disabled"
+            self.wrapped_banner_lbl.setText(
+                f"❄ <b>Chess Wrapped ({st_str})</b> &nbsp;·&nbsp; {hid_n} game(s) in {yr} hidden library "
+                f"&nbsp;·&nbsp; Unlocks every Christmas season (Past Wraps: {len(past)})"
+            )
+            self.btn_wrapped_open.setVisible(False)
+        self.btn_wrapped_past.setVisible(len(past) > 0)
+
+    def open_wrapped_showcase(self, year=None):
+        if self.wrapped_store is None:
+            return
+        d = WRUI.WrappedDialog(
+            self.wrapped_store,
+            initial_year=year,
+            lib=self.lib,
+            player_name=self._current_username(),
+            parent=self,
+        )
+        d.exec()
+        self._refresh_wrapped_banner()
+
+    def open_past_wraps(self):
+        if self.wrapped_store is None:
+            return
+        past = self.wrapped_store.list_past_wraps()
+        init_yr = past[0]["year"] if past else None
+        self.open_wrapped_showcase(year=init_yr)
+
+    def open_wrapped_manager(self):
+        if self.wrapped_store is None:
+            return
+        d = WRUI.WrappedManagerDialog(
+            self.wrapped_store,
+            lib=self.lib,
+            player_name=self._current_username(),
+            parent=self,
+        )
+        d.exec()
+        self._refresh_wrapped_banner()
+
 
 def parse_input(text):
     """Return list of chess.pgn.Game from PGN text or a single FEN."""
@@ -5587,6 +5685,7 @@ class MainWindow(QMainWindow):
         self.holder = EngineHolder()
         self.library = LIB.GameLibrary()
         self.skills_store = SK.SkillsStore()
+        self.wrapped_store = WR.WrappedStore()
         self.book = None
         self.games, self.game, self.results = [], None, []
         self.jobs, self.job = [], None
@@ -5879,6 +5978,7 @@ class MainWindow(QMainWindow):
                 QTimer.singleShot(1400, self.check_prerelease_auto_update)
             elif self.settings.auto_update:
                 QTimer.singleShot(1400, lambda: self.check_updates(silent=True))
+            QTimer.singleShot(1800, self._check_wrapped_season_notice)
 
     # ------------------------------------------------------------ loading
     def ensure_book(self):
@@ -6269,6 +6369,7 @@ class MainWindow(QMainWindow):
         if ok:
             self._analyzed_game_this_session = True
             claimed_res = self._ensure_and_claim_game_skills(job)
+            self._record_game_for_wrapped(job)
         self.refresh_combo(job)
         if job is self.job:
             self.progress.setVisible(any(j.running for j in self.jobs))
@@ -6540,7 +6641,7 @@ class MainWindow(QMainWindow):
         self.status.setText(f"Saved '{name}' to library (#{gid}).")
 
     def open_library(self):
-        d = LibraryDialog(self.library, self)
+        d = LibraryDialog(self.library, self, wrapped_store=self.wrapped_store)
         if d.exec() and d.selected_id is not None:
             self.load_from_library(d.selected_id)
 
@@ -8955,6 +9056,69 @@ class MainWindow(QMainWindow):
             self._ensure_and_claim_game_skills(self.job)
         d = SkillsDialog(self.skills_store, self, initial_category=cat)
         d.exec()
+
+    def _record_game_for_wrapped(self, job) -> None:
+        if not job or not job.game or not job.results or not getattr(self, "wrapped_store", None):
+            return
+        try:
+            uc = None
+            h = job.game.headers
+            mc = self.settings.matched_color(h)
+            if mc == chess.WHITE:
+                uc = "white"
+            elif mc == chess.BLACK:
+                uc = "black"
+            elif self.settings.side in ("white", "black"):
+                uc = self.settings.side
+            elif getattr(self, "board", None) and self.board.flipped:
+                uc = "black"
+            self.wrapped_store.record_game(
+                job.game,
+                job.results,
+                settings=self.settings,
+                user_color=uc,
+                title=getattr(job, "title", None) or None,
+            )
+        except Exception:
+            pass
+
+    def open_wrapped(self, year=None):
+        d = WRUI.WrappedDialog(
+            self.wrapped_store,
+            initial_year=year,
+            lib=self.library,
+            player_name=(self.settings.player_name or "").strip(),
+            parent=self,
+        )
+        d.exec()
+
+    def _check_wrapped_season_notice(self):
+        try:
+            if not getattr(self, "wrapped_store", None):
+                return
+            self.wrapped_store.ensure_year_rollover()
+            if not WR.is_wrapped_season() or not self.wrapped_store.is_enabled():
+                return
+            yr = time.localtime().tm_year
+            if self.wrapped_store.get_last_prompted_year() >= yr:
+                return
+            games = self.wrapped_store.list_hidden_games(yr)
+            if not games:
+                return
+            self.wrapped_store.set_last_prompted_year(yr)
+            box = QMessageBox(self)
+            box.setWindowTitle(f"🎄 {yr} Chess Wrapped Ready!")
+            box.setText(
+                f"Happy Holidays! Your <b>{yr} Chess Wrapped</b> is unlocked with {len(games)} game(s) tracked."
+            )
+            box.setInformativeText("Would you like to open your animated Chess Wrapped recap now? (You can also open or manage it anytime from the Library tab.)")
+            btn_open = box.addButton("🎄 Open Wrapped ✨", QMessageBox.AcceptRole)
+            box.addButton("Later", QMessageBox.RejectRole)
+            box.exec()
+            if box.clickedButton() == btn_open:
+                self.open_wrapped(year=yr)
+        except Exception:
+            pass
 
     def open_settings(self):
         d = SettingsDialog(self.settings, self)
