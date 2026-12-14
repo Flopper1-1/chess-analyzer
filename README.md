@@ -6,7 +6,7 @@
 
   **Modern chess analysis workstation powered by Stockfish 19, Lichess opening classification, custom annotations, sound effects, and an in-app game library with advanced Brilliant (`!!`) tracking.**
 
-  ![Version](https://img.shields.io/badge/Version-v1.13.0-4caf50?style=for-the-badge)
+  ![Version](https://img.shields.io/badge/Version-v1.14.0-4caf50?style=for-the-badge)
   ![Platform](https://img.shields.io/badge/Platform-Windows%20.EXE-0078D6?style=for-the-badge)
   ![Engine](https://img.shields.io/badge/Stockfish-19%20Universal-d32f2f?style=for-the-badge)
   ![UI](https://img.shields.io/badge/GUI-PySide6-41cd52?style=for-the-badge)
@@ -38,7 +38,7 @@
   <tr>
     <td width="50%">
       <h3>🖥️ Standalone Windows Desktop App</h3>
-      Available as a standalone Windows executable (<code>Holly's Chess Analyzer.exe</code>) with zero external dependencies required.
+      Available as a standalone Windows executable (<code>Holly's Chess Analyzer.exe</code>) with zero external dependencies and unthrottled background Stockfish 19 analysis even when minimized.
     </td>
     <td width="50%">
       <h3>📈 Dynamic Evaluation &amp; Accuracy</h3>
@@ -47,22 +47,12 @@
   </tr>
   <tr>
     <td width="50%">
-      <h3>🏆 Skills &amp; Habits Progression</h3>
-      Demonstrate sound moves in game review to master <b>72 chess skills</b> across <b>Fundamentals, Openings, Tactics, Strategy, and Endgames</b>—complete with unlock prerequisite chains, in-game skill badges, move quick-jumps, and a dedicated progress dialog.
-    </td>
-    <td width="50%">
       <h3>💡 Move Explanations &amp; Live Routes</h3>
       Every analysed move displays board-aware explanations detailing forks, pins, skewers, hanging pieces, and stronger alternatives—plus interactive board dragging to test manual alternate routes with live Stockfish evaluation.
     </td>
-  </tr>
-  <tr>
     <td width="50%">
       <h3>🎨 Live Visual Theme Customizer</h3>
       Switch app icons, sound packs, board tiles, backgrounds, piece sets, and editable annotation styles with instant preview—all without re-analyzing the current game.
-    </td>
-    <td width="50%">
-      <h3>⚡ Unthrottled Background Queue</h3>
-      Windows PowerThrottling bypass ensures Stockfish 19 continues calculating at maximum CPU speed even when tabbed out or minimized.
     </td>
   </tr>
 </table>
@@ -100,7 +90,6 @@
 | <kbd>Ctrl</kbd> + <kbd>O</kbd> | Open PGN file |
 | <kbd>Ctrl</kbd> + <kbd>S</kbd> | Save analysed game to Library |
 | <kbd>Ctrl</kbd> + <kbd>L</kbd> | Open Saved Games Library |
-| <kbd>Ctrl</kbd> + <kbd>K</kbd> | Open Skills &amp; Habits Progress |
 
 ---
 
@@ -135,7 +124,6 @@ If you encounter an unexpected crash, error, or bug, please let us know:
 - [x] **Manual alternate routes with live annotation** — Explore branching what-if lines on the board with real-time Stockfish evaluation and instant move classification badges.
 - [ ] **Custom chess bots with live annotation** — Practice against configurable bot personalities and ELO tiers with live eval feedback and move analysis.
 - [x] **Move feedback** — Natural language explanations detailing why a move is a blunder, mistake, or best move (e.g. tactics, pins, forks, and hanging pieces).
-- [x] **Skills &amp; Habits progression system** — Track 72 chess skills across 5 categories with tier unlocks and game quick-jumps.
 - [x] **Advanced brilliant tracking** — Detailed breakdowns of brilliant (`!!`) moves, categorizing specific archetypes (Queen, Rook, Bishop, Knight sacrifices, and Underpromotions).
 - [x] **Fix brilliant tracking and best move route** — Improve multi-ply depth validation for brilliant move detection and ensure optimal continuity along the best move path.
 

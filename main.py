@@ -46,9 +46,6 @@ import library as LIB
 import themes
 import updater
 import explanations as EX
-import skills as SK
-import wrapped as WR
-import wrapped_ui as WRUI
 
 APP_TITLE = "Holly's Chess Analyzer"
 APP_VERSION = updater.APP_VERSION
@@ -219,7 +216,6 @@ DEFAULT_KEYBINDS = [
     ("open_pgn", "Open / Paste PGN", "Ctrl+O"),
     ("save_library", "Save to library", "Ctrl+S"),
     ("open_library", "Open library", "Ctrl+L"),
-    ("open_skills", "Open Skills progress", "Ctrl+K"),
 ]
 
 
@@ -3814,8 +3810,6 @@ class SettingsDialog(QDialog):
         )
         self.lenient = QCheckBox("Lenient brilliants (smaller sacrifices and near-best moves count)")
         self.lenient.setChecked(s.lenient_brilliant)
-        self.enable_skills = QCheckBox("Track Skills & Habits progression during game review")
-        self.enable_skills.setChecked(bool(getattr(s, "enable_skills", True)))
         self.preset = QComboBox()
         for t, d in self.PRESETS:
             self.preset.addItem(t, d)
@@ -3836,7 +3830,6 @@ class SettingsDialog(QDialog):
         f.addRow("Eval bar formula", self.eval_formula)
         f.addRow("Annotation system", self.annotation_system)
         f.addRow("", self.lenient)
-        f.addRow("", self.enable_skills)
         f.addRow("Preset", self.preset)
         f.addRow("Depth (slider)", srow)
         f.addRow("Threads", self.threads)
@@ -4152,7 +4145,6 @@ class SettingsDialog(QDialog):
             self.lenient.isChecked(),
             eval_formula=self.eval_formula.currentData(),
             annotation_system=self.annotation_system.currentData(),
-            enable_skills=self.enable_skills.isChecked(),
             auto_update=self.auto_update.isChecked(),
             auto_install_prereleases=self.auto_install_prereleases.isChecked(),
             app_icon=getattr(cur_s, "app_icon", "fluent"),
@@ -4181,844 +4173,6 @@ class SettingsDialog(QDialog):
             ui_opacity=getattr(cur_s, "ui_opacity", 100),
             smart_text_invert=getattr(cur_s, "smart_text_invert", ""),
         )
-
-
-_SKILL_CAT_COLORS = {
-    "All": "#38bdf8",
-    "Fundamentals": "#38bdf8",
-    "Openings": "#a78bfa",
-    "Tactics": "#f59e0b",
-    "Strategy": "#10b981",
-    "Endgames": "#f472b6",
-}
-_SKILL_ICON_CACHE = {}
-
-
-def _draw_skill_glyph(p: QPainter, sid: str, cat: str, s: float, fg: QColor):
-    """Draw a crisp antialiased geometric chess-skill motif inside `[0..s, 0..s]`."""
-    lw = max(1.35, s * 0.075)
-    pen = QPen(fg, lw, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)
-    p.setPen(pen)
-    p.setBrush(Qt.NoBrush)
-
-    def dot(cx, cy, r_f):
-        p.save()
-        p.setPen(Qt.NoPen)
-        p.setBrush(fg)
-        p.drawEllipse(QPointF(s * cx, s * cy), s * r_f, s * r_f)
-        p.restore()
-
-    def arrow_head(tx, ty, fx, fy, sz_f=0.11):
-        ang = math.atan2(ty - fy, tx - fx)
-        d = s * sz_f
-        p.save()
-        p.setPen(Qt.NoPen)
-        p.setBrush(fg)
-        p.drawPolygon(QPolygonF([
-            QPointF(s * tx, s * ty),
-            QPointF(s * tx - math.cos(ang - 0.55) * d, s * ty - math.sin(ang - 0.55) * d),
-            QPointF(s * tx - math.cos(ang + 0.55) * d, s * ty - math.sin(ang + 0.55) * d),
-        ]))
-        p.restore()
-
-    if sid in ("fork", "knight_fork", "royal_fork"):
-        p.drawLine(QPointF(s * 0.50, s * 0.80), QPointF(s * 0.50, s * 0.54))
-        p.drawLine(QPointF(s * 0.50, s * 0.54), QPointF(s * 0.27, s * 0.30))
-        p.drawLine(QPointF(s * 0.50, s * 0.54), QPointF(s * 0.73, s * 0.30))
-        arrow_head(0.25, 0.28, 0.50, 0.54, 0.13)
-        arrow_head(0.75, 0.28, 0.50, 0.54, 0.13)
-        dot(0.50, 0.78, 0.065)
-        if sid == "royal_fork":
-            p.drawLine(QPointF(s * 0.38, s * 0.20), QPointF(s * 0.62, s * 0.20))
-            dot(0.50, 0.15, 0.045)
-        elif sid == "knight_fork":
-            p.drawLine(QPointF(s * 0.36, s * 0.80), QPointF(s * 0.50, s * 0.80))
-    elif sid in ("pin", "absolute_pin", "exploits_pin", "attacking_pinned_piece"):
-        p.drawLine(QPointF(s * 0.22, s * 0.78), QPointF(s * 0.74, s * 0.26))
-        arrow_head(0.78, 0.22, 0.22, 0.78, 0.13)
-        p.drawEllipse(QPointF(s * 0.48, s * 0.52), s * 0.10, s * 0.10)
-        if sid == "absolute_pin":
-            p.drawLine(QPointF(s * 0.76, s * 0.15), QPointF(s * 0.76, s * 0.27))
-            p.drawLine(QPointF(s * 0.70, s * 0.20), QPointF(s * 0.82, s * 0.20))
-        elif sid in ("exploits_pin", "attacking_pinned_piece"):
-            p.drawLine(QPointF(s * 0.24, s * 0.52), QPointF(s * 0.36, s * 0.52))
-    elif sid == "skewer":
-        p.drawLine(QPointF(s * 0.20, s * 0.80), QPointF(s * 0.76, s * 0.24))
-        arrow_head(0.80, 0.20, 0.20, 0.80, 0.13)
-        p.save()
-        p.setBrush(fg)
-        p.drawPolygon(QPolygonF([
-            QPointF(s * 0.46, s * 0.42), QPointF(s * 0.58, s * 0.54),
-            QPointF(s * 0.46, s * 0.66), QPointF(s * 0.34, s * 0.54),
-        ]))
-        p.restore()
-        dot(0.76, 0.24, 0.06)
-    elif sid in ("discovered_attack", "discovered_check", "double_check"):
-        dash_pen = QPen(fg, lw, Qt.DashLine, Qt.RoundCap)
-        p.setPen(dash_pen)
-        p.drawLine(QPointF(s * 0.34, s * 0.80), QPointF(s * 0.34, s * 0.24))
-        p.setPen(pen)
-        arrow_head(0.34, 0.20, 0.34, 0.80, 0.13)
-        path = QPainterPath()
-        path.moveTo(s * 0.36, s * 0.54)
-        path.quadTo(s * 0.58, s * 0.54, s * 0.74, s * 0.38)
-        p.drawPath(path)
-        arrow_head(0.77, 0.35, 0.58, 0.54, 0.12)
-        if sid == "double_check":
-            p.drawLine(QPointF(s * 0.74, s * 0.36), QPointF(s * 0.40, s * 0.22))
-    elif "sacrifice" in sid:
-        # 4-point brilliant star
-        star = QPolygonF([
-            QPointF(s * 0.50, s * 0.16), QPointF(s * 0.59, s * 0.41),
-            QPointF(s * 0.84, s * 0.50), QPointF(s * 0.59, s * 0.59),
-            QPointF(s * 0.50, s * 0.84), QPointF(s * 0.41, s * 0.59),
-            QPointF(s * 0.16, s * 0.50), QPointF(s * 0.41, s * 0.41),
-        ])
-        p.save()
-        fill = QColor(fg); fill.setAlpha(75)
-        p.setBrush(fill)
-        p.drawPolygon(star)
-        p.restore()
-        dot(0.75, 0.25, 0.045)
-    elif sid in ("promotion", "underpromotion"):
-        p.drawLine(QPointF(s * 0.24, s * 0.22), QPointF(s * 0.76, s * 0.22))
-        p.drawLine(QPointF(s * 0.50, s * 0.78), QPointF(s * 0.50, s * 0.34))
-        arrow_head(0.50, 0.28, 0.50, 0.78, 0.14)
-        if sid == "underpromotion":
-            p.drawLine(QPointF(s * 0.50, s * 0.56), QPointF(s * 0.70, s * 0.56))
-            dot(0.70, 0.56, 0.05)
-        else:
-            dot(0.50, 0.80, 0.065)
-    elif "book_move" in sid:
-        # Open book
-        p.drawRoundedRect(QRectF(s * 0.18, s * 0.28, s * 0.31, s * 0.48), 2.0, 2.0)
-        p.drawRoundedRect(QRectF(s * 0.51, s * 0.28, s * 0.31, s * 0.48), 2.0, 2.0)
-        cnt = 1 if "one" in sid else (2 if "two" in sid else (3 if "three" in sid else 4))
-        for i in range(cnt):
-            dot(0.30 + i * (0.40 / max(1, cnt - 1)) if cnt > 1 else 0.50, 0.19, 0.038)
-    elif sid in ("castle", "prevent_castling"):
-        # Battlement tower
-        p.drawLine(QPointF(s * 0.28, s * 0.78), QPointF(s * 0.72, s * 0.78))
-        p.drawRect(QRectF(s * 0.33, s * 0.38, s * 0.34, s * 0.40))
-        for fx in (0.31, 0.46, 0.61):
-            p.drawRect(QRectF(s * fx, s * 0.24, s * 0.08, s * 0.14))
-        if sid == "prevent_castling":
-            p.drawLine(QPointF(s * 0.20, s * 0.80), QPointF(s * 0.80, s * 0.20))
-    elif sid in ("check",):
-        bolt = QPolygonF([
-            QPointF(s * 0.56, s * 0.16), QPointF(s * 0.30, s * 0.52),
-            QPointF(s * 0.49, s * 0.52), QPointF(s * 0.42, s * 0.84),
-            QPointF(s * 0.70, s * 0.46), QPointF(s * 0.51, s * 0.46),
-        ])
-        p.save(); fill = QColor(fg); fill.setAlpha(80); p.setBrush(fill); p.drawPolygon(bolt); p.restore()
-    elif "mate" in sid and "defend" not in sid:
-        if sid == "backrank_mate":
-            p.drawLine(QPointF(s * 0.18, s * 0.24), QPointF(s * 0.82, s * 0.24))
-            p.drawLine(QPointF(s * 0.32, s * 0.78), QPointF(s * 0.32, s * 0.32))
-            arrow_head(0.32, 0.26, 0.32, 0.78, 0.13)
-            dot(0.66, 0.24, 0.07)
-        elif sid == "ladder_mate":
-            p.drawLine(QPointF(s * 0.18, s * 0.34), QPointF(s * 0.74, s * 0.34))
-            arrow_head(0.80, 0.34, 0.18, 0.34, 0.12)
-            p.drawLine(QPointF(s * 0.18, s * 0.58), QPointF(s * 0.74, s * 0.58))
-            arrow_head(0.80, 0.58, 0.18, 0.58, 0.12)
-        else:
-            crown = QPolygonF([
-                QPointF(s * 0.22, s * 0.72), QPointF(s * 0.20, s * 0.36),
-                QPointF(s * 0.38, s * 0.52), QPointF(s * 0.50, s * 0.26),
-                QPointF(s * 0.62, s * 0.52), QPointF(s * 0.80, s * 0.36),
-                QPointF(s * 0.78, s * 0.72),
-            ])
-            p.drawPolygon(crown)
-            p.drawLine(QPointF(s * 0.50, s * 0.15), QPointF(s * 0.50, s * 0.25))
-    elif sid in ("defend_piece", "defend_checkmate", "defend_tactic", "blocks_attack"):
-        sh = QPainterPath()
-        sh.moveTo(s * 0.50, s * 0.18)
-        sh.lineTo(s * 0.78, s * 0.29)
-        sh.quadTo(s * 0.78, s * 0.64, s * 0.50, s * 0.83)
-        sh.quadTo(s * 0.22, s * 0.64, s * 0.22, s * 0.29)
-        sh.closeSubpath()
-        p.drawPath(sh)
-        if sid == "blocks_attack":
-            p.drawLine(QPointF(s * 0.34, s * 0.50), QPointF(s * 0.66, s * 0.50))
-        else:
-            p.drawLine(QPointF(s * 0.38, s * 0.51), QPointF(s * 0.47, s * 0.60))
-            p.drawLine(QPointF(s * 0.47, s * 0.60), QPointF(s * 0.63, s * 0.41))
-    elif sid in ("capture", "free_piece", "winning_capture", "removes_defender", "trapped_piece"):
-        if sid == "trapped_piece":
-            p.drawRect(QRectF(s * 0.24, s * 0.24, s * 0.52, s * 0.52))
-            dot(0.50, 0.50, 0.09)
-        else:
-            p.drawEllipse(QPointF(s * 0.50, s * 0.50), s * 0.24, s * 0.24)
-            for a, b, c, d in ((0.50, 0.17, 0.50, 0.30), (0.50, 0.70, 0.50, 0.83),
-                               (0.17, 0.50, 0.30, 0.50), (0.70, 0.50, 0.83, 0.50)):
-                p.drawLine(QPointF(s * a, s * b), QPointF(s * c, s * d))
-            if sid == "winning_capture":
-                dot(0.50, 0.50, 0.06)
-    elif sid in ("recapture", "equal_trade", "trading_to_simplify", "avoids_trade", "retreat"):
-        if sid in ("retreat", "avoids_trade"):
-            path = QPainterPath()
-            path.moveTo(s * 0.66, s * 0.26)
-            path.quadTo(s * 0.26, s * 0.32, s * 0.38, s * 0.72)
-            p.drawPath(path)
-            arrow_head(0.40, 0.77, 0.32, 0.52, 0.13)
-        else:
-            p.drawLine(QPointF(s * 0.24, s * 0.38), QPointF(s * 0.72, s * 0.38))
-            arrow_head(0.77, 0.38, 0.24, 0.38, 0.12)
-            p.drawLine(QPointF(s * 0.76, s * 0.62), QPointF(s * 0.28, s * 0.62))
-            arrow_head(0.23, 0.62, 0.76, 0.62, 0.12)
-    elif "rook" in sid or sid in ("creates_battery", "double_rooks"):
-        if sid == "connect_rooks":
-            p.drawRect(QRectF(s * 0.18, s * 0.38, s * 0.18, s * 0.24))
-            p.drawRect(QRectF(s * 0.64, s * 0.38, s * 0.18, s * 0.24))
-            p.drawLine(QPointF(s * 0.36, s * 0.50), QPointF(s * 0.64, s * 0.50))
-        elif sid == "creates_battery":
-            p.drawLine(QPointF(s * 0.22, s * 0.78), QPointF(s * 0.74, s * 0.26))
-            arrow_head(0.79, 0.21, 0.22, 0.78, 0.13)
-            dot(0.35, 0.65, 0.065)
-            dot(0.54, 0.46, 0.065)
-        elif "seventh" in sid:
-            p.drawLine(QPointF(s * 0.18, s * 0.28), QPointF(s * 0.82, s * 0.28))
-            p.drawLine(QPointF(s * 0.50, s * 0.80), QPointF(s * 0.50, s * 0.34))
-            arrow_head(0.50, 0.28, 0.50, 0.80, 0.13)
-        elif "double" in sid:
-            for cy in (0.64, 0.40):
-                p.drawLine(QPointF(s * 0.34, s * (cy + 0.12)), QPointF(s * 0.50, s * cy))
-                p.drawLine(QPointF(s * 0.66, s * (cy + 0.12)), QPointF(s * 0.50, s * cy))
-        else:
-            p.drawLine(QPointF(s * 0.30, s * 0.20), QPointF(s * 0.30, s * 0.80))
-            p.drawLine(QPointF(s * 0.70, s * 0.20), QPointF(s * 0.70, s * 0.80))
-            p.drawLine(QPointF(s * 0.50, s * 0.78), QPointF(s * 0.50, s * 0.28))
-            arrow_head(0.50, 0.22, 0.50, 0.78, 0.13)
-    elif sid in ("pawns_in_center", "strikes_at_center"):
-        p.drawRect(QRectF(s * 0.24, s * 0.24, s * 0.24, s * 0.24))
-        p.drawRect(QRectF(s * 0.52, s * 0.24, s * 0.24, s * 0.24))
-        p.drawRect(QRectF(s * 0.24, s * 0.52, s * 0.24, s * 0.24))
-        p.drawRect(QRectF(s * 0.52, s * 0.52, s * 0.24, s * 0.24))
-        dot(0.36, 0.64, 0.05)
-        dot(0.64, 0.36, 0.05)
-    elif sid in ("fianchetto", "powerful_bishop"):
-        p.drawEllipse(QPointF(s * 0.28, s * 0.72), s * 0.08, s * 0.08)
-        p.drawLine(QPointF(s * 0.34, s * 0.66), QPointF(s * 0.74, s * 0.26))
-        arrow_head(0.79, 0.21, 0.34, 0.66, 0.13)
-    elif sid == "outpost":
-        p.drawLine(QPointF(s * 0.28, s * 0.74), QPointF(s * 0.50, s * 0.52))
-        p.drawLine(QPointF(s * 0.72, s * 0.74), QPointF(s * 0.50, s * 0.52))
-        dot(0.50, 0.36, 0.10)
-    elif "passed_pawn" in sid or sid == "pawn_storm":
-        xs = (0.30, 0.50, 0.70) if sid == "pawn_storm" else (0.50,)
-        for fx in xs:
-            p.drawLine(QPointF(s * fx, s * 0.76), QPointF(s * fx, s * 0.32))
-            arrow_head(fx, 0.25, fx, 0.76, 0.12)
-            dot(fx, 0.78, 0.055)
-    elif sid in ("activate_king", "opposition"):
-        if sid == "opposition":
-            dot(0.50, 0.26, 0.085)
-            dot(0.50, 0.74, 0.085)
-            p.drawLine(QPointF(s * 0.26, s * 0.50), QPointF(s * 0.74, s * 0.50))
-        else:
-            dot(0.50, 0.50, 0.09)
-            for dx, dy in ((0, -0.28), (0, 0.28), (-0.28, 0), (0.28, 0)):
-                p.drawLine(QPointF(s * 0.50, s * 0.50), QPointF(s * (0.50 + dx), s * (0.50 + dy)))
-    else:
-        # Clean compass / tempo / development motif
-        p.drawEllipse(QPointF(s * 0.50, s * 0.50), s * 0.27, s * 0.27)
-        p.drawLine(QPointF(s * 0.38, s * 0.62), QPointF(s * 0.60, s * 0.40))
-        arrow_head(0.64, 0.36, 0.38, 0.62, 0.12)
-
-
-def _make_skill_icon(sid: str, category: str, state: str = "unlocked", size: int = 30, badge: bool = True) -> QPixmap:
-    """Render a crisp antialiased vector icon tile for any of the 72 skills."""
-    ck = (sid, category, state, size, badge)
-    cached = _SKILL_ICON_CACHE.get(ck)
-    if cached is not None:
-        return cached
-
-    dpr = 2
-    px = size * dpr
-    pm = QPixmap(px, px)
-    pm.fill(Qt.transparent)
-    p = QPainter(pm)
-    p.setRenderHint(QPainter.Antialiasing)
-
-    base_hex = "#eab308" if state == "mastered" else _SKILL_CAT_COLORS.get(category, "#38bdf8")
-    if state == "locked":
-        fg = QColor("#94a3b8")
-        bg = QColor(100, 116, 139, 34)
-        brd = QColor(100, 116, 139, 75)
-    elif state == "mastered":
-        fg = QColor("#facc15")
-        bg = QColor(234, 179, 8, 48)
-        brd = QColor(234, 179, 8, 175)
-    else:
-        fg = QColor(base_hex)
-        bg = QColor(fg.red(), fg.green(), fg.blue(), 38)
-        brd = QColor(fg.red(), fg.green(), fg.blue(), 125)
-
-    if badge:
-        rad = px * 0.22
-        p.setPen(QPen(brd, max(1.0, px * 0.04)))
-        p.setBrush(bg)
-        p.drawRoundedRect(QRectF(1.0, 1.0, px - 2.0, px - 2.0), rad, rad)
-        p.save()
-        pad = px * 0.06
-        p.translate(pad, pad)
-        _draw_skill_glyph(p, sid, category, px - 2.0 * pad, fg)
-        p.restore()
-        # Corner micro-status indicator (crisp vector lock or gold mastery check)
-        if state == "locked" and size >= 24:
-            bx, by, bs = px * 0.64, px * 0.64, px * 0.32
-            p.setPen(Qt.NoPen)
-            p.setBrush(QColor("#1e293b"))
-            p.drawEllipse(QRectF(bx - 1, by - 1, bs + 2, bs + 2))
-            p.setPen(QPen(QColor("#94a3b8"), max(1.4, bs * 0.12)))
-            p.setBrush(Qt.NoBrush)
-            p.drawArc(QRectF(bx + bs * 0.24, by + bs * 0.10, bs * 0.52, bs * 0.50), 0, 180 * 16)
-            p.setPen(Qt.NoPen)
-            p.setBrush(QColor("#94a3b8"))
-            p.drawRoundedRect(QRectF(bx + bs * 0.16, by + bs * 0.42, bs * 0.68, bs * 0.46), 2.0, 2.0)
-        elif state == "mastered" and size >= 24:
-            bx, by, bs = px * 0.64, px * 0.64, px * 0.32
-            p.setPen(Qt.NoPen)
-            p.setBrush(QColor("#eab308"))
-            p.drawEllipse(QRectF(bx, by, bs, bs))
-            p.setPen(QPen(QColor("#111827"), max(1.8, bs * 0.16), Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
-            p.drawLine(QPointF(bx + bs * 0.25, by + bs * 0.52), QPointF(bx + bs * 0.44, by + bs * 0.70))
-            p.drawLine(QPointF(bx + bs * 0.44, by + bs * 0.70), QPointF(bx + bs * 0.76, by + bs * 0.32))
-    else:
-        _draw_skill_glyph(p, sid, category, float(px), fg)
-
-    p.end()
-    pm.setDevicePixelRatio(dpr)
-    _SKILL_ICON_CACHE[ck] = pm
-    return pm
-
-
-def _make_skill_cat_icon(cat: str, size: int = 15, active: bool = False, fg_override: str = "") -> QIcon:
-    """Render a crisp 15px vector category icon for Skills tabs and section headers."""
-    col_hex = fg_override or _SKILL_CAT_COLORS.get(cat, "#38bdf8")
-    ck = ("cat_ic", cat, size, active, col_hex)
-    cached = _SKILL_ICON_CACHE.get(ck)
-    if cached is not None:
-        return cached
-    rep_sid = {
-        "All": "pawns_in_center",
-        "Fundamentals": "defend_piece",
-        "Openings": "two_book_moves",
-        "Tactics": "check",
-        "Strategy": "outpost",
-        "Endgames": "checkmate",
-    }.get(cat, "develops_piece")
-    dpr = 2
-    px = size * dpr
-    pm = QPixmap(px, px)
-    pm.fill(Qt.transparent)
-    p = QPainter(pm)
-    p.setRenderHint(QPainter.Antialiasing)
-    _draw_skill_glyph(p, rep_sid, cat, float(px), QColor(col_hex))
-    p.end()
-    pm.setDevicePixelRatio(dpr)
-    ic = QIcon(pm)
-    _SKILL_ICON_CACHE[ck] = ic
-    return ic
-
-
-class SkillsDialog(QDialog):
-    """Organized, icon-rich chess Skills & Habits tracker with category/tier sections and game quick-jumps."""
-
-    _QUIET_FILLER_SKILLS = frozenset({
-        "capture", "check", "one_book_move",
-        "king_and_pawn_endgames", "rook_endgames", "queen_endgames", "knight_and_bishop_endgames",
-    })
-
-    def __init__(self, store: SK.SkillsStore, parent=None, initial_category: Optional[str] = None):
-        super().__init__(parent)
-        self.store = store
-        self.main_win = parent
-        self.setWindowTitle(f"{APP_TITLE} — Skills & Habits")
-        self.resize(740, 470)
-        self.setMinimumSize(600, 360)
-        self._active_category = initial_category if initial_category in SK.SKILL_CATEGORIES else "All"
-        self._cat_buttons = {}
-        self._game_skill_plies = self._collect_game_skills()
-
-        theme = getattr(parent, "_cached_card_theme", None) if parent else None
-        if theme and len(theme) >= 7:
-            self._bar_bg, self._fg, self._border, self._muted, self._hover_bg, self._accent, self._accent_fg = theme[:7]
-        else:
-            self._bar_bg, self._fg, self._border, self._muted, self._hover_bg, self._accent, self._accent_fg = (
-                "#252526", "#e6e6e6", "#444444", "#9ca3af", "#333333", "#26c6da", "#0f172a"
-            )
-
-        lay = QVBoxLayout(self)
-        lay.setContentsMargins(10, 8, 10, 8)
-        lay.setSpacing(6)
-
-        # ---- 1. Sleek Header Summary Bar ----
-        hdr = QFrame()
-        hdr.setObjectName("SkillsHeader")
-        hdr.setStyleSheet(
-            f"QFrame#SkillsHeader {{ background:{self._bar_bg}; border:1px solid {self._border}; border-radius:6px; }}"
-        )
-        hl = QHBoxLayout(hdr)
-        hl.setContentsMargins(10, 6, 10, 6)
-        hl.setSpacing(8)
-        hdr_icon = QLabel()
-        hdr_icon.setFixedSize(22, 22)
-        hdr_icon.setPixmap(_make_skill_icon("brilliant_sacrifice", "Tactics", "mastered", 22, badge=True))
-        hdr_icon.setStyleSheet("border:none; background:transparent;")
-        hl.addWidget(hdr_icon)
-
-        title_lbl = QLabel("<b style='font-size:13.5px;'>Skills &amp; Habits</b>")
-        title_lbl.setTextFormat(Qt.RichText)
-        title_lbl.setStyleSheet(f"border:none; background:transparent; color:{self._fg};")
-        hl.addWidget(title_lbl)
-
-        self.summary_lbl = QLabel("")
-        self.summary_lbl.setTextFormat(Qt.RichText)
-        self.summary_lbl.setStyleSheet(f"border:none; background:transparent; color:{self._muted}; font-size:11px;")
-        hl.addWidget(self.summary_lbl, 1)
-
-        self.overall_bar = QProgressBar()
-        self.overall_bar.setTextVisible(False)
-        self.overall_bar.setFixedSize(104, 6)
-        self.overall_bar.setStyleSheet(
-            f"QProgressBar {{ background:{self._hover_bg}; border:none; border-radius:3px; }}"
-            f"QProgressBar::chunk {{ background:#eab308; border-radius:3px; }}"
-        )
-        hl.addWidget(self.overall_bar)
-
-        self.btn_reset_skills = QPushButton("Reset")
-        self.btn_reset_skills.setProperty("compactBtn", True)
-        self.btn_reset_skills.setToolTip("Reset all earned skill points and unlocked tiers")
-        self.btn_reset_skills.setStyleSheet("padding:2px 8px; font-size:11px;")
-        self.btn_reset_skills.clicked.connect(self._reset_progress)
-        hl.addWidget(self.btn_reset_skills)
-
-        btn_close_top = QPushButton("Close")
-        btn_close_top.setProperty("compactBtn", True)
-        btn_close_top.setStyleSheet("padding:2px 10px; font-size:11px;")
-        btn_close_top.clicked.connect(self.reject)
-        hl.addWidget(btn_close_top)
-        lay.addWidget(hdr)
-
-        # ---- 2. Category Tabs (with Vector Icons) + State Filter + Search ----
-        ctrl = QHBoxLayout()
-        ctrl.setContentsMargins(0, 0, 0, 0)
-        ctrl.setSpacing(4)
-        self._cat_group = QButtonGroup(self)
-        self._cat_group.setExclusive(True)
-        for cat in ("All",) + SK.SKILL_CATEGORIES:
-            b = QPushButton(cat)
-            b.setCheckable(True)
-            b.setCursor(Qt.PointingHandCursor)
-            b.setChecked(cat == self._active_category)
-            b.setIcon(_make_skill_cat_icon(cat, 14, active=(cat == self._active_category)))
-            b.setIconSize(QSize(14, 14))
-            b.setSizePolicy(QSizePolicy.Minimum, QSizePolicy.Fixed)
-            b.setStyleSheet(
-                f"QPushButton {{ background:{self._bar_bg}; color:{self._fg}; border:1px solid {self._border}; "
-                f"border-radius:11px; padding:3px 9px; min-width:0px; font-size:11px; font-weight:600; }}"
-                f"QPushButton:hover {{ border-color:{self._accent}; background:{self._hover_bg}; }}"
-                f"QPushButton:checked {{ background:{self._accent}; color:{self._accent_fg}; border-color:{self._accent}; }}"
-            )
-            b.clicked.connect(lambda _=False, c=cat: self._select_category(c))
-            self._cat_group.addButton(b)
-            ctrl.addWidget(b)
-            self._cat_buttons[cat] = b
-
-        ctrl.addStretch(1)
-        self.state_filter = QComboBox()
-        self.state_filter.addItem("All States", "all")
-        self.state_filter.addItem("Active Only", "unlocked")
-        self.state_filter.addItem("Mastered", "mastered")
-        self.state_filter.addItem("In This Game", "in_game")
-        self.state_filter.addItem("Hide Locked", "no_locked")
-        self.state_filter.setFixedWidth(104)
-        self.state_filter.setStyleSheet("padding:2px 6px; font-size:11px;")
-        self.state_filter.currentIndexChanged.connect(self._rebuild_cards)
-        ctrl.addWidget(self.state_filter)
-
-        self.search_edit = QLineEdit()
-        self.search_edit.setPlaceholderText("Search skills…")
-        self.search_edit.setFixedWidth(118)
-        self.search_edit.setStyleSheet("padding:2px 7px; font-size:11px;")
-        self.search_edit.textChanged.connect(self._rebuild_cards)
-        ctrl.addWidget(self.search_edit)
-        lay.addLayout(ctrl)
-
-        # ---- 3. Current-Game Quick-Jump Strip (Icon Chips) ----
-        self.game_strip = QFrame()
-        self.game_strip.setObjectName("SkillsGameStrip")
-        self.game_strip.setStyleSheet(
-            f"QFrame#SkillsGameStrip {{ background:{self._bar_bg}; border:1px solid {self._border}; border-radius:6px; }}"
-        )
-        gsl = QHBoxLayout(self.game_strip)
-        gsl.setContentsMargins(8, 3, 8, 3)
-        gsl.setSpacing(6)
-        n_gm = len(self._game_skill_plies["moves"])
-        gs_hdr = QLabel(f"<b>This Game ({n_gm}):</b>")
-        gs_hdr.setTextFormat(Qt.RichText)
-        gs_hdr.setStyleSheet(f"border:none; background:transparent; color:{self._muted}; font-size:10.5px;")
-        gsl.addWidget(gs_hdr)
-
-        strip_scroll = QScrollArea()
-        strip_scroll.setWidgetResizable(True)
-        strip_scroll.setFrameShape(QFrame.NoFrame)
-        strip_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        strip_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
-        strip_scroll.setFixedHeight(32)
-        strip_scroll.setStyleSheet(
-            f"QScrollArea {{ background:transparent; border:none; }}"
-            f"QScrollBar:horizontal {{ height:5px; background:transparent; margin:0px; }}"
-            f"QScrollBar::handle:horizontal {{ background:{self._border}; border-radius:2px; min-width:24px; }}"
-            f"QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {{ width:0px; height:0px; }}"
-        )
-        strip_host = QWidget()
-        strip_host.setSizePolicy(QSizePolicy.MinimumExpanding, QSizePolicy.Fixed)
-        strip_host.setStyleSheet("background:transparent; border:none;")
-        strip_lay = QHBoxLayout(strip_host)
-        strip_lay.setSizeConstraint(QLayout.SetMinAndMaxSize)
-        strip_lay.setContentsMargins(0, 1, 0, 3)
-        strip_lay.setSpacing(5)
-        any_game_chips = False
-        for ply, num_san, sids in self._game_skill_plies["moves"]:
-            sid = sids[0]
-            sd = SK.SKILL_BY_ID.get(sid)
-            if sd is None:
-                continue
-            any_game_chips = True
-            btn = QPushButton(f"{num_san} · {sd.name}")
-            btn.setIcon(QIcon(_make_skill_icon(sid, sd.category, "unlocked", 14, badge=False)))
-            btn.setIconSize(QSize(13, 13))
-            btn.setCursor(Qt.PointingHandCursor)
-            btn.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
-            all_names = ", ".join(SK.SKILL_BY_ID[s].name for s in sids if s in SK.SKILL_BY_ID)
-            btn.setToolTip(f"Jump to {num_san}\nSkills: {all_names}")
-            cat_c = _SKILL_CAT_COLORS.get(sd.category, "#eab308")
-            btn.setStyleSheet(
-                f"background:{self._hover_bg}; color:{self._fg}; border:1px solid {cat_c}; "
-                f"border-radius:9px; padding:2px 8px; font-size:10px; font-weight:600;"
-            )
-            btn.clicked.connect(lambda _=False, p=ply: self._jump_to_ply(p))
-            strip_lay.addWidget(btn)
-        strip_lay.addStretch(1)
-        strip_scroll.setWidget(strip_host)
-        gsl.addWidget(strip_scroll, 1)
-        self.game_strip.setVisible(any_game_chips)
-        lay.addWidget(self.game_strip)
-
-        # ---- 4. Organized Sectioned Scroll Area ----
-        self.scroll = QScrollArea()
-        self.scroll.setWidgetResizable(True)
-        self.scroll.setFrameShape(QFrame.NoFrame)
-        self.cards_host = QWidget()
-        cards_outer = QVBoxLayout(self.cards_host)
-        cards_outer.setSizeConstraint(QLayout.SetMinimumSize)
-        cards_outer.setContentsMargins(2, 2, 6, 4)
-        cards_outer.setSpacing(0)
-        self.cards_grid = QGridLayout()
-        self.cards_grid.setContentsMargins(0, 0, 0, 0)
-        self.cards_grid.setHorizontalSpacing(6)
-        self.cards_grid.setVerticalSpacing(6)
-        self.column_count = 3
-        for c_i in range(self.column_count):
-            self.cards_grid.setColumnStretch(c_i, 1)
-        cards_outer.addLayout(self.cards_grid)
-        cards_outer.addStretch(1)
-        self.scroll.setWidget(self.cards_host)
-        lay.addWidget(self.scroll, 1)
-
-        self.refresh()
-
-    def _collect_game_skills(self) -> dict:
-        all_moves = []
-        notable_moves = []
-        first_ply_by_skill = {}
-        results = getattr(self.main_win, "results", None) or []
-        for r in results:
-            if not (r.analysed or r.book or r.symbol):
-                continue
-            if r.symbol in SK.UNSOUND_SYMBOLS:
-                continue
-            sids = getattr(r, "skills", None) or []
-            if not sids:
-                continue
-            num_san = f"{(r.ply + 1) // 2}{'.' if r.color else '…'} {r.san}"
-            all_moves.append((r.ply, num_san, list(sids)))
-            non_filler = [s for s in sids if s not in self._QUIET_FILLER_SKILLS]
-            if non_filler:
-                notable_moves.append((r.ply, num_san, non_filler + [s for s in sids if s in self._QUIET_FILLER_SKILLS]))
-            for sid in sids:
-                if sid not in first_ply_by_skill:
-                    first_ply_by_skill[sid] = (r.ply, num_san)
-        chosen = notable_moves if notable_moves else all_moves
-        return {"moves": chosen, "by_skill": first_ply_by_skill}
-
-    def _select_category(self, cat: str):
-        self._active_category = cat
-        for cname, b in self._cat_buttons.items():
-            fg_ov = self._accent_fg if cname == cat else ""
-            b.setIcon(_make_skill_cat_icon(cname, 14, active=(cname == cat), fg_override=fg_ov))
-        self._rebuild_cards()
-
-    def _jump_to_ply(self, ply: int):
-        if self.main_win and hasattr(self.main_win, "goto"):
-            self.accept()
-            self.main_win.goto(ply)
-
-    def _reset_progress(self):
-        if _shift_held() or QMessageBox.question(
-            self,
-            "Reset Skills Progress",
-            "Reset all earned Skills points and unlocked tiers back to zero?\n\nThis cannot be undone.",
-            QMessageBox.Yes | QMessageBox.No,
-            QMessageBox.No,
-        ) == QMessageBox.Yes:
-            self.store.reset()
-            if self.main_win:
-                self.main_win.goto(self.main_win.cur, animate=False, play_sound=False)
-            self.refresh()
-
-    def refresh(self):
-        summ = self.store.summary()
-        tot = max(1, summ["total"])
-        self.summary_lbl.setText(
-            f"<span style='color:#eab308;'>★ <b>{summ['mastered']}/{summ['total']}</b> Mastered</span> &nbsp;·&nbsp; "
-            f"Active <b>{summ['unlocked']}</b> &nbsp;·&nbsp; "
-            f"<b>{summ['total_points']}</b> pts"
-        )
-        self.overall_bar.setRange(0, tot)
-        self.overall_bar.setValue(summ["mastered"])
-        self.overall_bar.setToolTip(f"{summ['mastered']} of {summ['total']} skills mastered")
-        for cat, btn in self._cat_buttons.items():
-            fg_ov = self._accent_fg if cat == self._active_category else ""
-            btn.setIcon(_make_skill_cat_icon(cat, 14, active=(cat == self._active_category), fg_override=fg_ov))
-            if cat == "All":
-                btn.setToolTip(f"All Categories ({summ['mastered']}/{summ['total']} mastered)")
-            else:
-                cs = summ["by_category"].get(cat, {})
-                btn.setToolTip(f"{cat}: {cs.get('mastered', 0)}/{cs.get('total', 0)} mastered")
-        self._rebuild_cards()
-
-    def _make_card_widget(self, st: dict, by_skill_game: dict) -> QFrame:
-        card = QFrame()
-        card.setObjectName("SkillCard")
-        card.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-        card.setFixedHeight(56)
-        state = st["state"]
-        cat = st["category"]
-        cat_col = _SKILL_CAT_COLORS.get(cat, self._accent)
-        if state == "mastered":
-            border_col = "#eab308"
-            cnt_txt = f"<span style='color:#eab308;'>★ {st['points']}/{st['target']}</span>"
-            bar_col = "#eab308"
-            state_label = "Mastered"
-        elif state == "unlocked":
-            border_col = cat_col
-            cnt_txt = f"<b>{st['points']}/{st['target']}</b>"
-            bar_col = cat_col
-            state_label = "Active"
-        else:
-            border_col = self._border
-            cnt_txt = f"0/{st['target']}"
-            bar_col = self._muted
-            state_label = "Locked"
-
-        card.setStyleSheet(
-            f"QFrame#SkillCard {{ background:{self._bar_bg}; border:1px solid {self._border}; "
-            f"border-left:3px solid {border_col}; border-radius:6px; }}"
-            f"QFrame#SkillCard:hover {{ border-color:{border_col}; }}"
-        )
-        tip_lines = [
-            f"<b>{st['name']}</b> ({cat} · {state_label})",
-            st["description"],
-            f"Progress: {st['points']} / {st['target']}",
-        ]
-        if state == "locked" and st["unlocked_by_names"]:
-            tip_lines.append(f"Unlock by mastering: {', '.join(st['unlocked_by_names'])}")
-        card.setToolTip("<br>".join(tip_lines))
-
-        outer = QHBoxLayout(card)
-        outer.setContentsMargins(7, 5, 8, 5)
-        outer.setSpacing(7)
-
-        ic_lbl = QLabel()
-        ic_lbl.setFixedSize(32, 32)
-        ic_lbl.setAlignment(Qt.AlignCenter)
-        ic_lbl.setStyleSheet("border:none; background:transparent;")
-        ic_lbl.setPixmap(_make_skill_icon(st["id"], cat, state, 32, badge=True))
-        outer.addWidget(ic_lbl)
-
-        col = QVBoxLayout()
-        col.setContentsMargins(0, 0, 0, 0)
-        col.setSpacing(2)
-
-        row1 = QHBoxLayout()
-        row1.setContentsMargins(0, 0, 0, 0)
-        row1.setSpacing(4)
-        nm_disp = st["name"] if len(st["name"]) <= 20 else (st["name"][:18].rstrip() + "…")
-        nm_col = self._fg if state != "locked" else self._muted
-        nm_lbl = QLabel(f"<b>{nm_disp}</b>")
-        nm_lbl.setTextFormat(Qt.RichText)
-        nm_lbl.setStyleSheet(f"border:none; background:transparent; color:{nm_col}; font-size:11px;")
-        row1.addWidget(nm_lbl, 1)
-
-        if st["id"] in by_skill_game:
-            ply, num_san = by_skill_game[st["id"]]
-            j_btn = QPushButton(num_san.split()[0])
-            j_btn.setCursor(Qt.PointingHandCursor)
-            j_btn.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
-            j_btn.setToolTip(f"Jump to {num_san} in current game")
-            j_btn.setStyleSheet(
-                f"background:{self._hover_bg}; color:#eab308; border:1px solid #eab308; "
-                f"border-radius:3px; padding:0px 4px; font-size:9px; font-weight:bold;"
-            )
-            j_btn.clicked.connect(lambda _=False, p=ply: self._jump_to_ply(p))
-            row1.addWidget(j_btn)
-
-        cnt_lbl = QLabel(cnt_txt)
-        cnt_lbl.setTextFormat(Qt.RichText)
-        cnt_lbl.setStyleSheet(
-            f"border:none; background:transparent; color:{self._muted}; font-size:10px;"
-        )
-        row1.addWidget(cnt_lbl)
-        col.addLayout(row1)
-
-        if state == "locked" and st["unlocked_by_names"]:
-            sub_raw = "Req: " + ", ".join(st["unlocked_by_names"])
-        else:
-            sub_raw = st["description"]
-        sub_disp = sub_raw if len(sub_raw) <= 30 else (sub_raw[:28].rstrip() + "…")
-        sub_lbl = QLabel(sub_disp)
-        sub_lbl.setStyleSheet(f"border:none; background:transparent; color:{self._muted}; font-size:9.5px;")
-        col.addWidget(sub_lbl)
-
-        pb = QProgressBar()
-        pb.setTextVisible(False)
-        pb.setFixedHeight(3)
-        pb.setRange(0, max(1, st["target"]))
-        pb.setValue(st["points"])
-        pb.setStyleSheet(
-            f"QProgressBar {{ background:{self._hover_bg}; border:none; border-radius:1px; }}"
-            f"QProgressBar::chunk {{ background:{bar_col}; border-radius:1px; }}"
-        )
-        col.addWidget(pb)
-        outer.addLayout(col, 1)
-        return card
-
-    def _add_section_block(self, row_cursor: int, title_html: str, sub_txt: str, icon_cat: str, items: list,
-                           by_skill_game: dict, prog_val: int = -1, prog_max: int = 0) -> int:
-        hdr_box = QWidget()
-        hdr_box.setFixedHeight(24 if row_cursor == 0 else 30)
-        hdr_box.setStyleSheet("background:transparent; border:none;")
-        hdr_row = QHBoxLayout(hdr_box)
-        hdr_row.setContentsMargins(2, 0 if row_cursor == 0 else 6, 2, 1)
-        hdr_row.setSpacing(6)
-        if icon_cat:
-            ic_lbl = QLabel()
-            ic_lbl.setFixedSize(15, 15)
-            ic_lbl.setPixmap(_make_skill_cat_icon(icon_cat, 15).pixmap(15, 15))
-            ic_lbl.setStyleSheet("border:none; background:transparent;")
-            hdr_row.addWidget(ic_lbl)
-        t_lbl = QLabel(title_html)
-        t_lbl.setTextFormat(Qt.RichText)
-        t_lbl.setStyleSheet(f"border:none; background:transparent; color:{self._fg}; font-size:12px;")
-        hdr_row.addWidget(t_lbl)
-        if sub_txt:
-            s_lbl = QLabel(sub_txt)
-            s_lbl.setStyleSheet(f"border:none; background:transparent; color:{self._muted}; font-size:10.5px;")
-            hdr_row.addWidget(s_lbl)
-        hdr_row.addStretch(1)
-        if prog_val >= 0 and prog_max > 0:
-            sbar = QProgressBar()
-            sbar.setTextVisible(False)
-            sbar.setFixedSize(68, 4)
-            sbar.setRange(0, prog_max)
-            sbar.setValue(prog_val)
-            bar_c = _SKILL_CAT_COLORS.get(icon_cat, "#eab308")
-            sbar.setStyleSheet(
-                f"QProgressBar {{ background:{self._hover_bg}; border:none; border-radius:2px; }}"
-                f"QProgressBar::chunk {{ background:{bar_c}; border-radius:2px; }}"
-            )
-            hdr_row.addWidget(sbar)
-
-        cols = self.column_count
-        self.cards_grid.addWidget(hdr_box, row_cursor, 0, 1, cols)
-        row_cursor += 1
-        for idx, st in enumerate(items):
-            r_off = idx // cols
-            c_off = idx % cols
-            self.cards_grid.addWidget(self._make_card_widget(st, by_skill_game), row_cursor + r_off, c_off)
-        row_cursor += (len(items) + cols - 1) // cols
-        return row_cursor
-
-    def _rebuild_cards(self):
-        while self.cards_grid.count():
-            item = self.cards_grid.takeAt(0)
-            w = item.widget()
-            if w is not None:
-                w.hide()
-                w.setParent(None)
-                w.deleteLater()
-
-        q = (self.search_edit.text() or "").strip().lower()
-        st_mode = self.state_filter.currentData() if hasattr(self, "state_filter") else "all"
-        by_skill_game = self._game_skill_plies["by_skill"]
-        items = self.store.list_skills(self._active_category)
-        shown = []
-        for st in items:
-            if st_mode == "unlocked" and st["state"] != "unlocked":
-                continue
-            if st_mode == "mastered" and st["state"] != "mastered":
-                continue
-            if st_mode == "no_locked" and st["state"] == "locked":
-                continue
-            if st_mode == "in_game" and st["id"] not in by_skill_game:
-                continue
-            if q and q not in st["name"].lower() and q not in st["description"].lower() and q not in st["category"].lower():
-                continue
-            shown.append(st)
-
-        if not shown:
-            empty = QLabel("No skills match the current filter.")
-            empty.setAlignment(Qt.AlignCenter)
-            empty.setStyleSheet(f"color:{self._muted}; padding:24px; font-size:11.5px;")
-            self.cards_grid.addWidget(empty, 0, 0, 1, self.column_count)
-            return
-
-        row_cursor = 0
-        state_order = {"mastered": 0, "unlocked": 1, "locked": 2}
-        if self._active_category == "All" and not q:
-            for cat in SK.SKILL_CATEGORIES:
-                cat_items = [s for s in shown if s["category"] == cat]
-                if not cat_items:
-                    continue
-                cat_items.sort(key=lambda d: (state_order.get(d["state"], 9), d["name"]))
-                m_cnt = sum(1 for s in cat_items if s["state"] == "mastered")
-                u_cnt = sum(1 for s in cat_items if s["state"] == "unlocked")
-                tot_c = len(SK.SKILLS_BY_CATEGORY.get(cat, cat_items))
-                sub = f"·  {m_cnt}/{tot_c} mastered  ·  {u_cnt} active"
-                row_cursor = self._add_section_block(
-                    row_cursor, f"<b>{cat}</b>", sub, cat, cat_items, by_skill_game,
-                    prog_val=m_cnt, prog_max=tot_c,
-                )
-        else:
-            tier_groups = [
-                ("mastered", "★ Mastered Skills", "Completed tiers"),
-                ("unlocked", "Active Skills", "Available to earn points in games"),
-                ("locked", "Locked Higher Tiers", "Master prerequisite skills to unlock"),
-            ]
-            for st_key, label, sub_desc in tier_groups:
-                grp = [s for s in shown if s["state"] == st_key]
-                if not grp:
-                    continue
-                icon_cat = self._active_category if self._active_category != "All" else ""
-                row_cursor = self._add_section_block(
-                    row_cursor, f"<b>{label}</b> ({len(grp)})", f"·  {sub_desc}", icon_cat, grp, by_skill_game,
-                )
-
-        self.cards_host.adjustSize()
 
 
 class OpenOrPasteDialog(QDialog):
@@ -5134,15 +4288,10 @@ class LibraryDialog(QDialog):
         "knight": "wN",
     }
 
-    def __init__(self, lib: LIB.GameLibrary, parent=None, wrapped_store=None):
+    def __init__(self, lib: LIB.GameLibrary, parent=None):
         super().__init__(parent)
         self.lib = lib
         self.main_win = parent
-        self.wrapped_store = (
-            wrapped_store
-            if wrapped_store is not None
-            else (getattr(parent, "wrapped_store", None) if parent else None)
-        )
         self.selected_id = None
         self.setWindowTitle(f"{APP_TITLE} — Saved Games Library")
         self.resize(1160, 640)
@@ -5241,28 +4390,6 @@ class LibraryDialog(QDialog):
         bp_lay.addLayout(cards_row)
         lay.addWidget(self.bril_panel)
 
-        # ---- Chess Wrapped & Hidden Library Bar ----
-        self.wrapped_panel = QFrame()
-        self.wrapped_panel.setObjectName("WrappedBanner")
-        wp_lay = QHBoxLayout(self.wrapped_panel)
-        wp_lay.setContentsMargins(10, 6, 10, 6)
-        wp_lay.setSpacing(8)
-        self.wrapped_banner_lbl = QLabel()
-        self.wrapped_banner_lbl.setTextFormat(Qt.RichText)
-        wp_lay.addWidget(self.wrapped_banner_lbl, 1)
-        self.btn_wrapped_open = QPushButton("🎄 Open Wrapped ✨")
-        self.btn_wrapped_open.clicked.connect(self.open_wrapped_showcase)
-        wp_lay.addWidget(self.btn_wrapped_open)
-        self.btn_wrapped_past = QPushButton("Past Wraps…")
-        self.btn_wrapped_past.clicked.connect(self.open_past_wraps)
-        wp_lay.addWidget(self.btn_wrapped_past)
-        self.btn_wrapped_manage = QPushButton("Manage Wrapped…")
-        self.btn_wrapped_manage.clicked.connect(self.open_wrapped_manager)
-        wp_lay.addWidget(self.btn_wrapped_manage)
-        lay.addWidget(self.wrapped_panel)
-        if self.wrapped_store is None:
-            self.wrapped_panel.setVisible(False)
-
         self.table = QTableWidget(0, len(self.COLS))
         self.table.setHorizontalHeaderLabels(self.COLS)
         self.table.setIconSize(QSize(18, 18))
@@ -5302,7 +4429,6 @@ class LibraryDialog(QDialog):
         lay.addLayout(btns)
         QShortcut(QKeySequence(Qt.Key_F2), self, activated=self.rename_selected)
         self.refresh()
-        self._refresh_wrapped_banner()
 
     def _current_username(self) -> str:
         if self.main_win and getattr(self.main_win, "settings", None):
@@ -5495,75 +4621,6 @@ class LibraryDialog(QDialog):
             self.reject()
             self.main_win.load_path(p)
 
-    def _refresh_wrapped_banner(self):
-        ws = self.wrapped_store
-        if ws is None or not hasattr(self, "wrapped_panel"):
-            return
-        ws.ensure_year_rollover()
-        yr = time.localtime().tm_year
-        hid_n = len(ws.list_hidden_games(yr))
-        past = ws.list_past_wraps()
-        enabled = ws.is_enabled()
-        season = WR.is_wrapped_season()
-        if season:
-            self.wrapped_panel.setStyleSheet(
-                "QFrame#WrappedBanner { background: qlineargradient(x1:0,y1:0,x2:1,y2:0, stop:0 #0b2b1d, stop:1 #2b1218); "
-                "border:1px solid #d4af37; border-radius:4px; }"
-            )
-            state_tag = "" if enabled else " <i>(collection paused)</i>"
-            self.wrapped_banner_lbl.setText(
-                f"🎄 <b>{yr} Chess Wrapped is here!</b>{state_tag} "
-                f"&nbsp;·&nbsp; {hid_n} game(s) tracked &nbsp;·&nbsp; {len(past)} past wrap(s)"
-            )
-            self.btn_wrapped_open.setVisible(True)
-            self.btn_wrapped_open.setText(f"🎄 Open {yr} Wrapped ✨")
-            self.btn_wrapped_open.setStyleSheet(
-                "background:#15803d; color:#ffffff; font-weight:bold; padding:4px 12px; border-radius:4px;"
-            )
-        else:
-            self.wrapped_panel.setStyleSheet(
-                "QFrame#WrappedBanner { background:#1f1f1f; border:1px solid #3c3c3c; border-radius:4px; }"
-            )
-            st_str = "Enabled" if enabled else "Disabled"
-            self.wrapped_banner_lbl.setText(
-                f"❄ <b>Chess Wrapped ({st_str})</b> &nbsp;·&nbsp; {hid_n} game(s) in {yr} hidden library "
-                f"&nbsp;·&nbsp; Unlocks every Christmas season (Past Wraps: {len(past)})"
-            )
-            self.btn_wrapped_open.setVisible(False)
-        self.btn_wrapped_past.setVisible(len(past) > 0)
-
-    def open_wrapped_showcase(self, year=None):
-        if self.wrapped_store is None:
-            return
-        d = WRUI.WrappedDialog(
-            self.wrapped_store,
-            initial_year=year,
-            lib=self.lib,
-            player_name=self._current_username(),
-            parent=self,
-        )
-        d.exec()
-        self._refresh_wrapped_banner()
-
-    def open_past_wraps(self):
-        if self.wrapped_store is None:
-            return
-        past = self.wrapped_store.list_past_wraps()
-        init_yr = past[0]["year"] if past else None
-        self.open_wrapped_showcase(year=init_yr)
-
-    def open_wrapped_manager(self):
-        if self.wrapped_store is None:
-            return
-        d = WRUI.WrappedManagerDialog(
-            self.wrapped_store,
-            lib=self.lib,
-            player_name=self._current_username(),
-            parent=self,
-        )
-        d.exec()
-        self._refresh_wrapped_banner()
-
 
 def parse_input(text):
     """Return list of chess.pgn.Game from PGN text or a single FEN."""
@@ -5614,7 +4671,6 @@ class MainWindow(QMainWindow):
             qs.value("lenient", False, type=bool),
             eval_formula=qs.value("eval_formula", "improved"),
             annotation_system=qs.value("annotation_system", "modern"),
-            enable_skills=qs.value("enable_skills", True, type=bool),
             auto_update=qs.value("auto_update", True, type=bool),
             auto_install_prereleases=qs.value("auto_install_prereleases", True, type=bool),
             app_icon=qs.value("app_icon", "fluent"),
@@ -5684,8 +4740,6 @@ class MainWindow(QMainWindow):
         self.sound = SoundPlayer()
         self.holder = EngineHolder()
         self.library = LIB.GameLibrary()
-        self.skills_store = SK.SkillsStore()
-        self.wrapped_store = WR.WrappedStore()
         self.book = None
         self.games, self.game, self.results = [], None, []
         self.jobs, self.job = [], None
@@ -5789,14 +4843,6 @@ class MainWindow(QMainWindow):
         self.explain_title.setMinimumWidth(0)
         self.explain_title.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         ex_top.addWidget(self.explain_title, 1)
-        self.explain_skills_bar = QWidget()
-        self.explain_skills_bar.setMinimumWidth(0)
-        self.explain_skills_bar.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Fixed)
-        self.explain_skills_lay = QHBoxLayout(self.explain_skills_bar)
-        self.explain_skills_lay.setContentsMargins(0, 0, 0, 0)
-        self.explain_skills_lay.setSpacing(3)
-        self.explain_skills_bar.setVisible(False)
-        ex_top.addWidget(self.explain_skills_bar)
         self.explain_eval = QLabel("")
         self.explain_eval.setAlignment(Qt.AlignCenter)
         self.explain_eval.setMinimumWidth(46)
@@ -5940,7 +4986,7 @@ class MainWindow(QMainWindow):
         for t, fn in (("File", self.open_or_paste),
                       ("Re-analyze", self.restart_all), ("Stop", self.stop),
                       ("Save Game", self.save_to_library), ("Rename Game…", self.rename_current_game),
-                      ("Library…", self.open_library), ("Skills…", self.open_skills),
+                      ("Library…", self.open_library),
                       ("Settings…", self.open_settings)):
             act = tb.addAction(t, fn)
             if t == "Save Game":
@@ -5978,7 +5024,6 @@ class MainWindow(QMainWindow):
                 QTimer.singleShot(1400, self.check_prerelease_auto_update)
             elif self.settings.auto_update:
                 QTimer.singleShot(1400, lambda: self.check_updates(silent=True))
-            QTimer.singleShot(1800, self._check_wrapped_season_notice)
 
     # ------------------------------------------------------------ loading
     def ensure_book(self):
@@ -6009,7 +5054,6 @@ class MainWindow(QMainWindow):
             "open_pgn": self.open_or_paste,
             "save_library": self.save_to_library,
             "open_library": self.open_library,
-            "open_skills": self.open_skills,
         }
 
     def load_keybinds(self) -> dict:
@@ -6365,11 +5409,8 @@ class MainWindow(QMainWindow):
     def on_job_done(self, job, ok):
         job.running = False
         job.done = ok
-        claimed_res = {"newly_mastered": []}
         if ok:
             self._analyzed_game_this_session = True
-            claimed_res = self._ensure_and_claim_game_skills(job)
-            self._record_game_for_wrapped(job)
         self.refresh_combo(job)
         if job is self.job:
             self.progress.setVisible(any(j.running for j in self.jobs))
@@ -6381,12 +5422,6 @@ class MainWindow(QMainWindow):
                 if self._alt_route is None and self._pv_state is None:
                     self.goto(self.cur, animate=False, play_sound=False)
             self.update_status()
-            if ok and claimed_res.get("newly_mastered"):
-                names = ", ".join(
-                    SK.SKILL_BY_ID[s].name for s in claimed_res["newly_mastered"] if s in SK.SKILL_BY_ID
-                )
-                if names:
-                    self.status.setText(f"Analysis complete ({len(job.results)} moves) · ★ Mastered: {names}")
         if not any(not j.done for j in self.jobs):
             self.progress.setVisible(False)
             winutil.keep_awake(False)
@@ -6470,11 +5505,6 @@ class MainWindow(QMainWindow):
                 return None
         return None
 
-    _TABLE_QUIET_SKILLS = frozenset({
-        "capture", "check", "one_book_move",
-        "king_and_pawn_endgames", "rook_endgames", "queen_endgames", "knight_and_bishop_endgames",
-    })
-
     def set_row(self, k):
         ply, color, san, mv, fen = self.basic[k]
         row = k + 1
@@ -6485,8 +5515,6 @@ class MainWindow(QMainWindow):
         sym = r.symbol if r else ""
         it = QTableWidgetItem("")
         it.setTextAlignment(Qt.AlignCenter)
-        skill_ids = (getattr(r, "skills", None) or []) if r else []
-        skill_names = [SK.SKILL_BY_ID[s].name for s in skill_ids if s in SK.SKILL_BY_ID]
         if sym:
             pm = icons.pixmap_for_key(sym, 22) if styles.mode == "icons" else None
             if pm is not None:
@@ -6502,8 +5530,6 @@ class MainWindow(QMainWindow):
                 tip += f" ({bt_label})"
             if r.best_san and self.alt_for(r):
                 tip += " – best was " + r.best_san
-            if skill_names and getattr(self.settings, "enable_skills", True):
-                tip += "\nSkills: " + ", ".join(skill_names)
             it.setToolTip(tip)
         self.table.setItem(row, 2, it)
         self.table.setItem(row, 3, QTableWidgetItem(r.eval_after_text if r else ""))
@@ -6516,12 +5542,8 @@ class MainWindow(QMainWindow):
         self.table.setItem(row, 4, tit)
         if r and r.book and r.opening:
             col5_it = QTableWidgetItem(r.opening)
-            if skill_names and getattr(self.settings, "enable_skills", True):
-                col5_it.setToolTip(f"{r.eco} {r.opening}\nSkills: {', '.join(skill_names)}")
         else:
             col5_it = QTableWidgetItem("")
-            if skill_names and getattr(self.settings, "enable_skills", True):
-                col5_it.setToolTip("Skills: " + ", ".join(skill_names))
         self.table.setItem(row, 5, col5_it)
 
     # ------------------------------------------------------------ saving
@@ -6641,7 +5663,7 @@ class MainWindow(QMainWindow):
         self.status.setText(f"Saved '{name}' to library (#{gid}).")
 
     def open_library(self):
-        d = LibraryDialog(self.library, self, wrapped_store=self.wrapped_store)
+        d = LibraryDialog(self.library, self)
         if d.exec() and d.selected_id is not None:
             self.load_from_library(d.selected_id)
 
@@ -6672,7 +5694,6 @@ class MainWindow(QMainWindow):
         self.game_combo_act.setVisible(False)
         self.game_combo.blockSignals(False)
         self._sync_toolbar_elevations()
-        self._ensure_and_claim_game_skills(job)
         self.pick_game(0)
         if hasattr(self, "sound"):
             self.sound.play("Game_load")
@@ -6733,50 +5754,6 @@ class MainWindow(QMainWindow):
             f"font-size:11px; font-weight:bold;"
         )
 
-    def _update_explain_skills(self, skill_ids: Optional[list] = None, max_chips: int = 1):
-        if not hasattr(self, "explain_skills_lay") or not hasattr(self, "explain_skills_bar"):
-            return
-        while self.explain_skills_lay.count():
-            it = self.explain_skills_lay.takeAt(0)
-            w = it.widget()
-            if w is not None:
-                w.hide()
-                w.setParent(None)
-                w.deleteLater()
-        if not getattr(self.settings, "enable_skills", True) or not skill_ids:
-            self.explain_skills_bar.setVisible(False)
-            return
-        valid = [sid for sid in skill_ids if sid in SK.SKILL_BY_ID]
-        notable = [sid for sid in valid if sid not in self._TABLE_QUIET_SKILLS]
-        ordered = notable if notable else []
-        if not ordered:
-            self.explain_skills_bar.setVisible(False)
-            return
-        all_tip_lines = []
-        for sid in valid:
-            st = self.skills_store.get_skill_state(sid)
-            prog = "Mastered" if st["is_mastered"] else (f"{st['points']}/{st['target']}" if st["is_unlocked"] else "Locked")
-            all_tip_lines.append(f"• {st['name']} ({st['category']} · {prog}): {st['description']}")
-        full_tip = "\n".join(all_tip_lines) + "\n\nClick to open Skills & Habits"
-
-        top_sid = ordered[0]
-        st = self.skills_store.get_skill_state(top_sid)
-        short_nm = st["name"] if len(st["name"]) <= 15 else (st["name"][:13].rstrip() + "…")
-        extra_cnt = len(ordered) - 1
-        label = f"{short_nm} +{extra_cnt}" if extra_cnt > 0 else short_nm
-        btn = QPushButton(label)
-        btn.setProperty("skillChip", True)
-        btn.setIcon(QIcon(_make_skill_icon(top_sid, st["category"], st["state"], 14, badge=False)))
-        btn.setIconSize(QSize(13, 13))
-        btn.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Fixed)
-        btn.setMaximumWidth(145)
-        btn.setCursor(Qt.PointingHandCursor)
-        btn.setFixedHeight(20)
-        btn.setToolTip(full_tip)
-        btn.clicked.connect(lambda _=False, c=st["category"]: self.open_skills(category=c))
-        self.explain_skills_lay.addWidget(btn)
-        self.explain_skills_bar.setVisible(True)
-
     def _update_explanation_card(
         self,
         san: str = "",
@@ -6787,7 +5764,6 @@ class MainWindow(QMainWindow):
         brilliant_type: str = "",
         is_manual: bool = False,
         pending: bool = False,
-        skill_ids: Optional[list] = None,
     ):
         if not hasattr(self, "explain_title"):
             return
@@ -6799,7 +5775,6 @@ class MainWindow(QMainWindow):
             self.explain_eval.setVisible(True)
             self.explain_eval.adjustSize()
             self.explain_body.setText(explanation or "Analyzing move with Stockfish for live evaluation and explanation…")
-            self._update_explain_skills(None)
             return
         if not san:
             self.explain_title.setText("<b>Start Position</b>")
@@ -6810,7 +5785,6 @@ class MainWindow(QMainWindow):
             self.explain_body.setText(
                 explanation or "Select a move in the table or play any legal move on the board to inspect an alternate route."
             )
-            self._update_explain_skills(None)
             return
         sym_name = styles.name(symbol) if symbol else "Move"
         if symbol == "!!" and brilliant_type:
@@ -6829,7 +5803,6 @@ class MainWindow(QMainWindow):
         self.explain_eval.setVisible(bool(eval_text))
         self.explain_eval.adjustSize()
         self.explain_body.setText(explanation or "No explanation available for this move.")
-        self._update_explain_skills(skill_ids)
 
     def goto(self, idx, animate=True, play_sound=True, _keep_best_panel=False):
         if self._alt_route is not None:
@@ -6898,7 +5871,6 @@ class MainWindow(QMainWindow):
                     brilliant_type=getattr(r, "brilliant_type", ""),
                     is_manual=False,
                     pending=False,
-                    skill_ids=getattr(r, "skills", None),
                 )
             elif r is not None and not r.analysed and not r.book:
                 self._update_explanation_card(
@@ -8131,9 +7103,6 @@ class MainWindow(QMainWindow):
             self.explain_card.setStyleSheet(
                 f"QFrame#ExplainCard {{ background:{bar_bg}; border:{border_w} solid {border}; border-radius:6px; }}"
                 f"QFrame#ExplainCard QLabel {{ background:transparent; border:none; color:{fg}; font-size:12px; }}"
-                f"QFrame#ExplainCard QPushButton[skillChip='true'] {{ background:{hover_bg}; color:#eab308; "
-                f"border:1px solid #eab308; border-radius:9px; padding:1px 7px; font-size:10px; font-weight:bold; }}"
-                f"QFrame#ExplainCard QPushButton[skillChip='true']:hover {{ background:#eab308; color:#111827; }}"
             )
         if hasattr(self, "explain_eval"):
             self.explain_eval.setStyleSheet(
@@ -8553,7 +7522,6 @@ class MainWindow(QMainWindow):
                     brilliant_type=getattr(ar, "brilliant_type", ""),
                     is_manual=False,
                     pending=False,
-                    skill_ids=getattr(ar, "skills", None),
                 )
             else:
                 self._update_explanation_card(
@@ -8599,7 +7567,6 @@ class MainWindow(QMainWindow):
                     brilliant_type=getattr(r, "brilliant_type", ""),
                     is_manual=True,
                     pending=False,
-                    skill_ids=getattr(r, "skills", None),
                 )
             elif st.get("error"):
                 self._update_explanation_card(
@@ -9034,92 +8001,6 @@ class MainWindow(QMainWindow):
         }
         self._set_pv_step(1)
 
-    def _ensure_and_claim_game_skills(self, job) -> dict:
-        empty = {"awarded": [], "newly_mastered": [], "newly_unlocked": []}
-        if not job or not job.game or not job.results:
-            return empty
-        needs_detect = any(
-            (r.analysed or r.book or r.symbol) and not getattr(r, "skills", None)
-            for r in job.results
-        )
-        if needs_detect:
-            SK.detect_game_skills(job.game, job.results)
-        if not getattr(self.settings, "enable_skills", True) or not job.done:
-            return empty
-        tracked = self.settings.tracked_colors(job.game.headers)
-        gkey = LIB.game_key(job.game)
-        return self.skills_store.claim_game_skills(gkey, job.results, tracked_colors=tracked)
-
-    def open_skills(self, category=None):
-        cat = category if isinstance(category, str) else None
-        if self.job and self.job.game and self.job.results:
-            self._ensure_and_claim_game_skills(self.job)
-        d = SkillsDialog(self.skills_store, self, initial_category=cat)
-        d.exec()
-
-    def _record_game_for_wrapped(self, job) -> None:
-        if not job or not job.game or not job.results or not getattr(self, "wrapped_store", None):
-            return
-        try:
-            uc = None
-            h = job.game.headers
-            mc = self.settings.matched_color(h)
-            if mc == chess.WHITE:
-                uc = "white"
-            elif mc == chess.BLACK:
-                uc = "black"
-            elif self.settings.side in ("white", "black"):
-                uc = self.settings.side
-            elif getattr(self, "board", None) and self.board.flipped:
-                uc = "black"
-            self.wrapped_store.record_game(
-                job.game,
-                job.results,
-                settings=self.settings,
-                user_color=uc,
-                title=getattr(job, "title", None) or None,
-            )
-        except Exception:
-            pass
-
-    def open_wrapped(self, year=None):
-        d = WRUI.WrappedDialog(
-            self.wrapped_store,
-            initial_year=year,
-            lib=self.library,
-            player_name=(self.settings.player_name or "").strip(),
-            parent=self,
-        )
-        d.exec()
-
-    def _check_wrapped_season_notice(self):
-        try:
-            if not getattr(self, "wrapped_store", None):
-                return
-            self.wrapped_store.ensure_year_rollover()
-            if not WR.is_wrapped_season() or not self.wrapped_store.is_enabled():
-                return
-            yr = time.localtime().tm_year
-            if self.wrapped_store.get_last_prompted_year() >= yr:
-                return
-            games = self.wrapped_store.list_hidden_games(yr)
-            if not games:
-                return
-            self.wrapped_store.set_last_prompted_year(yr)
-            box = QMessageBox(self)
-            box.setWindowTitle(f"🎄 {yr} Chess Wrapped Ready!")
-            box.setText(
-                f"Happy Holidays! Your <b>{yr} Chess Wrapped</b> is unlocked with {len(games)} game(s) tracked."
-            )
-            box.setInformativeText("Would you like to open your animated Chess Wrapped recap now? (You can also open or manage it anytime from the Library tab.)")
-            btn_open = box.addButton("🎄 Open Wrapped ✨", QMessageBox.AcceptRole)
-            box.addButton("Later", QMessageBox.RejectRole)
-            box.exec()
-            if box.clickedButton() == btn_open:
-                self.open_wrapped(year=yr)
-        except Exception:
-            pass
-
     def open_settings(self):
         d = SettingsDialog(self.settings, self)
         if d.exec():
@@ -9130,7 +8011,6 @@ class MainWindow(QMainWindow):
                          ("threads", s.threads), ("hash", s.hash_mb), ("engine", s.engine_path),
                          ("preset", s.preset), ("eval_formula", s.eval_formula),
                          ("annotation_system", s.annotation_system),
-                         ("enable_skills", s.enable_skills),
                          ("auto_update", s.auto_update),
                          ("auto_install_prereleases", s.auto_install_prereleases),
                          ("disable_holiday_events", s.disable_holiday_events),
@@ -9170,11 +8050,6 @@ class MainWindow(QMainWindow):
                 for j in self.jobs:
                     if j.results:
                         A.reclassify_results(j.game, j.results, s)
-                        self._ensure_and_claim_game_skills(j)
-            elif old.enable_skills != s.enable_skills and s.enable_skills:
-                for j in self.jobs:
-                    if j.results:
-                        self._ensure_and_claim_game_skills(j)
             if self._alt_route is not None:
                 self._render_alt_route(animate=False, play_sound=False)
             elif self.game:

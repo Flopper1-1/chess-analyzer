@@ -11,7 +11,6 @@ import chess.engine
 
 import classify as C
 import explanations as EX
-import skills as SK
 from openings import OpeningBook, resource_path
 from accuracy import phase_of
 
@@ -222,7 +221,6 @@ class Settings:
     lenient_brilliant: bool = False
     eval_formula: str = "improved"      # improved | win_prob
     annotation_system: str = "modern"   # modern | legacy
-    enable_skills: bool = True
     auto_update: bool = True            # check GitHub newest stable release on startup
     auto_install_prereleases: bool = True  # auto-install newer pre-releases when running a pre-release build
     app_icon: str = "fluent"
@@ -322,7 +320,6 @@ class MoveResult:
     pv_uci: List[str] = field(default_factory=list)
     after_pv_uci: List[str] = field(default_factory=list)  # opponent's best refutation PV after played move
     explanation: str = ""
-    skills: List[str] = field(default_factory=list)
 
 
 def extract_average_elo(headers) -> int:
@@ -721,26 +718,6 @@ def analyse_game(game, settings: Settings, engine, book: Optional[OpeningBook] =
             book_counts[mover] += 1
 
         if r.analysed or r.book or r.symbol:
-            eb_m = None
-            ea_m = None
-            if r.eval_before is not None:
-                eb_m = r.eval_before if mover == chess.WHITE else -r.eval_before
-            if r.eval_after is not None:
-                ea_m = r.eval_after if mover == chess.WHITE else -r.eval_after
-            r.skills = SK.detect_move_skills(
-                b,
-                mv,
-                symbol=r.symbol,
-                phase=r.phase,
-                is_book=r.book,
-                book_count_for_side=book_counts[mover],
-                prev_move=(moves[i - 1] if i > 0 else None),
-                prev_was_capture=(boards[i - 1].is_capture(moves[i - 1]) if i > 0 else False),
-                brilliant_type=r.brilliant_type,
-                second_cp=r.second_cp,
-                eval_before_mover=eb_m,
-                eval_after_mover=ea_m,
-            )
             r.explanation = EX.explain_move(
                 r.fen_before, r.uci, r.symbol,
                 eval_before=r.eval_before,
@@ -933,7 +910,6 @@ def reclassify_results(game, results: List[MoveResult], settings: Settings) -> N
         moves_hist.append(mv)
         b.push(mv)
         boards_hist.append(b.copy())
-    SK.detect_game_skills(game, results)
 
 
 def analyse_single_move(
@@ -1138,26 +1114,6 @@ def analyse_single_move(
             if prev_eval_after_text:
                 r.eval_after_text = prev_eval_after_text
 
-    eb_m = None
-    ea_m = None
-    if r.eval_before is not None:
-        eb_m = r.eval_before if mover == chess.WHITE else -r.eval_before
-    if r.eval_after is not None:
-        ea_m = r.eval_after if mover == chess.WHITE else -r.eval_after
-    r.skills = SK.detect_move_skills(
-        b,
-        move,
-        symbol=r.symbol,
-        phase=r.phase,
-        is_book=r.book,
-        book_count_for_side=1 if r.book else 0,
-        prev_move=prev_move,
-        prev_was_capture=prev_was_capture,
-        brilliant_type=r.brilliant_type,
-        second_cp=r.second_cp,
-        eval_before_mover=eb_m,
-        eval_after_mover=ea_m,
-    )
     r.explanation = EX.explain_move(
         r.fen_before, r.uci, r.symbol,
         eval_before=r.eval_before,

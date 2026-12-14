@@ -4,7 +4,6 @@ from typing import List, Optional, Tuple
 import chess
 
 import classify as C
-import skills as SK
 
 PIECE_NAMES = {
     chess.PAWN: "pawn",
@@ -44,6 +43,189 @@ def _fmt_pawns(cp: Optional[int]) -> str:
     if abs(cp) >= 9000:
         return "Mate" if cp > 0 else "-Mate"
     return f"{cp / 100.0:+.1f}"
+
+
+def _mat_val(pt: Optional[int]) -> int:
+    return C.PIECE_VAL.get(pt, 0) if pt is not None else 0
+
+
+def _ray_between_clear(board: chess.Board, sq1: int, sq2: int) -> bool:
+    between = chess.SquareSet.between(sq1, sq2)
+    return not any(board.piece_at(s) is not None for s in between)
+
+
+def _is_passed_pawn(board: chess.Board, sq: int, color: bool) -> bool:
+    pc = board.piece_at(sq)
+    if pc is None or pc.piece_type != chess.PAWN or pc.color != color:
+        return False
+    f0 = chess.square_file(sq)
+    r0 = chess.square_rank(sq)
+    opp = not color
+    for df in (-1, 0, 1):
+        nf = f0 + df
+        if not (0 <= nf <= 7):
+            continue
+        rng = range(r0 + 1, 8) if color == chess.WHITE else range(0, r0)
+        for nr in rng:
+            epc = board.piece_at(chess.square(nf, nr))
+            if epc is not None and epc.piece_type == chess.PAWN and epc.color == opp:
+                return False
+    return True
+
+
+def _is_protected_passed_pawn(board: chess.Board, sq: int, color: bool) -> bool:
+    if not _is_passed_pawn(board, sq, color):
+        return False
+    f0 = chess.square_file(sq)
+    r0 = chess.square_rank(sq)
+    def_r = r0 - 1 if color == chess.WHITE else r0 + 1
+    if not (0 <= def_r <= 7):
+        return False
+    for df in (-1, 1):
+        nf = f0 + df
+        if 0 <= nf <= 7:
+            pc = board.piece_at(chess.square(nf, def_r))
+            if pc is not None and pc.piece_type == chess.PAWN and pc.color == color:
+                return True
+    return False
+
+
+def _count_passed_pawns(board: chess.Board, color: bool) -> Tuple[int, int]:
+    total = 0
+    protected = 0
+    for sq in board.pieces(chess.PAWN, color):
+        if _is_passed_pawn(board, sq, color):
+            total += 1
+            if _is_protected_passed_pawn(board, sq, color):
+                protected += 1
+    return total, protected
+
+
+def _has_mate_in_one(board: chess.Board, side: bool) -> bool:
+    """True when `side` would have a mate-in-one if it were their turn cleanly."""
+    if board.turn == side:
+        probe = board
+    else:
+        if board.is_check():
+            return False
+        probe = board.copy(stack=False)
+        probe.turn = side
+    for mv in probe.legal_moves:
+        if "#" in probe.san(mv):
+            return True
+    return False
+
+
+def _piece_is_trapped(board_after: chess.Board, target_sq: int, mover: bool) -> bool:
+    opp = not mover
+    victim = board_after.piece_at(target_sq)
+    if victim is None or victim.color != opp or victim.piece_type not in (
+        chess.KNIGHT, chess.BISHOP, chess.ROOK, chess.QUEEN
+    ):
+        return False
+    v_val = _mat_val(victim.piece_type)
+    attackers = board_after.attackers(mover, target_sq)
+    if not attackers:
+        return False
+    min_att_val = min(_mat_val(board_after.piece_type_at(a)) for a in attackers)
+    is_undefended = not board_after.is_attacked_by(opp, target_sq)
+    if not (is_undefended or min_att_val < v_val):
+        return False
+
+    probe = board_after.copy(stack=False)
+    probe.turn = opp
+    if probe.is_check():
+        return False
+    for reply in probe.legal_moves:
+        if reply.from_square != target_sq:
+            continue
+        b_esc = probe.copy(stack=False)
+        cap_val = _mat_val(probe.piece_type_at(reply.to_square)) if probe.is_capture(reply) else 0
+        b_esc.push(reply)
+        if b_esc.is_checkmate():
+            return False
+        if not b_esc.is_attacked_by(mover, reply.to_square):
+            return False
+        esc_att_val = min(_mat_val(b_esc.piece_type_at(a)) for a in b_esc.attackers(mover, reply.to_square))
+        if (not b_esc.is_attacked_by(opp, reply.to_square) and cap_val >= v_val) or (
+            b_esc.is_attacked_by(opp, reply.to_square) and esc_att_val >= v_val and cap_val >= 1
+        ):
+            return False
+    return True
+
+
+def _is_outpost(board: chess.Board, sq: int, color: bool) -> bool:
+    pc = board.piece_at(sq)
+    if pc is None or pc.color != color or pc.piece_type not in (chess.KNIGHT, chess.BISHOP):
+        return False
+    f = chess.square_file(sq)
+    r = chess.square_rank(sq)
+    if color == chess.WHITE and r not in (4, 5):
+        return False
+    if color == chess.BLACK and r not in (2, 3):
+        return False
+    def_r = r - 1 if color == chess.WHITE else r + 1
+    pawn_def = any(
+        0 <= f + df <= 7
+        and board.piece_at(chess.square(f + df, def_r)) == chess.Piece(chess.PAWN, color)
+        for df in (-1, 1)
+    )
+    if not pawn_def:
+        return False
+    opp = not color
+    ahead_rng = range(r + 1, 8) if color == chess.WHITE else range(0, r)
+    for df in (-1, 1):
+        nf = f + df
+        if not (0 <= nf <= 7):
+            continue
+        for nr in ahead_rng:
+            epc = board.piece_at(chess.square(nf, nr))
+            if epc is not None and epc.piece_type == chess.PAWN and epc.color == opp:
+                return False
+    return True
+
+
+def _connected_rooks_on_backrank(board: chess.Board, color: bool) -> bool:
+    back_r = 0 if color == chess.WHITE else 7
+    rooks = [sq for sq in board.pieces(chess.ROOK, color) if chess.square_rank(sq) == back_r]
+    if len(rooks) < 2:
+        return False
+    return _ray_between_clear(board, rooks[0], rooks[1])
+
+
+def _is_battery_pair(board: chess.Board, color: bool) -> int:
+    """Count aligned Q+B or Q+R battery pairs with clear squares between."""
+    queens = list(board.pieces(chess.QUEEN, color))
+    if not queens:
+        return 0
+    cnt = 0
+    q_sq = queens[0]
+    qf, qr = chess.square_file(q_sq), chess.square_rank(q_sq)
+    for b_sq in board.pieces(chess.BISHOP, color):
+        bf, br = chess.square_file(b_sq), chess.square_rank(b_sq)
+        if abs(qf - bf) == abs(qr - br) and _ray_between_clear(board, q_sq, b_sq):
+            cnt += 1
+    for r_sq in board.pieces(chess.ROOK, color):
+        rf, rr = chess.square_file(r_sq), chess.square_rank(r_sq)
+        if (qf == rf or qr == rr) and _ray_between_clear(board, q_sq, r_sq):
+            cnt += 1
+    return cnt
+
+
+def _doubled_rooks_count(board: chess.Board, color: bool) -> int:
+    rooks = list(board.pieces(chess.ROOK, color))
+    if len(rooks) < 2:
+        return 0
+    r1, r2 = rooks[0], rooks[1]
+    if (
+        chess.square_file(r1) == chess.square_file(r2)
+        or chess.square_rank(r1) == chess.square_rank(r2)
+    ) and _ray_between_clear(board, r1, r2):
+        back_r = 0 if color == chess.WHITE else 7
+        if chess.square_rank(r1) == back_r and chess.square_rank(r2) == back_r and board.fullmove_number <= 16:
+            return 0
+        return 1
+    return 0
 
 
 def _find_fork(board_after: chess.Board, sq: int, mover: bool) -> Optional[Tuple[str, str]]:
@@ -189,7 +371,7 @@ def _find_newly_trapped_piece(
     for sq, pc in board_after.piece_map().items():
         if pc.color != opp or pc.piece_type not in (chess.KNIGHT, chess.BISHOP, chess.ROOK, chess.QUEEN):
             continue
-        if SK._piece_is_trapped(board_after, sq, mover) and not SK._piece_is_trapped(board_before, sq, mover):
+        if _piece_is_trapped(board_after, sq, mover) and not _piece_is_trapped(board_before, sq, mover):
             val = C.PIECE_VAL.get(pc.piece_type, 0)
             if val > best_val:
                 best_val = val
@@ -433,8 +615,8 @@ def _move_motif_phrase(board_before: chess.Board, move: chess.Move, board_after:
                 else:
                     phrase = f"trades {v_name}s on {to_s}"
             else:
-                pp_b, _ = SK._count_passed_pawns(board_before, mover)
-                pp_a, _ = SK._count_passed_pawns(board_after, mover)
+                pp_b, _ = _count_passed_pawns(board_before, mover)
+                pp_a, _ = _count_passed_pawns(board_after, mover)
                 if pp_a > pp_b:
                     phrase = f"captures the {v_name} on {to_s} and creates a passed pawn"
                 else:
@@ -476,12 +658,12 @@ def _move_motif_phrase(board_before: chess.Board, move: chess.Move, board_after:
         t_pt, t_sq = target
         if moved_pt == chess.PAWN:
             return f"kicks the opponent's {_piece_name(t_pt)} on {_sq_name(t_sq)} with tempo"
-        if SK._has_mate_in_one(board_after, mover) and not SK._has_mate_in_one(board_before, mover):
+        if _has_mate_in_one(board_after, mover) and not _has_mate_in_one(board_before, mover):
             return f"attacks the {_piece_name(t_pt)} on {_sq_name(t_sq)} while threatening checkmate"
         return f"attacks the opponent's {_piece_name(t_pt)} on {_sq_name(t_sq)}"
 
     # Direct mate-in-1 threat
-    if not gives_check and SK._has_mate_in_one(board_after, mover) and not SK._has_mate_in_one(board_before, mover):
+    if not gives_check and _has_mate_in_one(board_after, mover) and not _has_mate_in_one(board_before, mover):
         return f"places the {_piece_name(moved_pt)} on {to_s}, creating a checkmate threat"
 
     # Defending an undefended friendly piece
@@ -490,7 +672,7 @@ def _move_motif_phrase(board_before: chess.Board, move: chess.Move, board_after:
         return f"defends the attacked {_piece_name(defended[0])} on {_sq_name(defended[1])}"
 
     # Outpost (Knight or Bishop)
-    if SK._is_outpost(board_after, move.to_square, mover):
+    if _is_outpost(board_after, move.to_square, mover):
         return f"plants the {_piece_name(moved_pt)} on a strong pawn-supported outpost at {to_s}{chk_suffix}"
 
     # Rook strategic & endgame motifs
@@ -505,11 +687,11 @@ def _move_motif_phrase(board_before: chess.Board, move: chess.Move, board_after:
                 return f"doubles rooks on the seventh rank at {to_s}{chk_suffix}"
             return f"infiltrates the seventh rank with the rook on {to_s}{chk_suffix}"
         for p_sq in board_after.pieces(chess.PAWN, mover):
-            if chess.square_file(p_sq) == to_f and SK._is_passed_pawn(board_after, p_sq, mover):
+            if chess.square_file(p_sq) == to_f and _is_passed_pawn(board_after, p_sq, mover):
                 pr = chess.square_rank(p_sq)
-                if ((mover == chess.WHITE and to_r < pr) or (mover == chess.BLACK and to_r > pr)) and SK._ray_between_clear(board_after, move.to_square, p_sq):
+                if ((mover == chess.WHITE and to_r < pr) or (mover == chess.BLACK and to_r > pr)) and _ray_between_clear(board_after, move.to_square, p_sq):
                     return f"places the rook behind the passed {file_letter}-pawn{chk_suffix}"
-        if SK._doubled_rooks_count(board_after, mover) > SK._doubled_rooks_count(board_before, mover):
+        if _doubled_rooks_count(board_after, mover) > _doubled_rooks_count(board_before, mover):
             if any(s != move.to_square and chess.square_file(s) == to_f for s in board_after.pieces(chess.ROOK, mover)):
                 return f"doubles rooks on the {file_letter}-file{chk_suffix}"
             return f"doubles rooks along the {to_r + 1}th rank{chk_suffix}"
@@ -524,7 +706,7 @@ def _move_motif_phrase(board_before: chess.Board, move: chess.Move, board_after:
 
     # Battery formation (Q+B or Q+R)
     if moved_pt in (chess.QUEEN, chess.BISHOP, chess.ROOK):
-        if SK._is_battery_pair(board_after, mover) > SK._is_battery_pair(board_before, mover):
+        if _is_battery_pair(board_after, mover) > _is_battery_pair(board_before, mover):
             return f"places the {_piece_name(moved_pt)} on {to_s} to form an attacking battery"
 
     # Fianchetto & piece development / connecting rooks
@@ -535,8 +717,8 @@ def _move_motif_phrase(board_before: chess.Board, move: chess.Move, board_after:
 
     connected_now = (
         board_before.fullmove_number <= 22
-        and SK._connected_rooks_on_backrank(board_after, mover)
-        and not SK._connected_rooks_on_backrank(board_before, mover)
+        and _connected_rooks_on_backrank(board_after, mover)
+        and not _connected_rooks_on_backrank(board_before, mover)
     )
     if moved_pt in (chess.KNIGHT, chess.BISHOP):
         if chess.square_rank(move.from_square) == home_rank and to_r != home_rank:
@@ -547,7 +729,7 @@ def _move_motif_phrase(board_before: chess.Board, move: chess.Move, board_after:
 
     # Passed pawn & central pawn pushes
     if moved_pt == chess.PAWN:
-        if SK._is_passed_pawn(board_after, move.to_square, mover):
+        if _is_passed_pawn(board_after, move.to_square, mover):
             penult_r = 6 if mover == chess.WHITE else 1
             if to_r == penult_r:
                 return f"pushes the passed {file_letter}-pawn to {to_s}, one step from promotion"
