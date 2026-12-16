@@ -3563,3 +3563,33 @@ def brilliant_type_label(bt: str) -> str:
     if key in TRANSLATIONS[DEFAULT_LANGUAGE]:
         return tr(key)
     return f"{clean.title()} Sacrifice"
+
+
+def localize_button_box(bb) -> None:
+    """Apply localized text to standard buttons inside a QDialogButtonBox."""
+    from PySide6.QtWidgets import QDialogButtonBox
+    mapping = {
+        QDialogButtonBox.Ok: "btn.ok",
+        QDialogButtonBox.Cancel: "btn.cancel",
+        QDialogButtonBox.Apply: "btn.apply",
+        QDialogButtonBox.Close: "btn.close",
+        QDialogButtonBox.Yes: "btn.yes",
+        QDialogButtonBox.No: "btn.no",
+    }
+    for std_btn, key in mapping.items():
+        b = bb.button(std_btn)
+        if b is not None:
+            b.setText(tr(key))
+
+
+def _merge_extensions() -> None:
+    import i18n_extra
+    import i18n_explanations
+    for ext in (i18n_extra.EXTRA_TRANSLATIONS, i18n_explanations.EXPLANATION_TRANSLATIONS):
+        for lang, entries in ext.items():
+            if lang in TRANSLATIONS:
+                TRANSLATIONS[lang].update(entries)
+
+
+_merge_extensions()
+

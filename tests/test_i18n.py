@@ -38,6 +38,11 @@ def test_i18n_catalog_completeness_and_fallback():
                 assert isinstance(val, str) and val.strip() != ""
                 phs = {fn for _lit, fn, _spec, _conv in fmt.parse(val) if fn}
                 assert phs == en_placeholders[k], f"{code}.{k}: {phs} != {en_placeholders[k]}"
+            if code != "en":
+                distinct = sum(1 for k in en_dict if d[k] != en_dict[k])
+                assert distinct / len(en_dict) > 0.90, (
+                    f"{code} has too many English fallbacks: {len(en_dict) - distinct}/{len(en_dict)}"
+                )
 
         # Verify localized annotation names and brilliant archetypes
         for lang_code, expected_bril, expected_q in (
@@ -83,5 +88,86 @@ def test_settings_dialog_and_live_retranslation():
         assert win._tb_actions["settings"][1].text() == i18n.TRANSLATIONS["es"]["tb.settings"]
         assert win.table.horizontalHeaderItem(1).text() == i18n.TRANSLATIONS["es"]["col.move"]
         win.close()
+    finally:
+        i18n.set_language(prev_lang or "en")
+
+
+def test_explanations_localized_across_languages():
+    import chess
+    import explanations as EX
+
+    b = chess.Board()
+    fen_before = b.fen()
+    b.push_uci("e2e4")
+    fen_after = b.fen()
+    res = A.MoveResult(
+        ply=1,
+        color=True,
+        san="e4",
+        uci="e2e4",
+        fen_before=fen_before,
+        fen_after=fen_after,
+        symbol="!",
+        analysed=True,
+        opening="King's Pawn Game",
+        eco="B00",
+        eval_before=20,
+        eval_after=35,
+        best_san="e4",
+        pv_uci=["e2e4"],
+        explanation="e4 follows book theory in King's Pawn Game.",
+    )
+    prev_lang = i18n.get_language()
+    try:
+        i18n.set_language("en")
+        en_best = EX.explain_move(fen_before, "e2e4", "!", eval_before=20, eval_after=35, best_san="e4", best_uci="e2e4")
+        assert isinstance(en_best, str) and en_best.strip()
+        assert EX.explain_result(res) == res.explanation
+
+        for code in ("ru", "fr", "es", "zh", "ar"):
+            i18n.set_language(code)
+            loc_best = EX.explain_move(fen_before, "e2e4", "!", eval_before=20, eval_after=35, best_san="e4", best_uci="e2e4")
+            assert isinstance(loc_best, str) and loc_best.strip()
+            assert loc_best != en_best, f"{code} explain_move matched English verbatim"
+
+            loc_res = EX.explain_result(res)
+            assert isinstance(loc_res, str) and loc_res.strip()
+            assert loc_res != res.explanation, f"{code} explain_result returned cached English"
+    finally:
+        i18n.set_language(prev_lang or "en")
+
+
+def test_dialogs_localized_in_non_english(tmp_path):
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QApplication
+    import library as LIB
+    import main as M
+
+    QApplication.instance() or QApplication([])
+    prev_lang = i18n.get_language()
+    try:
+        i18n.set_language("ru")
+        ru = i18n.TRANSLATIONS["ru"]
+
+        prof_dlg = M.ProfileDialog(A.Settings())
+        prof_dlg.setAttribute(Qt.WA_DontShowOnScreen, True)
+        assert prof_dlg.windowTitle() == ru["prof.title"]
+        assert prof_dlg.tabs.tabText(0) == ru["prof.tab_profile"]
+        assert prof_dlg.tabs.tabText(6) == ru["prof.tab_pieces"]
+        assert prof_dlg.tabs.tabText(7) == ru["prof.tab_annotations"]
+        prof_dlg.close()
+
+        file_dlg = M.OpenOrPasteDialog()
+        file_dlg.setAttribute(Qt.WA_DontShowOnScreen, True)
+        assert file_dlg.windowTitle() == ru["file_dlg.title"]
+        assert file_dlg.btn_load.text() == ru["file_dlg.load_btn"]
+        file_dlg.close()
+
+        lib = LIB.GameLibrary(str(tmp_path / "test_lib.db"))
+        lib_dlg = M.LibraryDialog(lib)
+        lib_dlg.setAttribute(Qt.WA_DontShowOnScreen, True)
+        assert lib_dlg.windowTitle() == ru["lib.title"].format(title=M.APP_TITLE)
+        assert lib_dlg.btn_open.text() == ru["lib.btn_open"]
+        lib_dlg.close()
     finally:
         i18n.set_language(prev_lang or "en")

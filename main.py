@@ -135,20 +135,17 @@ def show_crash_dialog(exc_type, exc_value, exc_tb):
             app = QApplication(sys.argv)
 
         box = QMessageBox()
-        box.setWindowTitle(f"{APP_TITLE} - Application Crash")
+        box.setWindowTitle(i18n.tr("msg.crash_title", title=APP_TITLE))
         box.setIcon(QMessageBox.Critical)
         box.setTextFormat(Qt.RichText)
-        box.setText(
-            f"<b>{APP_TITLE} encountered an unexpected error and crashed.</b><br><br>"
-            "We apologize for the inconvenience! You can open our Compatibility Form below to share OS/compatibility info:<br>"
-            f"<a href='{COMPATIBILITY_FORM_URL}'>{COMPATIBILITY_FORM_URL}</a>"
-        )
-        box.setInformativeText("Click <b>Compatibility Form</b> to open the form in your browser.")
+        link_html = f"<a href='{COMPATIBILITY_FORM_URL}'>{COMPATIBILITY_FORM_URL}</a>"
+        box.setText(i18n.tr("msg.crash_text", title=APP_TITLE, link=link_html))
+        box.setInformativeText(i18n.tr("msg.crash_info"))
         box.setDetailedText(f"Version: {APP_VERSION}\n\n{tb_text}")
 
-        btn_report = box.addButton("Compatibility Form", QMessageBox.AcceptRole)
-        btn_copy = box.addButton("Copy Error Details", QMessageBox.ActionRole)
-        btn_close = box.addButton("Close", QMessageBox.RejectRole)
+        btn_report = box.addButton(i18n.tr("msg.report_form"), QMessageBox.AcceptRole)
+        btn_copy = box.addButton(i18n.tr("msg.crash_copy"), QMessageBox.ActionRole)
+        btn_close = box.addButton(i18n.tr("btn.close"), QMessageBox.RejectRole)
         box.setDefaultButton(btn_report)
 
         while True:
@@ -460,22 +457,23 @@ class BoardWidget(QWidget):
         if len(moves) == 1:
             return moves[0]
         dlg = QDialog(self)
-        dlg.setWindowTitle("Promote Pawn")
+        dlg.setWindowTitle(i18n.tr("dlg.promote_pawn"))
         dlg.setModal(True)
         lay = QHBoxLayout(dlg)
         lay.setContentsMargins(10, 10, 10, 10)
         lay.setSpacing(8)
         chosen = {"move": None}
         by_pt = {m.promotion: m for m in moves if m.promotion}
-        for pt, label in (
-            (chess.QUEEN, "Queen"),
-            (chess.ROOK, "Rook"),
-            (chess.BISHOP, "Bishop"),
-            (chess.KNIGHT, "Knight"),
+        for pt, lbl_key in (
+            (chess.QUEEN, "piece.queen"),
+            (chess.ROOK, "piece.rook"),
+            (chess.BISHOP, "piece.bishop"),
+            (chess.KNIGHT, "piece.knight"),
         ):
             mv = by_pt.get(pt)
             if mv is None:
                 continue
+            label = i18n.tr(lbl_key)
             btn = QPushButton(dlg)
             btn.setToolTip(label)
             btn.setFixedSize(64, 64)
@@ -1439,7 +1437,7 @@ class PlayerBarWidget(QFrame):
         self.color_chip.setFixedSize(12, 12)
         lay.addWidget(self.color_chip)
 
-        self.name_label = QLabel("White")
+        self.name_label = QLabel(i18n.tr("side.white"))
         self.name_label.setTextFormat(Qt.RichText)
         self.name_label.setStyleSheet("font-size:13px; color:#e6e6e6; border:none; background:transparent;")
         lay.addWidget(self.name_label)
@@ -1457,7 +1455,7 @@ class PlayerBarWidget(QFrame):
 
         lay.addStretch(1)
         self.side_color = chess.WHITE
-        self.set_player(chess.WHITE, "White", "", "--:--", show_avatar=False)
+        self.set_player(chess.WHITE, i18n.tr("side.white"), "", "--:--", show_avatar=False)
 
     def set_player(
         self,
@@ -1486,7 +1484,7 @@ class PlayerBarWidget(QFrame):
                 "border-radius:3px; padding:2px 8px; font-family:'Consolas','Segoe UI',monospace; "
                 "font-size:13px; font-weight:bold;"
             )
-        disp_name = (name or ("White" if self.side_color else "Black")).strip()
+        disp_name = (name or i18n.tr("side.white" if self.side_color else "side.black")).strip()
         rat_html = f" <span style='color:#9e9e9e;font-weight:normal;'>({rating})</span>" if rating else ""
         self.name_label.setText(f"<b>{disp_name}</b>{rat_html}")
         self.clock_label.setText(clock_text if clock_text else "--:--")
@@ -1934,7 +1932,7 @@ class ProfileDialog(QDialog):
         super().__init__(parent)
         self.main_win = parent
         self.settings = settings
-        self.setWindowTitle("Profile & Customizations")
+        self.setWindowTitle(i18n.tr("prof.title"))
         self.resize(860, 640)
         self.setMinimumSize(780, 580)
         self._pending_image_path = None
@@ -1975,7 +1973,8 @@ class ProfileDialog(QDialog):
         bb = QDialogButtonBox()
         self.btn_ok = bb.addButton(QDialogButtonBox.Ok)
         self.btn_close = bb.addButton(QDialogButtonBox.Close)
-        self.btn_ok.setToolTip("Apply changes without closing this menu")
+        i18n.localize_button_box(bb)
+        self.btn_ok.setToolTip(i18n.tr("prof.apply_tip"))
         self.btn_ok.clicked.connect(self._on_apply)
         self.btn_close.clicked.connect(self.accept)
         lay.addWidget(bb)
@@ -1985,7 +1984,7 @@ class ProfileDialog(QDialog):
         page = QWidget()
         lay = QVBoxLayout(page)
         lay.setSpacing(10)
-        self.tabs.addTab(page, "Profile")
+        self.tabs.addTab(page, i18n.tr("prof.tab_profile"))
 
         pic_row = QHBoxLayout()
         self.preview = QLabel()
@@ -1994,13 +1993,13 @@ class ProfileDialog(QDialog):
         pic_row.addWidget(self.preview)
 
         btn_col = QVBoxLayout()
-        self.btn_choose = QPushButton("Choose Square Picture…")
-        self.btn_reset = QPushButton("Reset Picture to Default")
+        self.btn_choose = QPushButton(i18n.tr("prof.choose_pic"))
+        self.btn_reset = QPushButton(i18n.tr("prof.reset_pic"))
         self.btn_choose.clicked.connect(self._choose_picture)
         self.btn_reset.clicked.connect(self._reset_picture)
         btn_col.addWidget(self.btn_choose)
         btn_col.addWidget(self.btn_reset)
-        pic_hint = QLabel("Images are automatically cropped to a 1:1 square.")
+        pic_hint = QLabel(i18n.tr("prof.pic_hint"))
         pic_hint.setStyleSheet("font-size:11px;")
         pic_hint.setWordWrap(True)
         btn_col.addWidget(pic_hint)
@@ -2010,14 +2009,11 @@ class ProfileDialog(QDialog):
 
         form = QFormLayout()
         self.name_edit = QLineEdit(self.settings.player_name or "")
-        self.name_edit.setPlaceholderText("Enter your chess username (e.g. TheHollyCow)…")
-        form.addRow("My player name:", self.name_edit)
+        self.name_edit.setPlaceholderText(i18n.tr("prof.name_placeholder"))
+        form.addRow(i18n.tr("prof.name_label"), self.name_edit)
         lay.addLayout(form)
 
-        info = QLabel(
-            "Your profile picture appears to the right of your name on the board and in the top-right bar. "
-            "If you leave your player name blank, your profile picture will only appear on the top-right bar."
-        )
+        info = QLabel(i18n.tr("prof.pic_info"))
         info.setWordWrap(True)
         info.setStyleSheet("font-size:11px;")
         lay.addWidget(info)
@@ -2030,15 +2026,15 @@ class ProfileDialog(QDialog):
         lay = QVBoxLayout(page)
         lay.setContentsMargins(8, 6, 8, 6)
         lay.setSpacing(6)
-        self.tabs.addTab(page, "Templates")
+        self.tabs.addTab(page, i18n.tr("prof.tab_templates"))
 
         top = QHBoxLayout()
-        top.addWidget(QLabel("<b>Theme Templates (Full Bundles)</b>"))
+        top.addWidget(QLabel(f"<b>{i18n.tr('prof.tpl_header')}</b>"))
         top.addStretch(1)
-        self.btn_save_preset = QPushButton("Save Current as Template…")
-        self.btn_copy_preset = QPushButton("Copy…")
-        self.btn_del_preset = QPushButton("Delete")
-        self.btn_del_preset.setToolTip("Hold Shift while clicking to skip confirmation")
+        self.btn_save_preset = QPushButton(i18n.tr("prof.save_tpl_btn"))
+        self.btn_copy_preset = QPushButton(i18n.tr("prof.copy_btn"))
+        self.btn_del_preset = QPushButton(i18n.tr("prof.delete_btn"))
+        self.btn_del_preset.setToolTip(i18n.tr("prof.del_shift_tip"))
         self.btn_save_preset.clicked.connect(self._save_theme_preset)
         self.btn_copy_preset.clicked.connect(self._copy_theme_preset)
         self.btn_del_preset.clicked.connect(self._delete_theme_preset)
@@ -2059,7 +2055,7 @@ class ProfileDialog(QDialog):
 
         act_row = QHBoxLayout()
         act_row.addStretch(1)
-        self.btn_apply_preset = QPushButton("Apply Selected Template Bundle")
+        self.btn_apply_preset = QPushButton(i18n.tr("prof.apply_bundle"))
         self.btn_apply_preset.clicked.connect(self._apply_selected_preset)
         act_row.addWidget(self.btn_apply_preset)
         lay.addLayout(act_row)
@@ -2077,11 +2073,18 @@ class ProfileDialog(QDialog):
             return
         self._sel_preset = pr["id"]
         self.btn_del_preset.setEnabled(not pr.get("locked"))
+        summary = i18n.tr(
+            "prof.bundle_summary",
+            icon=pr.get("app_icon"),
+            board=pr.get("board_template"),
+            ui=pr.get("background_template"),
+            pieces=pr.get("piece_template"),
+            anno=pr.get("annotation_template"),
+            sound=pr.get("sound_template"),
+        )
         self.preset_info.setText(
             f"<b>{pr['name']}</b><br>{pr.get('description', '')}<br><br>"
-            f"<span style='font-size:11px;'>App Icon: <b>{pr.get('app_icon')}</b> • Board: <b>{pr.get('board_template')}</b> • "
-            f"UI: <b>{pr.get('background_template')}</b> • Pieces: <b>{pr.get('piece_template')}</b> • "
-            f"Annotations: <b>{pr.get('annotation_template')}</b> • Sounds: <b>{pr.get('sound_template')}</b></span>"
+            f"<span style='font-size:11px;'>{summary}</span>"
         )
 
     def _apply_selected_preset(self):
@@ -2110,7 +2113,7 @@ class ProfileDialog(QDialog):
 
     def _save_theme_preset(self):
         nm, ok = QInputDialog.getText(
-            self, "Save Theme Template", "Template bundle name:", QLineEdit.Normal, "My Theme Bundle"
+            self, i18n.tr("prof.save_tpl_title"), i18n.tr("prof.save_tpl_prompt"), QLineEdit.Normal, i18n.tr("prof.save_tpl_default")
         )
         if not ok or not nm.strip():
             return
@@ -2123,7 +2126,7 @@ class ProfileDialog(QDialog):
         if not pr:
             return
         nm, ok = QInputDialog.getText(
-            self, "Copy Theme Template", "New template bundle name:", QLineEdit.Normal, f"{pr['name']} Copy"
+            self, i18n.tr("prof.copy_tpl_title"), i18n.tr("prof.copy_tpl_prompt"), QLineEdit.Normal, i18n.tr("prof.copy_suffix", name=pr['name'])
         )
         if not ok or not nm.strip():
             return
@@ -2135,7 +2138,7 @@ class ProfileDialog(QDialog):
         pr = self.preset_chips.current_template()
         if not pr or pr.get("locked"):
             return
-        if not self._confirm_delete("Theme Template", pr["name"]):
+        if not self._confirm_delete(i18n.tr("prof.kind_theme_tpl"), pr["name"]):
             return
         if themes.delete_custom_theme_preset(pr["id"]):
             self._sel_preset = "inkwell"
@@ -2145,24 +2148,21 @@ class ProfileDialog(QDialog):
     def _build_icon_tab(self):
         page = QWidget()
         lay = QVBoxLayout(page)
-        self.tabs.addTab(page, "App Icon")
+        self.tabs.addTab(page, i18n.tr("prof.tab_icon"))
 
         holiday = themes.active_holiday_event(disabled=self._disable_holidays)
         if holiday:
-            hl = QLabel(
-                f"Limited-time event available in library: <b>{themes.capitalize_asset_name(holiday)}</b> "
-                "(select it if you want to use it during the event)."
-            )
+            hl = QLabel(i18n.tr("prof.event_notice", name=themes.capitalize_asset_name(holiday)))
             hl.setWordWrap(True)
             hl.setStyleSheet("color:#26c6da; font-size:12px;")
             lay.addWidget(hl)
 
         btn_row = QHBoxLayout()
-        self.btn_add_icon = QPushButton("Add Custom Icon…")
-        self.btn_del_icon = QPushButton("Delete Custom")
+        self.btn_add_icon = QPushButton(i18n.tr("prof.add_icon"))
+        self.btn_del_icon = QPushButton(i18n.tr("prof.del_custom"))
         self.btn_add_icon.clicked.connect(self._add_custom_icon)
         self.btn_del_icon.clicked.connect(self._delete_custom_icon)
-        btn_row.addWidget(QLabel("<b>App Icon Library</b>"))
+        btn_row.addWidget(QLabel(f"<b>{i18n.tr('prof.icon_lib')}</b>"))
         btn_row.addStretch(1)
         btn_row.addWidget(self.btn_add_icon)
         btn_row.addWidget(self.btn_del_icon)
@@ -2202,26 +2202,26 @@ class ProfileDialog(QDialog):
         pm = themes.cropped_icon_pixmap(item["path"], 72)
         if not pm.isNull():
             self.app_icon_preview.setPixmap(pm)
-        desc = "Built-in icon (cannot be edited or deleted)."
+        desc = i18n.tr("prof.icon_builtin")
         if item.get("holiday"):
-            desc = "Limited-time event icon (available during event dates)."
+            desc = i18n.tr("prof.icon_event")
         elif not item["locked"]:
-            desc = "Custom user icon saved on your computer."
+            desc = i18n.tr("prof.icon_custom")
         self.app_icon_info.setText(f"<b>{item['name']}</b><br>{desc}")
 
     def _add_custom_icon(self):
         p, _ = QFileDialog.getOpenFileName(
-            self, "Select Custom App Icon", "", "Images (*.png *.jpg *.jpeg *.ico *.bmp *.webp)"
+            self, i18n.tr("prof.select_icon_file"), "", i18n.tr("prof.img_filter")
         )
         if not p:
             return
         default_nm = themes.capitalize_asset_name(p)
-        nm, ok = QInputDialog.getText(self, "Custom Icon Name", "Icon name:", QLineEdit.Normal, default_nm)
+        nm, ok = QInputDialog.getText(self, i18n.tr("prof.icon_name_title"), i18n.tr("prof.icon_name_prompt"), QLineEdit.Normal, default_nm)
         if not ok:
             return
         added = themes.add_custom_app_icon(p, nm)
         if not added:
-            QMessageBox.warning(self, "Invalid Image", "Could not load the selected icon file.")
+            QMessageBox.warning(self, i18n.tr("prof.invalid_image_title"), i18n.tr("prof.invalid_icon_msg"))
             return
         self._sel_app_icon = added["id"]
         self._reload_icon_list()
@@ -2231,8 +2231,8 @@ class ProfileDialog(QDialog):
             return True
         res = QMessageBox.question(
             self,
-            f"Delete {kind}",
-            f"Are you sure you want to delete '{name}'?\n\nThis cannot be undone.",
+            i18n.tr("prof.confirm_del_title", kind=kind),
+            i18n.tr("prof.confirm_del_msg", name=name),
             QMessageBox.Yes | QMessageBox.No,
             QMessageBox.No,
         )
@@ -2269,7 +2269,7 @@ class ProfileDialog(QDialog):
         item = self.icon_chips.current_template()
         if not item or item["locked"]:
             return
-        if not self._confirm_delete("App Icon", item["name"]):
+        if not self._confirm_delete(i18n.tr("prof.kind_app_icon"), item["name"]):
             return
         if themes.delete_custom_app_icon(item["id"]):
             self._sel_app_icon = "fluent"
@@ -2281,16 +2281,16 @@ class ProfileDialog(QDialog):
         lay = QVBoxLayout(page)
         lay.setContentsMargins(8, 6, 8, 6)
         lay.setSpacing(5)
-        self.tabs.addTab(page, "Sounds")
+        self.tabs.addTab(page, i18n.tr("prof.tab_sounds"))
 
         top = QHBoxLayout()
-        top.addWidget(QLabel("<b>Sound Template Library</b>"))
+        top.addWidget(QLabel(f"<b>{i18n.tr('prof.sound_lib')}</b>"))
         top.addStretch(1)
-        self.btn_new_sound = QPushButton("New Template…")
-        self.btn_copy_sound = QPushButton("Copy…")
-        self.btn_import_sound_folder = QPushButton("Import Folder…")
-        self.btn_import_sound_files = QPushButton("Auto-Detect Files…")
-        self.btn_del_sound = QPushButton("Delete")
+        self.btn_new_sound = QPushButton(i18n.tr("prof.new_tpl"))
+        self.btn_copy_sound = QPushButton(i18n.tr("prof.copy_btn"))
+        self.btn_import_sound_folder = QPushButton(i18n.tr("prof.import_folder"))
+        self.btn_import_sound_files = QPushButton(i18n.tr("prof.auto_detect"))
+        self.btn_del_sound = QPushButton(i18n.tr("prof.delete_btn"))
         self.btn_new_sound.clicked.connect(self._create_sound_tpl)
         self.btn_copy_sound.clicked.connect(self._copy_sound_tpl)
         self.btn_import_sound_folder.clicked.connect(self._import_sounds_folder)
@@ -2319,24 +2319,26 @@ class ProfileDialog(QDialog):
         root_cards.setSpacing(6)
         self.sound_slot_widgets = []
 
-        root_cards.addWidget(QLabel("<b>Move & Game Events</b>"))
+        root_cards.addWidget(QLabel(f"<b>{i18n.tr('prof.sound_events')}</b>"))
         ev_grid = QGridLayout()
         ev_grid.setContentsMargins(0, 0, 0, 0)
         ev_grid.setSpacing(5)
         for c in range(4):
             ev_grid.setColumnStretch(c, 1)
         for idx, (key, label) in enumerate(themes.SOUND_EVENT_SLOTS):
-            self._add_sound_slot_card(ev_grid, idx // 4, idx % 4, "events", key, label)
+            loc_lbl = i18n.tr(f"slot.{key}") if f"slot.{key}" in i18n.TRANSLATIONS[i18n.DEFAULT_LANGUAGE] else label
+            self._add_sound_slot_card(ev_grid, idx // 4, idx % 4, "events", key, loc_lbl)
         root_cards.addLayout(ev_grid)
 
-        root_cards.addWidget(QLabel("<b>Per-Annotation Sounds</b>"))
+        root_cards.addWidget(QLabel(f"<b>{i18n.tr('prof.sound_annos')}</b>"))
         an_grid = QGridLayout()
         an_grid.setContentsMargins(0, 0, 0, 0)
         an_grid.setSpacing(5)
         for c in range(4):
             an_grid.setColumnStretch(c, 1)
         for idx, (key, label) in enumerate(themes.ANNOTATION_SLOTS):
-            self._add_sound_slot_card(an_grid, idx // 4, idx % 4, "annotations", key, label)
+            loc_lbl = i18n.annotation_name(key) or label
+            self._add_sound_slot_card(an_grid, idx // 4, idx % 4, "annotations", key, loc_lbl)
         root_cards.addLayout(an_grid)
         root_cards.addStretch(1)
 
@@ -2355,18 +2357,18 @@ class ProfileDialog(QDialog):
         row = QHBoxLayout()
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(3)
-        st = QLabel("None")
+        st = QLabel(i18n.tr("prof.none"))
         st.setStyleSheet("font-size:10px; opacity:0.85;")
         st.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         btn_play = QPushButton("▶")
-        btn_set = QPushButton("Set")
+        btn_set = QPushButton(i18n.tr("prof.set"))
         btn_clr = QPushButton("✕")
         btn_play.setFixedWidth(22)
         btn_set.setFixedWidth(36)
         btn_clr.setFixedWidth(22)
-        btn_play.setToolTip("Preview sound")
-        btn_set.setToolTip("Choose audio file…")
-        btn_clr.setToolTip("Clear sound")
+        btn_play.setToolTip(i18n.tr("prof.tip_preview_sound"))
+        btn_set.setToolTip(i18n.tr("prof.tip_choose_sound"))
+        btn_clr.setToolTip(i18n.tr("prof.tip_clear_sound"))
         for b in (btn_play, btn_set, btn_clr):
             b.setStyleSheet("padding:1px 3px; font-size:10px;")
         btn_play.clicked.connect(lambda _=False, cat=category, k=key: self._preview_sound_slot(cat, k))
@@ -2395,15 +2397,14 @@ class ProfileDialog(QDialog):
         self.btn_del_sound.setEnabled(not locked)
         self.btn_import_sound_files.setEnabled(not locked)
         self.sound_lock_lbl.setText(
-            "Built-in template (read-only). Create a template or use 'Import Folder…' to auto-detect sounds."
-            if locked else "Custom template: set manually or use 'Import Folder…' / 'Auto-Detect Files…' to match filenames."
+            i18n.tr("prof.sound_ro") if locked else i18n.tr("prof.sound_rw")
         )
         for category, key, st, btn_play, btn_set, btn_clr in self.sound_slot_widgets:
             path = (tpl.get(category) or {}).get(key, "")
             has_file = bool(path and os.path.exists(path))
-            base = os.path.basename(path) if has_file else "None"
+            base = os.path.basename(path) if has_file else i18n.tr("prof.none")
             st.setText(base if len(base) <= 13 else base[:11] + "…")
-            st.setToolTip(path if has_file else "No sound assigned")
+            st.setToolTip(path if has_file else i18n.tr("prof.no_sound"))
             btn_play.setEnabled(has_file)
             btn_set.setEnabled(not locked)
             btn_clr.setEnabled((not locked) and bool(path))
@@ -2415,7 +2416,7 @@ class ProfileDialog(QDialog):
             self.main_win.sound._play_file(path)
 
     def _create_sound_tpl(self):
-        nm, ok = QInputDialog.getText(self, "New Sound Template", "Template name:", QLineEdit.Normal, "My Sounds")
+        nm, ok = QInputDialog.getText(self, i18n.tr("prof.new_sound_title"), i18n.tr("prof.new_sound_prompt"), QLineEdit.Normal, i18n.tr("prof.my_sounds"))
         if not ok or not nm.strip():
             return
         base_id = self._sel_sound if self._sel_sound in ("original", "legacy") else "original"
@@ -2428,7 +2429,7 @@ class ProfileDialog(QDialog):
         if not cur:
             return
         nm, ok = QInputDialog.getText(
-            self, "Copy Sound Template", "New sound template name:", QLineEdit.Normal, f"{cur['name']} Copy"
+            self, i18n.tr("prof.copy_sound_title"), i18n.tr("prof.copy_sound_prompt"), QLineEdit.Normal, i18n.tr("prof.copy_suffix", name=cur['name'])
         )
         if not ok or not nm.strip():
             return
@@ -2440,21 +2441,21 @@ class ProfileDialog(QDialog):
         tpl = self.sound_chips.current_template()
         if not tpl or tpl.get("locked"):
             return
-        if not self._confirm_delete("Sound Template", tpl["name"]):
+        if not self._confirm_delete(i18n.tr("prof.kind_sound_tpl"), tpl["name"]):
             return
         if themes.delete_sound_template(self._sel_sound):
             self._sel_sound = "original"
             self._reload_sound_list()
 
     def _import_sounds_folder(self):
-        folder = QFileDialog.getExistingDirectory(self, "Select Folder Containing Sound Files")
+        folder = QFileDialog.getExistingDirectory(self, i18n.tr("prof.pick_sound_folder"))
         if not folder:
             return
         target_id = self._sel_sound
         if not target_id.startswith("custom:"):
-            default_name = themes.capitalize_asset_name(os.path.basename(folder.rstrip("\\/"))) or "Custom Sounds"
+            default_name = themes.capitalize_asset_name(os.path.basename(folder.rstrip("\\/"))) or i18n.tr("prof.custom_sounds")
             nm, ok = QInputDialog.getText(
-                self, "New Sound Template", "Sound template name:", QLineEdit.Normal, default_name
+                self, i18n.tr("prof.new_sound_title"), i18n.tr("prof.new_sound_prompt2"), QLineEdit.Normal, default_name
             )
             if not ok or not nm.strip():
                 return
@@ -2464,29 +2465,29 @@ class ProfileDialog(QDialog):
             self._sel_sound = target_id
         matched, unmatched = themes.import_sounds_from_folder(target_id, folder)
         self._reload_sound_list()
-        msg = f"Automatically detected and imported {matched} sound(s)."
+        msg = i18n.tr("prof.auto_sound_msg", n=matched)
         if unmatched:
-            msg += f"\n\nUnrecognized files ({len(unmatched)}): " + ", ".join(unmatched[:8])
-        QMessageBox.information(self, "Sound Auto-Detection", msg)
+            msg += i18n.tr("prof.unrecognized_files", n=len(unmatched), files=", ".join(unmatched[:8]))
+        QMessageBox.information(self, i18n.tr("prof.sound_detect_title"), msg)
 
     def _import_sound_files(self):
         if not self._sel_sound.startswith("custom:"):
             return
         files, _ = QFileDialog.getOpenFileNames(
-            self, "Select Sound Files", "", "Audio Files (*.wav *.mp3 *.ogg *.flac *.m4a);;All files (*)"
+            self, i18n.tr("prof.select_sound_files"), "", i18n.tr("prof.audio_files_filter")
         )
         if not files:
             return
         matched, unmatched = themes.import_sound_files(self._sel_sound, files)
         self._reload_sound_list()
-        msg = f"Automatically detected and imported {matched} sound(s)."
+        msg = i18n.tr("prof.auto_sound_msg", n=matched)
         if unmatched:
-            msg += f"\n\nUnrecognized files ({len(unmatched)}): " + ", ".join(unmatched[:8])
-        QMessageBox.information(self, "Sound Auto-Detection", msg)
+            msg += i18n.tr("prof.unrecognized_files", n=len(unmatched), files=", ".join(unmatched[:8]))
+        QMessageBox.information(self, i18n.tr("prof.sound_detect_title"), msg)
 
     def _replace_sound_slot(self, category: str, key: str):
         p, _ = QFileDialog.getOpenFileName(
-            self, "Select Sound File", "", "Audio Files (*.wav *.mp3 *.ogg);;All files (*)"
+            self, i18n.tr("prof.select_sound_file"), "", i18n.tr("prof.audio_slot_filter")
         )
         if p and themes.set_sound_slot(self._sel_sound, category, key, p):
             self._reload_sound_list()
@@ -2499,25 +2500,22 @@ class ProfileDialog(QDialog):
     def _build_board_tab(self):
         page = QWidget()
         lay = QVBoxLayout(page)
-        self.tabs.addTab(page, "Board")
+        self.tabs.addTab(page, i18n.tr("prof.tab_board"))
 
         holiday = themes.active_holiday_event(disabled=self._disable_holidays)
         if holiday:
             hb = themes.HOLIDAY_BOARDS[holiday]
-            hl = QLabel(
-                f"Limited-time event available in library: <b>{hb['name']}</b> "
-                "(select it if you want to use it during the event)."
-            )
+            hl = QLabel(i18n.tr("prof.event_notice", name=hb["name"]))
             hl.setWordWrap(True)
             hl.setStyleSheet("color:#26c6da; font-size:12px;")
             lay.addWidget(hl)
 
         top = QHBoxLayout()
-        top.addWidget(QLabel("<b>Board Template Library</b>"))
+        top.addWidget(QLabel(f"<b>{i18n.tr('prof.board_lib')}</b>"))
         top.addStretch(1)
-        self.btn_new_board = QPushButton("New Custom Board…")
-        self.btn_copy_board = QPushButton("Copy…")
-        self.btn_del_board = QPushButton("Delete")
+        self.btn_new_board = QPushButton(i18n.tr("prof.new_board"))
+        self.btn_copy_board = QPushButton(i18n.tr("prof.copy_btn"))
+        self.btn_del_board = QPushButton(i18n.tr("prof.delete_btn"))
         self.btn_new_board.clicked.connect(self._create_board_tpl)
         self.btn_copy_board.clicked.connect(self._copy_board_tpl)
         self.btn_del_board.clicked.connect(self._delete_board_tpl)
@@ -2532,30 +2530,30 @@ class ProfileDialog(QDialog):
 
         form = QFormLayout()
         self.board_light_hex = QLineEdit("#f0d9b5")
-        self.btn_pick_light = QPushButton("Pick…")
+        self.btn_pick_light = QPushButton(i18n.tr("prof.pick"))
         self.btn_pick_light.clicked.connect(lambda: self._pick_board_color(True))
-        self.btn_png_light = QPushButton("White Tile PNG…")
+        self.btn_png_light = QPushButton(i18n.tr("prof.white_tile_png"))
         self.btn_png_light.clicked.connect(lambda: self._pick_board_png(True))
-        self.lbl_png_light = QLabel("Hex color")
+        self.lbl_png_light = QLabel(i18n.tr("prof.hex_color"))
         r1 = QHBoxLayout()
         r1.addWidget(self.board_light_hex)
         r1.addWidget(self.btn_pick_light)
         r1.addWidget(self.btn_png_light)
         r1.addWidget(self.lbl_png_light, 1)
-        form.addRow("White Tiles:", r1)
+        form.addRow(i18n.tr("prof.white_tiles"), r1)
 
         self.board_dark_hex = QLineEdit("#b58863")
-        self.btn_pick_dark = QPushButton("Pick…")
+        self.btn_pick_dark = QPushButton(i18n.tr("prof.pick"))
         self.btn_pick_dark.clicked.connect(lambda: self._pick_board_color(False))
-        self.btn_png_dark = QPushButton("Black Tile PNG…")
+        self.btn_png_dark = QPushButton(i18n.tr("prof.black_tile_png"))
         self.btn_png_dark.clicked.connect(lambda: self._pick_board_png(False))
-        self.lbl_png_dark = QLabel("Hex color")
+        self.lbl_png_dark = QLabel(i18n.tr("prof.hex_color"))
         r2 = QHBoxLayout()
         r2.addWidget(self.board_dark_hex)
         r2.addWidget(self.btn_pick_dark)
         r2.addWidget(self.btn_png_dark)
         r2.addWidget(self.lbl_png_dark, 1)
-        form.addRow("Black Tiles:", r2)
+        form.addRow(i18n.tr("prof.black_tiles"), r2)
 
         op_row = QHBoxLayout()
         self.board_opacity_slider = QSlider(Qt.Horizontal)
@@ -2564,14 +2562,14 @@ class ProfileDialog(QDialog):
         self.board_opacity_lbl = QLabel("100%")
         self.board_opacity_lbl.setMinimumWidth(38)
         self.board_opacity_slider.valueChanged.connect(lambda v: self.board_opacity_lbl.setText(f"{v}%"))
-        self.board_aero_chk = QCheckBox("Aero glass texture")
+        self.board_aero_chk = QCheckBox(i18n.tr("prof.aero_glass"))
         op_row.addWidget(self.board_opacity_slider, 1)
         op_row.addWidget(self.board_opacity_lbl)
         op_row.addSpacing(10)
         op_row.addWidget(self.board_aero_chk)
-        form.addRow("Board Opacity:", op_row)
+        form.addRow(i18n.tr("prof.board_opacity"), op_row)
 
-        self.btn_save_board = QPushButton("Save Custom Board Changes")
+        self.btn_save_board = QPushButton(i18n.tr("prof.save_board"))
         self.btn_save_board.clicked.connect(self._save_board_edits)
         form.addRow("", self.btn_save_board)
         lay.addLayout(form)
@@ -2593,8 +2591,8 @@ class ProfileDialog(QDialog):
         locked = bool(b.get("locked"))
         self.board_light_hex.setText(b.get("light_hex", "#f0d9b5"))
         self.board_dark_hex.setText(b.get("dark_hex", "#b58863"))
-        self.lbl_png_light.setText(os.path.basename(b["light_img"]) if b.get("light_img") else "Hex color")
-        self.lbl_png_dark.setText(os.path.basename(b["dark_img"]) if b.get("dark_img") else "Hex color")
+        self.lbl_png_light.setText(os.path.basename(b["light_img"]) if b.get("light_img") else i18n.tr("prof.hex_color"))
+        self.lbl_png_dark.setText(os.path.basename(b["dark_img"]) if b.get("dark_img") else i18n.tr("prof.hex_color"))
         self.board_opacity_slider.setValue(max(20, min(100, int(b.get("opacity", 68 if b.get("aero_glass") else 100)))))
         self.board_aero_chk.setChecked(bool(b.get("aero_glass")))
         for w in (self.board_light_hex, self.board_dark_hex, self.btn_pick_light, self.btn_pick_dark,
@@ -2603,7 +2601,7 @@ class ProfileDialog(QDialog):
             w.setEnabled(not locked)
 
     def _create_board_tpl(self):
-        nm, ok = QInputDialog.getText(self, "New Board Template", "Board template name:", QLineEdit.Normal, "My Board")
+        nm, ok = QInputDialog.getText(self, i18n.tr("prof.new_board_title"), i18n.tr("prof.new_board_prompt"), QLineEdit.Normal, i18n.tr("prof.my_board"))
         if not ok or not nm.strip():
             return
         created = themes.save_custom_board_template(nm.strip())
@@ -2615,7 +2613,7 @@ class ProfileDialog(QDialog):
         if not b:
             return
         nm, ok = QInputDialog.getText(
-            self, "Copy Board Template", "New board template name:", QLineEdit.Normal, f"{b['name']} Copy"
+            self, i18n.tr("prof.copy_board_title"), i18n.tr("prof.copy_board_prompt"), QLineEdit.Normal, i18n.tr("prof.copy_suffix", name=b['name'])
         )
         if not ok or not nm.strip():
             return
@@ -2627,7 +2625,7 @@ class ProfileDialog(QDialog):
         b = self.board_chips.current_template()
         if not b or b.get("locked"):
             return
-        if not self._confirm_delete("Board Template", b["name"]):
+        if not self._confirm_delete(i18n.tr("prof.kind_board_tpl"), b["name"]):
             return
         if themes.delete_custom_board_template(self._sel_board):
             self._sel_board = "brown_tan"
@@ -2638,7 +2636,7 @@ class ProfileDialog(QDialog):
         c = QColorDialog.getColor(
             QColor(ed.text()),
             self,
-            "Select Tile Color",
+            i18n.tr("prof.select_tile_color"),
             options=QColorDialog.DontUseNativeDialog,
         )
         if c.isValid():
@@ -2648,7 +2646,7 @@ class ProfileDialog(QDialog):
         b = self.board_chips.current_template()
         if not b or b.get("locked"):
             return
-        p, _ = QFileDialog.getOpenFileName(self, "Select Tile PNG", "", "PNG Images (*.png);;All files (*)")
+        p, _ = QFileDialog.getOpenFileName(self, i18n.tr("prof.select_tile_png"), "", i18n.tr("prof.png_filter"))
         if not p:
             return
         l_png = p if is_light else b.get("light_img", "")
@@ -2685,26 +2683,23 @@ class ProfileDialog(QDialog):
     def _build_bg_tab(self):
         page = QWidget()
         lay = QVBoxLayout(page)
-        self.tabs.addTab(page, "UI")
+        self.tabs.addTab(page, i18n.tr("prof.tab_ui"))
 
         holiday = themes.active_holiday_event(disabled=self._disable_holidays)
         if holiday and holiday in themes.HOLIDAY_BACKGROUNDS:
             hb = themes.HOLIDAY_BACKGROUNDS[holiday]
-            hl = QLabel(
-                f"Limited-time event available in library: <b>{hb['name']}</b> "
-                "(only available during this holiday window)."
-            )
+            hl = QLabel(i18n.tr("prof.event_ui_notice", name=hb["name"]))
             hl.setWordWrap(True)
             hl.setStyleSheet("color:#26c6da; font-size:12px;")
             lay.addWidget(hl)
 
         row = QHBoxLayout()
-        row.addWidget(QLabel("<b>UI Library</b>"))
+        row.addWidget(QLabel(f"<b>{i18n.tr('prof.ui_lib')}</b>"))
         row.addStretch(1)
-        self.btn_add_color_bg = QPushButton("Add Color…")
-        self.btn_add_bg = QPushButton("Add Image…")
-        self.btn_copy_bg = QPushButton("Copy…")
-        self.btn_del_bg = QPushButton("Delete")
+        self.btn_add_color_bg = QPushButton(i18n.tr("prof.add_color"))
+        self.btn_add_bg = QPushButton(i18n.tr("prof.add_image"))
+        self.btn_copy_bg = QPushButton(i18n.tr("prof.copy_btn"))
+        self.btn_del_bg = QPushButton(i18n.tr("prof.delete_btn"))
         self.btn_add_color_bg.clicked.connect(self._add_custom_color_bg)
         self.btn_add_bg.clicked.connect(self._add_custom_bg)
         self.btn_copy_bg.clicked.connect(self._copy_bg_tpl)
@@ -2722,50 +2717,50 @@ class ProfileDialog(QDialog):
         self.bg_info.setWordWrap(True)
         lay.addWidget(self.bg_info)
 
-        col_box = QGroupBox("UI & Accent Colors")
+        col_box = QGroupBox(i18n.tr("prof.ui_colors_box"))
         col_form = QFormLayout(col_box)
 
         ui_row = QHBoxLayout()
         self.ui_color_swatch = QLabel()
         self.ui_color_swatch.setFixedSize(26, 20)
-        self.lbl_ui_color = QLabel("Theme default")
-        self.btn_ui_color = QPushButton("Choose…")
-        self.btn_ui_color_reset = QPushButton("Reset")
+        self.lbl_ui_color = QLabel(i18n.tr("prof.theme_default"))
+        self.btn_ui_color = QPushButton(i18n.tr("prof.choose"))
+        self.btn_ui_color_reset = QPushButton(i18n.tr("settings.btn_reset"))
         self.btn_ui_color.clicked.connect(self._pick_ui_color)
         self.btn_ui_color_reset.clicked.connect(self._reset_ui_color)
         ui_row.addWidget(self.ui_color_swatch)
         ui_row.addWidget(self.lbl_ui_color, 1)
         ui_row.addWidget(self.btn_ui_color)
         ui_row.addWidget(self.btn_ui_color_reset)
-        col_form.addRow("UI color:", ui_row)
+        col_form.addRow(i18n.tr("prof.ui_color"), ui_row)
 
         acc_row = QHBoxLayout()
         self.accent_color_swatch = QLabel()
         self.accent_color_swatch.setFixedSize(26, 20)
-        self.lbl_accent_color = QLabel("Theme default")
-        self.btn_accent_color = QPushButton("Choose…")
-        self.btn_accent_color_reset = QPushButton("Reset")
+        self.lbl_accent_color = QLabel(i18n.tr("prof.theme_default"))
+        self.btn_accent_color = QPushButton(i18n.tr("prof.choose"))
+        self.btn_accent_color_reset = QPushButton(i18n.tr("settings.btn_reset"))
         self.btn_accent_color.clicked.connect(self._pick_accent_color)
         self.btn_accent_color_reset.clicked.connect(self._reset_accent_color)
         acc_row.addWidget(self.accent_color_swatch)
         acc_row.addWidget(self.lbl_accent_color, 1)
         acc_row.addWidget(self.btn_accent_color)
         acc_row.addWidget(self.btn_accent_color_reset)
-        col_form.addRow("Accent color:", acc_row)
+        col_form.addRow(i18n.tr("prof.accent_color"), acc_row)
 
         txt_row = QHBoxLayout()
         self.text_color_swatch = QLabel()
         self.text_color_swatch.setFixedSize(26, 20)
-        self.lbl_text_color = QLabel("Theme default")
-        self.btn_text_color = QPushButton("Choose…")
-        self.btn_text_color_reset = QPushButton("Reset")
+        self.lbl_text_color = QLabel(i18n.tr("prof.theme_default"))
+        self.btn_text_color = QPushButton(i18n.tr("prof.choose"))
+        self.btn_text_color_reset = QPushButton(i18n.tr("settings.btn_reset"))
         self.btn_text_color.clicked.connect(self._pick_text_color)
         self.btn_text_color_reset.clicked.connect(self._reset_text_color)
         txt_row.addWidget(self.text_color_swatch)
         txt_row.addWidget(self.lbl_text_color, 1)
         txt_row.addWidget(self.btn_text_color)
         txt_row.addWidget(self.btn_text_color_reset)
-        col_form.addRow("Text color:", txt_row)
+        col_form.addRow(i18n.tr("prof.text_color"), txt_row)
 
         ui_op_row = QHBoxLayout()
         self.bg_opacity_slider = QSlider(Qt.Horizontal)
@@ -2776,22 +2771,22 @@ class ProfileDialog(QDialog):
         self.bg_opacity_slider.valueChanged.connect(self._on_bg_opacity_changed)
         ui_op_row.addWidget(self.bg_opacity_slider, 1)
         ui_op_row.addWidget(self.bg_opacity_lbl)
-        col_form.addRow("UI opacity:", ui_op_row)
+        col_form.addRow(i18n.tr("prof.ui_opacity"), ui_op_row)
 
         self.smart_invert_combo = QComboBox()
-        self.smart_invert_combo.addItem("Theme Default", "")
-        self.smart_invert_combo.addItem("Off", "off")
-        self.smart_invert_combo.addItem("Smart Invert Color", "invert")
-        self.smart_invert_combo.addItem("Smart Auto Black / White", "bw")
+        self.smart_invert_combo.addItem(i18n.tr("prof.contrast_default"), "")
+        self.smart_invert_combo.addItem(i18n.tr("prof.contrast_off"), "off")
+        self.smart_invert_combo.addItem(i18n.tr("prof.contrast_invert"), "invert")
+        self.smart_invert_combo.addItem(i18n.tr("prof.contrast_bw"), "bw")
         idx_si = self.smart_invert_combo.findData(self._smart_text_invert)
         self.smart_invert_combo.setCurrentIndex(idx_si if idx_si >= 0 else 0)
         self.smart_invert_combo.currentIndexChanged.connect(self._on_smart_invert_changed)
-        col_form.addRow("Smart contrast:", self.smart_invert_combo)
+        col_form.addRow(i18n.tr("prof.smart_contrast"), self.smart_invert_combo)
 
         ov_row = QHBoxLayout()
-        self.lbl_overlay_img = QLabel("None")
-        self.btn_overlay_img = QPushButton("Overlay Image…")
-        self.btn_overlay_clear = QPushButton("Clear")
+        self.lbl_overlay_img = QLabel(i18n.tr("prof.none"))
+        self.btn_overlay_img = QPushButton(i18n.tr("prof.overlay_image"))
+        self.btn_overlay_clear = QPushButton(i18n.tr("prof.clear"))
         self.overlay_opacity_slider = QSlider(Qt.Horizontal)
         self.overlay_opacity_slider.setRange(5, 85)
         self.overlay_opacity_slider.setValue(25)
@@ -2805,25 +2800,25 @@ class ProfileDialog(QDialog):
         ov_row.addWidget(self.btn_overlay_clear)
         ov_row.addWidget(self.overlay_opacity_slider, 1)
         ov_row.addWidget(self.overlay_opacity_lbl)
-        col_form.addRow("UI overlay:", ov_row)
+        col_form.addRow(i18n.tr("prof.ui_overlay"), ov_row)
 
         eff_row = QHBoxLayout()
         self.bg_effect_combo = QComboBox()
-        self.bg_effect_combo.addItem("None", "none")
-        self.bg_effect_combo.addItem("Moving Stars", "stars")
-        self.bg_effect_combo.addItem("Falling Sakura Blossoms", "sakura")
+        self.bg_effect_combo.addItem(i18n.tr("prof.eff_none"), "none")
+        self.bg_effect_combo.addItem(i18n.tr("prof.eff_stars"), "stars")
+        self.bg_effect_combo.addItem(i18n.tr("prof.eff_sakura"), "sakura")
         self.eff_color_swatch = QLabel()
         self.eff_color_swatch.setFixedSize(24, 20)
-        self.eff_color_swatch.setToolTip("Modifier tint color (Auto uses theme default)")
-        self.btn_eff_color = QPushButton("Color…")
-        self.btn_eff_color_reset = QPushButton("Auto")
+        self.eff_color_swatch.setToolTip(i18n.tr("prof.eff_color_tip"))
+        self.btn_eff_color = QPushButton(i18n.tr("prof.color_btn"))
+        self.btn_eff_color_reset = QPushButton(i18n.tr("settings.side_auto"))
         self.btn_eff_color.clicked.connect(self._pick_effect_color)
         self.btn_eff_color_reset.clicked.connect(self._reset_effect_color)
         eff_row.addWidget(self.bg_effect_combo, 1)
         eff_row.addWidget(self.eff_color_swatch)
         eff_row.addWidget(self.btn_eff_color)
         eff_row.addWidget(self.btn_eff_color_reset)
-        col_form.addRow("BG modifier:", eff_row)
+        col_form.addRow(i18n.tr("prof.bg_modifier"), eff_row)
 
         eff_tune_row = QHBoxLayout()
         self.eff_density_slider = QSlider(Qt.Horizontal)
@@ -2838,19 +2833,19 @@ class ProfileDialog(QDialog):
         self.eff_speed_lbl = QLabel("100%")
         self.eff_speed_lbl.setMinimumWidth(38)
         self.eff_speed_slider.valueChanged.connect(lambda v: self.eff_speed_lbl.setText(f"{v}%"))
-        eff_tune_row.addWidget(QLabel("Density:"))
+        eff_tune_row.addWidget(QLabel(i18n.tr("prof.density")))
         eff_tune_row.addWidget(self.eff_density_slider, 1)
         eff_tune_row.addWidget(self.eff_density_lbl)
-        eff_tune_row.addWidget(QLabel("Speed:"))
+        eff_tune_row.addWidget(QLabel(i18n.tr("prof.speed")))
         eff_tune_row.addWidget(self.eff_speed_slider, 1)
         eff_tune_row.addWidget(self.eff_speed_lbl)
-        col_form.addRow("Modifier tuning:", eff_tune_row)
+        col_form.addRow(i18n.tr("prof.modifier_tuning"), eff_tune_row)
 
         act_row = QHBoxLayout()
-        self.btn_save_bg_opts = QPushButton("Save Changes")
+        self.btn_save_bg_opts = QPushButton(i18n.tr("prof.save_changes"))
         self.btn_save_bg_opts.clicked.connect(self._save_custom_bg_options)
-        self.btn_save_color_preset = QPushButton("Save Colors as Preset…")
-        self.btn_reset_all_colors = QPushButton("Reset Colors")
+        self.btn_save_color_preset = QPushButton(i18n.tr("prof.save_colors_preset"))
+        self.btn_reset_all_colors = QPushButton(i18n.tr("prof.reset_colors"))
         self.btn_save_color_preset.clicked.connect(self._save_colors_as_preset)
         self.btn_reset_all_colors.clicked.connect(self._reset_all_colors)
         act_row.addWidget(self.btn_save_bg_opts)
@@ -2901,7 +2896,7 @@ class ProfileDialog(QDialog):
         self.smart_invert_combo.blockSignals(False)
         ov_path = bg.get("overlay_path") or ""
         ov_op = max(5, min(85, int(bg.get("overlay_opacity", 25))))
-        self.lbl_overlay_img.setText(os.path.basename(ov_path) if (ov_path and os.path.exists(ov_path)) else "None")
+        self.lbl_overlay_img.setText(os.path.basename(ov_path) if (ov_path and os.path.exists(ov_path)) else i18n.tr("prof.none"))
         self.overlay_opacity_slider.blockSignals(True)
         self.overlay_opacity_slider.setValue(ov_op)
         self.overlay_opacity_lbl.setText(f"{ov_op}%")
@@ -2929,17 +2924,17 @@ class ProfileDialog(QDialog):
             w.setEnabled(not locked)
         bg_id = bg.get("id", "")
         if bg_id == "halloween":
-            desc = "Halloween UI theme (read-only). Click 'Copy…' to make an editable copy."
+            desc = i18n.tr("prof.ui_halloween")
         elif bg_id == "christmas":
-            desc = "Christmas UI theme (read-only). Click 'Copy…' to make an editable copy."
+            desc = i18n.tr("prof.ui_christmas")
         elif bg_id == "new_year":
-            desc = "Dark midnight sky UI with animated fireworks (read-only). Click 'Copy…' to customize."
+            desc = i18n.tr("prof.ui_new_year")
         elif locked:
-            desc = "Built-in UI template (read-only). Click 'Copy…' to create an editable copy."
+            desc = i18n.tr("prof.ui_locked")
         elif bg.get("image_path"):
-            desc = f"Custom image: {bg.get('image_path', '')}"
+            desc = i18n.tr("prof.ui_custom_img", path=bg.get("image_path", ""))
         else:
-            desc = f"Custom colors (UI: {bg.get('ui_color', '')}, Accent: {bg.get('accent_color', '')})"
+            desc = i18n.tr("prof.ui_custom_cols", ui=bg.get("ui_color", ""), acc=bg.get("accent_color", ""))
         self.bg_info.setText(f"<b>{bg['name']}</b><br>{desc}")
         self._refresh_color_controls()
 
@@ -2954,9 +2949,9 @@ class ProfileDialog(QDialog):
         self.ui_color_swatch.setStyleSheet(f"background:{ui_show}; border:1px solid #888; border-radius:3px;")
         self.accent_color_swatch.setStyleSheet(f"background:{acc_show}; border:1px solid #888; border-radius:3px;")
         self.text_color_swatch.setStyleSheet(f"background:{txt_show}; border:1px solid #888; border-radius:3px;")
-        self.lbl_ui_color.setText(f"{self._ui_color} (Custom)" if self._ui_color else f"{pal['bg']} (Theme default)")
-        self.lbl_accent_color.setText(f"{self._accent_color} (Custom)" if self._accent_color else f"{pal['accent']} (Theme default)")
-        self.lbl_text_color.setText(f"{self._text_color} (Custom)" if self._text_color else f"{pal['fg']} (Theme default)")
+        self.lbl_ui_color.setText(i18n.tr("prof.custom_tag", val=self._ui_color) if self._ui_color else i18n.tr("prof.default_tag", val=pal["bg"]))
+        self.lbl_accent_color.setText(i18n.tr("prof.custom_tag", val=self._accent_color) if self._accent_color else i18n.tr("prof.default_tag", val=pal["accent"]))
+        self.lbl_text_color.setText(i18n.tr("prof.custom_tag", val=self._text_color) if self._text_color else i18n.tr("prof.default_tag", val=pal["fg"]))
         self.btn_ui_color_reset.setEnabled(bool(self._ui_color))
         self.btn_accent_color_reset.setEnabled(bool(self._accent_color))
         self.btn_text_color_reset.setEnabled(bool(self._text_color))
@@ -2974,7 +2969,7 @@ class ProfileDialog(QDialog):
         pal = themes.get_theme_palette(
             bg, ui_color=self._ui_color, accent_color=self._accent_color, text_color=self._text_color
         )
-        col = QColorDialog.getColor(QColor(self._text_color or pal["fg"]), self, "Choose Text Color")
+        col = QColorDialog.getColor(QColor(self._text_color or pal["fg"]), self, i18n.tr("prof.choose_text_color"))
         if col.isValid():
             self._text_color = col.name(QColor.HexRgb).lower()
             self._refresh_color_controls()
@@ -3008,7 +3003,7 @@ class ProfileDialog(QDialog):
             self.eff_color_swatch.setStyleSheet(
                 f"background:{col}; border:1px solid #888; border-radius:4px;"
             )
-            self.eff_color_swatch.setToolTip(f"Modifier color: {col}")
+            self.eff_color_swatch.setToolTip(i18n.tr("prof.mod_color_tip", col=col))
         else:
             eff = self.bg_effect_combo.currentData() or "none"
             preview = "#f472b6" if eff == "sakura" else ("#93c5fd" if eff == "stars" else "#64748b")
@@ -3016,12 +3011,12 @@ class ProfileDialog(QDialog):
                 f"background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #ffffff,stop:1 {preview}); "
                 "border:1px solid #888; border-radius:4px;"
             )
-            self.eff_color_swatch.setToolTip("Modifier color: Auto (theme default)")
+            self.eff_color_swatch.setToolTip(i18n.tr("prof.mod_color_auto_tip"))
 
     def _pick_effect_color(self):
         eff = self.bg_effect_combo.currentData() or "none"
         default_col = "#f472b6" if eff == "sakura" else "#93c5fd"
-        col = QColorDialog.getColor(QColor(self._effect_color or default_col), self, "Choose Modifier Color")
+        col = QColorDialog.getColor(QColor(self._effect_color or default_col), self, i18n.tr("prof.choose_mod_color"))
         if col.isValid():
             self._effect_color = col.name(QColor.HexRgb).lower()
             self._refresh_effect_color_swatch()
@@ -3034,7 +3029,7 @@ class ProfileDialog(QDialog):
         if not self._sel_bg.startswith("custom:"):
             return
         p, _ = QFileDialog.getOpenFileName(
-            self, "Select UI Overlay Image", "", "Images (*.png *.jpg *.jpeg *.bmp *.webp)"
+            self, i18n.tr("prof.select_overlay"), "", i18n.tr("prof.img_filter")
         )
         if p and themes.set_custom_background_overlay(self._sel_bg, p, self.overlay_opacity_slider.value()):
             self._reload_bg_list()
@@ -3050,7 +3045,7 @@ class ProfileDialog(QDialog):
         if not bg:
             return
         nm, ok = QInputDialog.getText(
-            self, "Copy UI Template", "New UI template name:", QLineEdit.Normal, f"{bg['name']} Copy"
+            self, i18n.tr("prof.copy_ui_title"), i18n.tr("prof.copy_ui_prompt"), QLineEdit.Normal, i18n.tr("prof.copy_suffix", name=bg["name"])
         )
         if not ok or not nm.strip():
             return
@@ -3062,7 +3057,7 @@ class ProfileDialog(QDialog):
     def _pick_ui_color(self):
         bg = themes.get_background_template(self._sel_bg, disable_holidays=self._disable_holidays)
         pal = themes.get_theme_palette(bg, ui_color=self._ui_color, accent_color=self._accent_color)
-        col = QColorDialog.getColor(QColor(self._ui_color or pal["bg"]), self, "Choose UI Color")
+        col = QColorDialog.getColor(QColor(self._ui_color or pal["bg"]), self, i18n.tr("prof.choose_ui_color"))
         if col.isValid():
             self._ui_color = col.name(QColor.HexRgb).lower()
             self._refresh_color_controls()
@@ -3074,7 +3069,7 @@ class ProfileDialog(QDialog):
     def _pick_accent_color(self):
         bg = themes.get_background_template(self._sel_bg, disable_holidays=self._disable_holidays)
         pal = themes.get_theme_palette(bg, ui_color=self._ui_color, accent_color=self._accent_color)
-        col = QColorDialog.getColor(QColor(self._accent_color or pal["accent"]), self, "Choose Accent Color")
+        col = QColorDialog.getColor(QColor(self._accent_color or pal["accent"]), self, i18n.tr("prof.choose_accent_color"))
         if col.isValid():
             self._accent_color = col.name(QColor.HexRgb).lower()
             self._refresh_color_controls()
@@ -3097,7 +3092,7 @@ class ProfileDialog(QDialog):
         ui_val = self._ui_color or pal["bg"]
         acc_val = self._accent_color or pal["accent"]
         nm, ok = QInputDialog.getText(
-            self, "Save Color Preset", "Background preset name:", QLineEdit.Normal, "Custom Colors"
+            self, i18n.tr("prof.save_col_title"), i18n.tr("prof.save_col_prompt"), QLineEdit.Normal, i18n.tr("prof.custom_colors")
         )
         if not ok or not nm.strip():
             return
@@ -3120,16 +3115,16 @@ class ProfileDialog(QDialog):
         pal = themes.get_theme_palette(
             bg, ui_color=self._ui_color, accent_color=self._accent_color, text_color=self._text_color
         )
-        ui_col = QColorDialog.getColor(QColor(self._ui_color or pal["bg"]), self, "Choose UI Color for Preset")
+        ui_col = QColorDialog.getColor(QColor(self._ui_color or pal["bg"]), self, i18n.tr("prof.choose_ui_col_preset"))
         if not ui_col.isValid():
             return
-        acc_col = QColorDialog.getColor(QColor(self._accent_color or pal["accent"]), self, "Choose Accent Color for Preset")
+        acc_col = QColorDialog.getColor(QColor(self._accent_color or pal["accent"]), self, i18n.tr("prof.choose_acc_col_preset"))
         if not acc_col.isValid():
             return
         ui_hex = ui_col.name(QColor.HexRgb).lower()
         acc_hex = acc_col.name(QColor.HexRgb).lower()
         nm, ok = QInputDialog.getText(
-            self, "Background Name", "Color background name:", QLineEdit.Normal, f"Theme {ui_hex}"
+            self, i18n.tr("prof.bg_name_title"), i18n.tr("prof.bg_color_prompt"), QLineEdit.Normal, i18n.tr("prof.theme_prefix", hex=ui_hex)
         )
         if not ok or not nm.strip():
             return
@@ -3149,12 +3144,12 @@ class ProfileDialog(QDialog):
 
     def _add_custom_bg(self):
         p, _ = QFileDialog.getOpenFileName(
-            self, "Select Background Image", "", "Images (*.png *.jpg *.jpeg *.bmp *.webp)"
+            self, i18n.tr("prof.select_bg_img"), "", i18n.tr("prof.img_filter")
         )
         if not p:
             return
         nm, ok = QInputDialog.getText(
-            self, "Background Name", "Background template name:", QLineEdit.Normal, themes.capitalize_asset_name(p)
+            self, i18n.tr("prof.bg_name_title"), i18n.tr("prof.bg_tpl_prompt"), QLineEdit.Normal, themes.capitalize_asset_name(p)
         )
         if not ok or not nm.strip():
             return
@@ -3173,7 +3168,7 @@ class ProfileDialog(QDialog):
         bg = self.bg_chips.current_template()
         if not bg or bg.get("locked"):
             return
-        if not self._confirm_delete("Background", bg["name"]):
+        if not self._confirm_delete(i18n.tr("prof.kind_background"), bg["name"]):
             return
         if themes.delete_custom_background(self._sel_bg):
             self._sel_bg = "dark"
@@ -3185,16 +3180,16 @@ class ProfileDialog(QDialog):
         lay = QVBoxLayout(page)
         lay.setContentsMargins(8, 6, 8, 6)
         lay.setSpacing(5)
-        self.tabs.addTab(page, "Pieces")
+        self.tabs.addTab(page, i18n.tr("prof.tab_pieces"))
 
         top = QHBoxLayout()
-        top.addWidget(QLabel("<b>Piece Template Library</b>"))
+        top.addWidget(QLabel(f"<b>{i18n.tr('prof.pieces_lib')}</b>"))
         top.addStretch(1)
-        self.btn_new_pieces = QPushButton("New Template…")
-        self.btn_copy_pieces = QPushButton("Copy…")
-        self.btn_import_pieces_folder = QPushButton("Import Folder…")
-        self.btn_import_pieces_files = QPushButton("Auto-Detect Files…")
-        self.btn_del_pieces = QPushButton("Delete")
+        self.btn_new_pieces = QPushButton(i18n.tr("prof.new_tpl"))
+        self.btn_copy_pieces = QPushButton(i18n.tr("prof.copy_btn"))
+        self.btn_import_pieces_folder = QPushButton(i18n.tr("prof.import_folder"))
+        self.btn_import_pieces_files = QPushButton(i18n.tr("prof.auto_detect"))
+        self.btn_del_pieces = QPushButton(i18n.tr("prof.delete_btn"))
         self.btn_new_pieces.clicked.connect(self._create_pieces_tpl)
         self.btn_copy_pieces.clicked.connect(self._copy_pieces_tpl)
         self.btn_import_pieces_folder.clicked.connect(self._import_pieces_folder)
@@ -3224,7 +3219,8 @@ class ProfileDialog(QDialog):
         for c in range(3):
             grid.setColumnStretch(c, 1)
         self.piece_slot_widgets = []
-        for idx, (pkey, label) in enumerate(themes.PIECE_SLOTS):
+        for idx, (pkey, _label) in enumerate(themes.PIECE_SLOTS):
+            label = i18n.tr(f"slot.{pkey}")
             r, c = idx // 3, idx % 3
             card, cl = self._make_slot_card()
             row = QHBoxLayout()
@@ -3248,15 +3244,15 @@ class ProfileDialog(QDialog):
             sub_row = QHBoxLayout()
             sub_row.setContentsMargins(0, 0, 0, 0)
             sub_row.setSpacing(3)
-            st = QLabel("Default")
+            st = QLabel(i18n.tr("prof.default"))
             st.setStyleSheet("font-size:10px; opacity:0.85;")
             st.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
-            btn_set = QPushButton("Set…")
+            btn_set = QPushButton(i18n.tr("prof.set_dots"))
             btn_clr = QPushButton("✕")
             btn_set.setFixedWidth(44)
             btn_clr.setFixedWidth(22)
-            btn_set.setToolTip("Choose piece PNG…")
-            btn_clr.setToolTip("Clear piece image")
+            btn_set.setToolTip(i18n.tr("prof.tip_piece_png"))
+            btn_clr.setToolTip(i18n.tr("prof.tip_piece_clr"))
             for b in (btn_set, btn_clr):
                 b.setStyleSheet("padding:1px 4px; font-size:10px;")
             btn_set.clicked.connect(lambda _=False, k=pkey: self._set_piece_slot(k))
@@ -3289,22 +3285,22 @@ class ProfileDialog(QDialog):
         self.btn_del_pieces.setEnabled(not locked)
         self.btn_import_pieces_files.setEnabled(not locked)
         self.pieces_lock_lbl.setText(
-            "Built-in piece template (read-only). Create a template or use 'Import Folder…' to customize."
-            if locked else "Custom template: set images manually or use 'Import Folder…' / 'Auto-Detect Files…'."
+            i18n.tr("prof.pieces_ro")
+            if locked else i18n.tr("prof.pieces_rw")
         )
         pieces = tpl.get("pieces") or {}
         for pkey, pv, st, btn_set, btn_clr in self.piece_slot_widgets:
             path = pieces.get(pkey, "")
             has_img = bool(path and os.path.exists(path))
             pv.setPixmap(self._piece_slot_pixmap(pkey, path if has_img else "", 32))
-            base = os.path.basename(path) if has_img else "Default glyph"
+            base = os.path.basename(path) if has_img else i18n.tr("prof.default_glyph")
             st.setText(base if len(base) <= 15 else base[:13] + "…")
-            st.setToolTip(path if has_img else "Default glyph")
+            st.setToolTip(path if has_img else i18n.tr("prof.default_glyph"))
             btn_set.setEnabled(not locked)
             btn_clr.setEnabled((not locked) and bool(path))
 
     def _create_pieces_tpl(self):
-        nm, ok = QInputDialog.getText(self, "New Piece Template", "Piece template name:", QLineEdit.Normal, "My Pieces")
+        nm, ok = QInputDialog.getText(self, i18n.tr("prof.new_pieces_title"), i18n.tr("prof.new_pieces_prompt"), QLineEdit.Normal, i18n.tr("prof.my_pieces"))
         if not ok or not nm.strip():
             return
         created = themes.create_piece_template(nm.strip())
@@ -3316,7 +3312,7 @@ class ProfileDialog(QDialog):
         if not cur:
             return
         nm, ok = QInputDialog.getText(
-            self, "Copy Piece Template", "New piece template name:", QLineEdit.Normal, f"{cur['name']} Copy"
+            self, i18n.tr("prof.copy_pieces_title"), i18n.tr("prof.copy_pieces_prompt"), QLineEdit.Normal, i18n.tr("prof.copy_suffix", name=cur["name"])
         )
         if not ok or not nm.strip():
             return
@@ -3328,14 +3324,14 @@ class ProfileDialog(QDialog):
         tpl = self.pieces_chips.current_template()
         if not tpl or tpl.get("locked"):
             return
-        if not self._confirm_delete("Piece Template", tpl["name"]):
+        if not self._confirm_delete(i18n.tr("prof.kind_pieces_tpl"), tpl["name"]):
             return
         if themes.delete_piece_template(self._sel_pieces):
             self._sel_pieces = "inkwell"
             self._reload_pieces_list()
 
     def _set_piece_slot(self, pkey: str):
-        p, _ = QFileDialog.getOpenFileName(self, "Select Piece PNG", "", "Images (*.png *.webp *.jpg);;All files (*)")
+        p, _ = QFileDialog.getOpenFileName(self, i18n.tr("prof.select_piece_png"), "", i18n.tr("prof.piece_img_filter"))
         if p and themes.set_piece_slot(self._sel_pieces, pkey, p):
             self._reload_pieces_list()
 
@@ -3344,14 +3340,14 @@ class ProfileDialog(QDialog):
             self._reload_pieces_list()
 
     def _import_pieces_folder(self):
-        folder = QFileDialog.getExistingDirectory(self, "Select Folder Containing Piece Images")
+        folder = QFileDialog.getExistingDirectory(self, i18n.tr("prof.pick_piece_folder"))
         if not folder:
             return
         target_id = self._sel_pieces
         if not target_id.startswith("custom:"):
-            default_name = themes.capitalize_asset_name(os.path.basename(folder.rstrip("\\/"))) or "Custom Pieces"
+            default_name = themes.capitalize_asset_name(os.path.basename(folder.rstrip("\\/"))) or i18n.tr("prof.custom_pieces")
             nm, ok = QInputDialog.getText(
-                self, "New Piece Template", "Piece template name:", QLineEdit.Normal, default_name
+                self, i18n.tr("prof.new_pieces_title"), i18n.tr("prof.new_pieces_prompt"), QLineEdit.Normal, default_name
             )
             if not ok or not nm.strip():
                 return
@@ -3360,25 +3356,25 @@ class ProfileDialog(QDialog):
             self._sel_pieces = target_id
         matched, unmatched = themes.import_pieces_from_folder(target_id, folder)
         self._reload_pieces_list()
-        msg = f"Automatically detected and imported {matched} piece(s)."
+        msg = i18n.tr("prof.auto_piece_msg", n=matched)
         if unmatched:
-            msg += f"\n\nUnrecognized files ({len(unmatched)}): " + ", ".join(unmatched[:8])
-        QMessageBox.information(self, "Piece Auto-Detection", msg)
+            msg += i18n.tr("prof.unrecognized_files", n=len(unmatched), files=", ".join(unmatched[:8]))
+        QMessageBox.information(self, i18n.tr("prof.piece_detect_title"), msg)
 
     def _import_piece_files(self):
         if not self._sel_pieces.startswith("custom:"):
             return
         files, _ = QFileDialog.getOpenFileNames(
-            self, "Select Piece Images", "", "Images (*.png *.webp *.jpg *.jpeg *.bmp);;All files (*)"
+            self, i18n.tr("prof.select_piece_imgs"), "", i18n.tr("prof.piece_imgs_filter")
         )
         if not files:
             return
         matched, unmatched = themes.import_piece_files(self._sel_pieces, files)
         self._reload_pieces_list()
-        msg = f"Automatically detected and imported {matched} piece(s)."
+        msg = i18n.tr("prof.auto_piece_msg", n=matched)
         if unmatched:
-            msg += f"\n\nUnrecognized files ({len(unmatched)}): " + ", ".join(unmatched[:8])
-        QMessageBox.information(self, "Piece Auto-Detection", msg)
+            msg += i18n.tr("prof.unrecognized_files", n=len(unmatched), files=", ".join(unmatched[:8]))
+        QMessageBox.information(self, i18n.tr("prof.piece_detect_title"), msg)
 
     # ---- Tab 7: Annotations (moved from Settings)
     def _build_annotations_tab(self):
@@ -3386,16 +3382,16 @@ class ProfileDialog(QDialog):
         l2 = QVBoxLayout(page)
         l2.setContentsMargins(8, 6, 8, 6)
         l2.setSpacing(5)
-        self.tabs.addTab(page, "Annotations")
+        self.tabs.addTab(page, i18n.tr("prof.tab_annotations"))
 
         top = QHBoxLayout()
-        top.addWidget(QLabel("<b>Annotation Template Library</b>"))
+        top.addWidget(QLabel(f"<b>{i18n.tr('prof.anno_lib')}</b>"))
         top.addStretch(1)
-        self.btn_new_anno = QPushButton("New Template…")
-        self.btn_copy_anno = QPushButton("Copy…")
-        self.btn_import_anno_folder = QPushButton("Import Folder…")
-        self.btn_import_anno_files = QPushButton("Auto-Detect Files…")
-        self.btn_del_anno = QPushButton("Delete")
+        self.btn_new_anno = QPushButton(i18n.tr("prof.new_tpl"))
+        self.btn_copy_anno = QPushButton(i18n.tr("prof.copy_btn"))
+        self.btn_import_anno_folder = QPushButton(i18n.tr("prof.import_folder"))
+        self.btn_import_anno_files = QPushButton(i18n.tr("prof.auto_detect"))
+        self.btn_del_anno = QPushButton(i18n.tr("prof.delete_btn"))
         self.btn_new_anno.clicked.connect(self._create_anno_tpl)
         self.btn_copy_anno.clicked.connect(self._copy_anno_tpl)
         self.btn_import_anno_folder.clicked.connect(self._import_anno_folder)
@@ -3414,12 +3410,12 @@ class ProfileDialog(QDialog):
         self.anno_lock_lbl.setStyleSheet("font-size:11px;")
         self.anno_lock_lbl.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         self.mode = QComboBox()
-        self.mode.addItem("Icons (new)", "icons")
-        self.mode.addItem("Legacy (symbols and colours)", "legacy")
+        self.mode.addItem(i18n.tr("prof.style_icons"), "icons")
+        self.mode.addItem(i18n.tr("prof.style_legacy"), "legacy")
         self.mode.setCurrentIndex(max(0, self.mode.findData(styles.mode)))
         mrow = QHBoxLayout()
         mrow.addWidget(self.anno_lock_lbl, 1)
-        mrow.addWidget(QLabel("Style:"))
+        mrow.addWidget(QLabel(i18n.tr("prof.style_lbl")))
         mrow.addWidget(self.mode)
         l2.addLayout(mrow)
 
@@ -3441,7 +3437,8 @@ class ProfileDialog(QDialog):
         for c in range(3):
             grid.setColumnStretch(c, 1)
         self.icon_rows = {}
-        for idx, (stem, label) in enumerate(icons.ICON_LIST):
+        for idx, (stem, _label) in enumerate(icons.ICON_LIST):
+            label = i18n.tr(f"slot.{stem}")
             r, c = idx // 3, idx % 3
             card, cl = self._make_slot_card()
             row = QHBoxLayout()
@@ -3472,8 +3469,8 @@ class ProfileDialog(QDialog):
             btns = QHBoxLayout()
             btns.setContentsMargins(0, 0, 0, 0)
             btns.setSpacing(4)
-            eb = QPushButton("Edit in Paint")
-            rb = QPushButton("Reset")
+            eb = QPushButton(i18n.tr("prof.edit_paint"))
+            rb = QPushButton(i18n.tr("settings.btn_reset"))
             rb.setMinimumWidth(48)
             for b in (eb, rb):
                 b.setStyleSheet("padding:1px 6px; font-size:10px;")
@@ -3490,7 +3487,7 @@ class ProfileDialog(QDialog):
         grid.setRowStretch((len(icons.ICON_LIST) + 2) // 3, 1)
         sc.setWidget(inner)
         il.addWidget(sc, 1)
-        self.btn_reset_all_icons = QPushButton("Reset ALL icons to default")
+        self.btn_reset_all_icons = QPushButton(i18n.tr("prof.reset_all_icons"))
         self.btn_reset_all_icons.clicked.connect(self.reset_all_icons)
         il.addWidget(self.btn_reset_all_icons)
         self.stack.addWidget(ip)
@@ -3509,7 +3506,7 @@ class ProfileDialog(QDialog):
             r, c = idx // 3, idx % 3
             sym, col = styles.get_all()[key]
             card, cl = self._make_slot_card()
-            lbl = QLabel(f"<b>{name}</b>")
+            lbl = QLabel(f"<b>{i18n.annotation_name(key) or name}</b>")
             lbl.setStyleSheet("font-size:11px;")
             cl.addWidget(lbl)
             ctl = QHBoxLayout()
@@ -3522,7 +3519,7 @@ class ProfileDialog(QDialog):
             btn.setFixedWidth(64)
             self._paint_btn(btn, col)
             btn.clicked.connect(lambda _=False, k=key: self.pick_color(k))
-            ctl.addWidget(QLabel("Sym:"))
+            ctl.addWidget(QLabel(i18n.tr("prof.sym_lbl")))
             ctl.addWidget(ed)
             ctl.addWidget(btn)
             ctl.addStretch(1)
@@ -3531,7 +3528,7 @@ class ProfileDialog(QDialog):
             self.style_rows[key] = [ed, btn, col]
         g2.setRowStretch((len(styles.DEFAULTS) + 2) // 3, 1)
         ll.addLayout(g2)
-        self.btn_reset_legacy_styles = QPushButton("Reset legacy annotations to defaults")
+        self.btn_reset_legacy_styles = QPushButton(i18n.tr("prof.reset_legacy"))
         self.btn_reset_legacy_styles.clicked.connect(self.reset_styles)
         ll.addWidget(self.btn_reset_legacy_styles)
         ll.addStretch(1)
@@ -3554,8 +3551,8 @@ class ProfileDialog(QDialog):
         self.btn_del_anno.setEnabled(not locked)
         self.btn_import_anno_files.setEnabled(not locked)
         self.anno_lock_lbl.setText(
-            "Built-in template (read-only) — click New or Import Folder… to customize."
-            if locked else "Custom template: edit in Paint, auto-detect files, or customize legacy styles."
+            i18n.tr("prof.anno_ro")
+            if locked else i18n.tr("prof.anno_rw")
         )
         m = tpl.get("mode", "icons") if not locked else "icons"
         self.mode.setEnabled(not locked)
@@ -3580,7 +3577,7 @@ class ProfileDialog(QDialog):
 
     def _create_anno_tpl(self):
         nm, ok = QInputDialog.getText(
-            self, "New Annotation Template", "Annotation template name:", QLineEdit.Normal, "My Annotations"
+            self, i18n.tr("prof.new_anno_title"), i18n.tr("prof.new_anno_prompt"), QLineEdit.Normal, i18n.tr("prof.my_annos")
         )
         if not ok or not nm.strip():
             return
@@ -3593,7 +3590,7 @@ class ProfileDialog(QDialog):
         if not cur:
             return
         nm, ok = QInputDialog.getText(
-            self, "Copy Annotation Template", "New annotation template name:", QLineEdit.Normal, f"{cur['name']} Copy"
+            self, i18n.tr("prof.copy_anno_title"), i18n.tr("prof.copy_anno_prompt"), QLineEdit.Normal, i18n.tr("prof.copy_suffix", name=cur["name"])
         )
         if not ok or not nm.strip():
             return
@@ -3605,21 +3602,21 @@ class ProfileDialog(QDialog):
         tpl = self.anno_chips.current_template()
         if not tpl or tpl.get("locked"):
             return
-        if not self._confirm_delete("Annotation Template", tpl["name"]):
+        if not self._confirm_delete(i18n.tr("prof.kind_anno_tpl"), tpl["name"]):
             return
         if themes.delete_annotation_template(self._sel_annotations):
             self._sel_annotations = "inkwell"
             self._reload_anno_list()
 
     def _import_anno_folder(self):
-        folder = QFileDialog.getExistingDirectory(self, "Select Folder Containing Annotation Images")
+        folder = QFileDialog.getExistingDirectory(self, i18n.tr("prof.pick_anno_folder"))
         if not folder:
             return
         target_id = self._sel_annotations
         if not target_id.startswith("custom:"):
-            default_name = themes.capitalize_asset_name(os.path.basename(folder.rstrip("\\/"))) or "Custom Annotations"
+            default_name = themes.capitalize_asset_name(os.path.basename(folder.rstrip("\\/"))) or i18n.tr("prof.custom_annos")
             nm, ok = QInputDialog.getText(
-                self, "New Annotation Template", "Annotation template name:", QLineEdit.Normal, default_name
+                self, i18n.tr("prof.new_anno_title"), i18n.tr("prof.new_anno_prompt"), QLineEdit.Normal, default_name
             )
             if not ok or not nm.strip():
                 return
@@ -3628,25 +3625,25 @@ class ProfileDialog(QDialog):
             self._sel_annotations = target_id
         matched, unmatched = themes.import_annotations_from_folder(target_id, folder)
         self._reload_anno_list()
-        msg = f"Automatically detected and imported {matched} annotation icon(s)."
+        msg = i18n.tr("prof.auto_anno_msg", n=matched)
         if unmatched:
-            msg += f"\n\nUnrecognized files ({len(unmatched)}): " + ", ".join(unmatched[:8])
-        QMessageBox.information(self, "Annotation Auto-Detection", msg)
+            msg += i18n.tr("prof.unrecognized_files", n=len(unmatched), files=", ".join(unmatched[:8]))
+        QMessageBox.information(self, i18n.tr("prof.anno_detect_title"), msg)
 
     def _import_anno_files(self):
         if not self._sel_annotations.startswith("custom:"):
             return
         files, _ = QFileDialog.getOpenFileNames(
-            self, "Select Annotation Icon Images", "", "Images (*.png *.webp *.jpg *.jpeg *.bmp);;All files (*)"
+            self, i18n.tr("prof.select_anno_imgs"), "", i18n.tr("prof.piece_imgs_filter")
         )
         if not files:
             return
         matched, unmatched = themes.import_annotation_files(self._sel_annotations, files)
         self._reload_anno_list()
-        msg = f"Automatically detected and imported {matched} annotation icon(s)."
+        msg = i18n.tr("prof.auto_anno_msg", n=matched)
         if unmatched:
-            msg += f"\n\nUnrecognized files ({len(unmatched)}): " + ", ".join(unmatched[:8])
-        QMessageBox.information(self, "Annotation Auto-Detection", msg)
+            msg += i18n.tr("prof.unrecognized_files", n=len(unmatched), files=", ".join(unmatched[:8]))
+        QMessageBox.information(self, i18n.tr("prof.anno_detect_title"), msg)
 
     def refresh_icons(self, tpl=None):
         if tpl is None:
@@ -3661,7 +3658,7 @@ class ProfileDialog(QDialog):
             if pm is not None:
                 pv.setPixmap(pm)
             is_cust = (not locked) and has_ov
-            tag.setText("custom" if is_cust else "")
+            tag.setText(i18n.tr("prof.custom_badge") if is_cust else "")
             eb.setEnabled(not locked)
             rb.setEnabled(is_cust)
 
@@ -3695,7 +3692,7 @@ class ProfileDialog(QDialog):
         c = QColorDialog.getColor(
             QColor(row[2]),
             self,
-            "Colour",
+            i18n.tr("prof.pick_color_title"),
             options=QColorDialog.DontUseNativeDialog,
         )
         if c.isValid():
@@ -3727,14 +3724,14 @@ class ProfileDialog(QDialog):
     def _choose_picture(self):
         p, _ = QFileDialog.getOpenFileName(
             self,
-            "Select Profile Picture",
+            i18n.tr("prof.select_profile_pic"),
             "",
-            "Images (*.png *.jpg *.jpeg *.bmp *.webp);;All files (*)",
+            i18n.tr("prof.img_all_filter"),
         )
         if p:
             src = QPixmap(p)
             if src.isNull():
-                QMessageBox.warning(self, "Invalid Image", "Could not load the selected image file.")
+                QMessageBox.warning(self, i18n.tr("prof.invalid_image_title"), i18n.tr("prof.invalid_img_msg"))
                 return
             self._pending_image_path = p
             self._reset_requested = False
@@ -3987,9 +3984,9 @@ class SettingsDialog(QDialog):
         ov_form.setContentsMargins(0, 4, 0, 0)
         self.prerelease_event_combo = QComboBox()
         self.prerelease_event_combo.addItem(i18n.tr("settings.prerelease_event_auto"), "")
-        self.prerelease_event_combo.addItem("Halloween", "halloween")
-        self.prerelease_event_combo.addItem("Christmas", "christmas")
-        self.prerelease_event_combo.addItem("New Year's", "new_year")
+        self.prerelease_event_combo.addItem(i18n.tr("holiday.halloween"), "halloween")
+        self.prerelease_event_combo.addItem(i18n.tr("holiday.christmas"), "christmas")
+        self.prerelease_event_combo.addItem(i18n.tr("holiday.new_year"), "new_year")
         cur_ov = getattr(s, "prerelease_holiday_override", "") or ""
         idx_ov = self.prerelease_event_combo.findData(cur_ov)
         self.prerelease_event_combo.setCurrentIndex(idx_ov if idx_ov >= 0 else 0)
@@ -4012,6 +4009,7 @@ class SettingsDialog(QDialog):
         foot.addWidget(self.btn_restart_app)
         foot.addStretch(1)
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        i18n.localize_button_box(bb)
         bb.accepted.connect(self.accept); bb.rejected.connect(self.reject)
         foot.addWidget(bb)
         lay.addLayout(foot)
@@ -4032,28 +4030,28 @@ class SettingsDialog(QDialog):
 
     def _on_channels_loaded(self, data: dict, err: str = ""):
         if err:
-            self.update_status_lbl.setText("Could not fetch release channels: " + err)
+            self.update_status_lbl.setText(i18n.tr("upd.err_channels", err=err))
             return
         if self._is_prerelease:
             target = data.get("stable")
             if target and target.get("latest_version"):
                 self._channel_target = target
-                self.btn_switch_channel.setText(f"Go Back to Latest Stable ({target['latest_version']})")
+                self.btn_switch_channel.setText(i18n.tr("upd.switch_stable_ver", ver=target["latest_version"]))
                 self.btn_switch_channel.setEnabled(True)
-                self.update_status_lbl.setText(f"Latest stable release: {target['latest_version']}")
+                self.update_status_lbl.setText(i18n.tr("upd.latest_stable", ver=target["latest_version"]))
             else:
                 self.btn_switch_channel.setEnabled(False)
-                self.update_status_lbl.setText("No stable release found on GitHub.")
+                self.update_status_lbl.setText(i18n.tr("upd.no_stable"))
         else:
             target = data.get("prerelease")
             if target and target.get("latest_version"):
                 self._channel_target = target
-                self.btn_switch_channel.setText(f"Switch to Latest Pre-release ({target['latest_version']})")
+                self.btn_switch_channel.setText(i18n.tr("upd.switch_pre_ver", ver=target["latest_version"]))
                 self.btn_switch_channel.setEnabled(True)
-                self.update_status_lbl.setText(f"Latest pre-release available: {target['latest_version']}")
+                self.update_status_lbl.setText(i18n.tr("upd.latest_pre", ver=target["latest_version"]))
             else:
                 self.btn_switch_channel.setEnabled(False)
-                self.update_status_lbl.setText("No pre-release currently available on GitHub.")
+                self.update_status_lbl.setText(i18n.tr("upd.no_pre"))
 
     def _switch_channel(self):
         if self._channel_target and self.main_win and hasattr(self.main_win, "install_release"):
@@ -4063,8 +4061,8 @@ class SettingsDialog(QDialog):
     def _check_updates_now(self):
         if self.main_win and hasattr(self.main_win, "check_updates"):
             self.update_status_lbl.setText(
-                "Checking GitHub for the newest pre-release…"
-                if self._is_prerelease else "Checking GitHub for the newest stable release…"
+                i18n.tr("upd.checking_pre")
+                if self._is_prerelease else i18n.tr("upd.checking_stable")
             )
             self.btn_check_updates.setEnabled(False)
             self.main_win.check_updates(silent=False, status_callback=self._on_update_check_done)
@@ -4235,11 +4233,12 @@ class OpenOrPasteDialog(QDialog):
         l.addWidget(exp_box)
 
         bb = QDialogButtonBox(QDialogButtonBox.Close)
+        i18n.localize_button_box(bb)
         bb.rejected.connect(self.reject)
         l.addWidget(bb)
 
     def _browse_file(self):
-        p, _ = QFileDialog.getOpenFileName(self, "Open PGN", "", "PGN files (*.pgn);;All files (*)")
+        p, _ = QFileDialog.getOpenFileName(self, i18n.tr("file.open_pgn_title"), "", i18n.tr("file.pgn_filter"))
         if p:
             self.file_path = p
             self.accept()
@@ -4247,22 +4246,22 @@ class OpenOrPasteDialog(QDialog):
     def _do_copy_pgn(self):
         if self.main_win and hasattr(self.main_win, "copy_current_pgn"):
             self.main_win.copy_current_pgn()
-            self.file_feedback.setText("✓ Copied current game PGN to clipboard.")
+            self.file_feedback.setText(i18n.tr("file.fb_copied_pgn"))
 
     def _do_copy_fen(self):
         if self.main_win and hasattr(self.main_win, "copy_current_fen"):
             self.main_win.copy_current_fen()
-            self.file_feedback.setText("✓ Copied current position FEN to clipboard.")
+            self.file_feedback.setText(i18n.tr("file.fb_copied_fen"))
 
     def _do_export_pgn(self):
         if self.main_win and hasattr(self.main_win, "export_current_pgn"):
             self.main_win.export_current_pgn()
-            self.file_feedback.setText("✓ PGN export complete.")
+            self.file_feedback.setText(i18n.tr("file.fb_exported_pgn"))
 
     def _do_export_fen(self):
         if self.main_win and hasattr(self.main_win, "export_current_fen"):
             self.main_win.export_current_fen()
-            self.file_feedback.setText("✓ FEN export complete.")
+            self.file_feedback.setText(i18n.tr("file.fb_exported_fen"))
 
 
 PasteDialog = OpenOrPasteDialog
@@ -4484,18 +4483,22 @@ class LibraryDialog(QDialog):
                 cat_yours[cat] += int(by.get(cat, 0))
                 cat_total[cat] += int(bt.get(cat, 0))
 
-        user_tag = f"for <b>{uname}</b> (White &amp; Black)" if uname else "(set your name in Profile on top-right to auto-match)"
+        user_tag = i18n.tr("lib.banner_user", name=uname) if uname else i18n.tr("lib.banner_set_name")
+        yours_part = i18n.tr("lib.banner_yours", n=yours_bril_all)
+        opp_part = i18n.tr("lib.banner_opp")
+        all_part = i18n.tr("lib.banner_all")
+        across_part = i18n.tr("lib.banner_across", tot=total_bril_all, n=len(self.rows))
         self.summary_label.setText(
-            f"<b>Your Brilliant Moves (!!): {yours_bril_all}</b> {user_tag} "
-            f"&nbsp;•&nbsp; <b>Opponent:</b> {opp_bril_all} "
-            f"&nbsp;•&nbsp; <b>All Players:</b> {total_bril_all} across {len(self.rows)} game(s)"
+            f"<b>{yours_part}</b> {user_tag} "
+            f"&nbsp;•&nbsp; <b>{opp_part}</b> {opp_bril_all} "
+            f"&nbsp;•&nbsp; <b>{all_part}</b> {across_part}"
         )
         for key, _title in self.BRIL_SPECS:
             mine_n = cat_yours.get(key, 0)
             all_n = cat_total.get(key, 0)
             lbl = self.cat_labels.get(key)
             if lbl is not None:
-                lbl.setText(f"{mine_n}" if mine_n == all_n else f"{mine_n}  (all: {all_n})")
+                lbl.setText(f"{mine_n}" if mine_n == all_n else i18n.tr("lib.all_count", mine=mine_n, all=all_n))
 
         for r_idx, row in enumerate(self.rows):
             is_fav = bool(row.get("favorite"))
@@ -4509,10 +4512,13 @@ class LibraryDialog(QDialog):
             btot = int(row.get("brilliant_total") or 0)
             byours = int(row.get("brilliant_yours") or 0)
             bopp = int(row.get("brilliant_opponent") or 0)
-            uc = (row.get("user_color") or "white").title()
+            uc_key = (row.get("user_color") or "white").lower()
+            uc_disp = i18n.tr("side.black") if uc_key == "black" else i18n.tr("side.white")
             matched_by_name = bool(row.get("matched_by_name"))
-            bril_str = f"{btot} ({bw}W / {bb}B)" if btot > 0 else "0"
-            yours_str = f"{byours} ({uc})"
+            w_abbr = i18n.tr("side.white")[:1]
+            b_abbr = i18n.tr("side.black")[:1]
+            bril_str = f"{btot} ({bw}{w_abbr} / {bb}{b_abbr})" if btot > 0 else "0"
+            yours_str = f"{byours} ({uc_disp})"
             opp_str = str(bopp)
             vals = [
                 fav_str,
@@ -4532,24 +4538,24 @@ class LibraryDialog(QDialog):
             ]
             bd_yours = row.get("brilliant_breakdown_yours") or {}
             bd_parts = [
-                f"{bd_yours.get(k, 0)} {k.title()}"
+                f"{bd_yours.get(k, 0)} {i18n.brilliant_type_label(k) or k.title()}"
                 for k in C.BRILLIANT_CATEGORIES
                 if bd_yours.get(k, 0) > 0
             ]
-            bd_desc = (", ".join(bd_parts)) if bd_parts else "No brilliant moves"
-            match_note = f"matched username '{uname}'" if matched_by_name else "click 'Switch My Side (W/B)' or set your name in Profile"
+            bd_desc = (", ".join(bd_parts)) if bd_parts else i18n.tr("lib.no_bril")
+            match_note = i18n.tr("lib.matched_user", name=uname) if matched_by_name else i18n.tr("lib.unmatched_note")
             for c_idx, val in enumerate(vals):
                 it = QTableWidgetItem(val)
                 if c_idx in (0, 2, 5, 6, 7, 8, 10, 11, 12, 13):
                     it.setTextAlignment(Qt.AlignCenter)
                 if c_idx == 0:
-                    it.setToolTip("Click to toggle Favorite")
+                    it.setToolTip(i18n.tr("lib.fav_tip"))
                     it.setForeground(QColor("#26c6da") if is_fav else QColor("#777777"))
                     f = it.font(); f.setPointSize(12); it.setFont(f)
                 if c_idx == 6 and btot > 0 and bril_pm is not None:
                     it.setIcon(QIcon(bril_pm))
                 if c_idx == 7:
-                    it.setToolTip(f"Tracking {uc} ({match_note}).\nBreakdown: {bd_desc}")
+                    it.setToolTip(i18n.tr("lib.yours_tip", uc=uc_disp, note=match_note, desc=bd_desc))
                     if byours > 0:
                         it.setForeground(QColor("#26c6da"))
                         f = it.font(); f.setBold(True); it.setFont(f)
@@ -4599,7 +4605,7 @@ class LibraryDialog(QDialog):
         if not row:
             return
         cur_title = row.get("title") or f"{row['white']} vs {row['black']}"
-        new_title, ok = QInputDialog.getText(self, "Rename Game", "Enter new name for this game:", QLineEdit.Normal, cur_title)
+        new_title, ok = QInputDialog.getText(self, i18n.tr("lib.rename_title"), i18n.tr("lib.rename_prompt"), QLineEdit.Normal, cur_title)
         if ok and new_title.strip():
             self.lib.rename(row["id"], new_title.strip())
             if self.main_win and getattr(self.main_win, "job", None) and self.main_win.job.lib_id == row["id"]:
@@ -4631,7 +4637,7 @@ class LibraryDialog(QDialog):
         game, results = self.lib.load(row["id"])
         default = f"{row['white']}-vs-{row['black']}.pgn"
         default = "".join(c if c.isalnum() or c in "-_. " else "_" for c in default)
-        path, _ = QFileDialog.getSaveFileName(self, "Export annotated PGN", default, "PGN files (*.pgn)")
+        path, _ = QFileDialog.getSaveFileName(self, i18n.tr("lib.export_title"), default, i18n.tr("file.pgn_only_filter"))
         if path:
             text = self.main_win.format_annotated_pgn(game, results)
             with open(path, "w", encoding="utf-8") as f:
@@ -4640,7 +4646,7 @@ class LibraryDialog(QDialog):
     def import_pgn(self):
         if not self.main_win:
             return
-        p, _ = QFileDialog.getOpenFileName(self, "Import PGN to analyse", "", "PGN files (*.pgn);;All files (*)")
+        p, _ = QFileDialog.getOpenFileName(self, i18n.tr("lib.import_title"), "", i18n.tr("file.pgn_filter"))
         if p:
             self.reject()
             self.main_win.load_path(p)
@@ -5137,7 +5143,7 @@ class MainWindow(QMainWindow):
                 self.load_text(d.text.toPlainText())
 
     def open_file(self):
-        p, _ = QFileDialog.getOpenFileName(self, "Open PGN", "", "PGN files (*.pgn);;All files (*)")
+        p, _ = QFileDialog.getOpenFileName(self, i18n.tr("file.open_pgn_title"), "", i18n.tr("file.pgn_filter"))
         if p:
             self.load_path(p)
 
@@ -5164,42 +5170,42 @@ class MainWindow(QMainWindow):
     def copy_current_pgn(self):
         pgn_txt = self._current_game_pgn_text()
         if not pgn_txt:
-            QMessageBox.information(self, APP_TITLE, "No game is currently loaded to copy as PGN.")
+            QMessageBox.information(self, APP_TITLE, i18n.tr("msg.no_game_copy_pgn"))
             return
         QApplication.clipboard().setText(pgn_txt)
-        self.status.setText("Copied current game PGN to clipboard.")
+        self.status.setText(i18n.tr("msg.copied_pgn"))
 
     def copy_current_fen(self):
         fen_txt = self._current_position_fen_text()
         if not fen_txt:
-            QMessageBox.information(self, APP_TITLE, "No position is currently loaded to copy as FEN.")
+            QMessageBox.information(self, APP_TITLE, i18n.tr("msg.no_pos_copy_fen"))
             return
         QApplication.clipboard().setText(fen_txt)
-        self.status.setText("Copied current position FEN to clipboard.")
+        self.status.setText(i18n.tr("msg.copied_fen"))
 
     def export_current_pgn(self):
         pgn_txt = self._current_game_pgn_text()
         if not pgn_txt:
-            QMessageBox.information(self, APP_TITLE, "No game is currently loaded to export as PGN.")
+            QMessageBox.information(self, APP_TITLE, i18n.tr("msg.no_game_export_pgn"))
             return
         default_name = "game.pgn"
         if self.job and (self.job.title or "").strip():
             safe = re.sub(r'[<>:"/\\|?*]+', "_", self.job.title.strip())
             if safe:
                 default_name = f"{safe}.pgn"
-        p, _ = QFileDialog.getSaveFileName(self, "Export Game as PGN", default_name, "PGN files (*.pgn);;All files (*)")
+        p, _ = QFileDialog.getSaveFileName(self, i18n.tr("msg.export_pgn_title"), default_name, i18n.tr("file.pgn_filter"))
         if p:
             try:
                 with open(p, "w", encoding="utf-8") as f:
                     f.write(pgn_txt + "\n")
-                self.status.setText(f"Exported PGN to {os.path.basename(p)}.")
+                self.status.setText(i18n.tr("msg.exported_pgn", name=os.path.basename(p)))
             except OSError as exc:
-                QMessageBox.warning(self, APP_TITLE, f"Could not save PGN file:\n{exc}")
+                QMessageBox.warning(self, APP_TITLE, i18n.tr("msg.save_pgn_err", err=exc))
 
     def export_current_fen(self):
         fen_txt = self._current_position_fen_text()
         if not fen_txt:
-            QMessageBox.information(self, APP_TITLE, "No position is currently loaded to export as FEN.")
+            QMessageBox.information(self, APP_TITLE, i18n.tr("msg.no_pos_export_fen"))
             return
         default_name = "position.fen"
         if self.job and (self.job.title or "").strip():
@@ -5207,20 +5213,20 @@ class MainWindow(QMainWindow):
             if safe:
                 default_name = f"{safe}.fen"
         p, _ = QFileDialog.getSaveFileName(
-            self, "Export Position as FEN", default_name, "FEN files (*.fen);;Text files (*.txt);;All files (*)"
+            self, i18n.tr("msg.export_fen_title"), default_name, i18n.tr("file.fen_filter")
         )
         if p:
             try:
                 with open(p, "w", encoding="utf-8") as f:
                     f.write(fen_txt + "\n")
-                self.status.setText(f"Exported FEN to {os.path.basename(p)}.")
+                self.status.setText(i18n.tr("msg.exported_fen", name=os.path.basename(p)))
             except OSError as exc:
-                QMessageBox.warning(self, APP_TITLE, f"Could not save FEN file:\n{exc}")
+                QMessageBox.warning(self, APP_TITLE, i18n.tr("msg.save_fen_err", err=exc))
 
     def load_text(self, text):
         games = parse_input(text)
         if not games:
-            QMessageBox.warning(self, APP_TITLE, "No valid PGN or FEN found."); return
+            QMessageBox.warning(self, APP_TITLE, i18n.tr("msg.no_valid_pgn")); return
         self.stop()
         self.games = games
         self.jobs = [Job(g) for g in games]
@@ -5634,24 +5640,24 @@ class MainWindow(QMainWindow):
 
     def save_game(self):
         if not self.games:
-            QMessageBox.information(self, APP_TITLE, "Open a game first."); return
+            QMessageBox.information(self, APP_TITLE, i18n.tr("msg.open_game_first")); return
         h = self.game.headers
         default = "%s-vs-%s.pgn" % (h.get("White", "White"), h.get("Black", "Black"))
         default = "".join(c if c.isalnum() or c in "-_. " else "_" for c in default)
-        path, _ = QFileDialog.getSaveFileName(self, "Save analysed game", default, "PGN files (*.pgn)")
+        path, _ = QFileDialog.getSaveFileName(self, i18n.tr("msg.save_game_title"), default, i18n.tr("file.pgn_only_filter"))
         if path:
             with open(path, "w", encoding="utf-8") as f:
                 f.write(self.annotated_pgn(self.games.index(self.game)) + "\n")
-            self.status.setText("Saved %s" % path)
+            self.status.setText(i18n.tr("msg.saved_path", path=path))
 
     def save_all(self):
         if not self.games:
-            QMessageBox.information(self, APP_TITLE, "Open a game first."); return
-        path, _ = QFileDialog.getSaveFileName(self, "Save all analysed games", "analysed-games.pgn", "PGN files (*.pgn)")
+            QMessageBox.information(self, APP_TITLE, i18n.tr("msg.open_game_first")); return
+        path, _ = QFileDialog.getSaveFileName(self, i18n.tr("msg.save_all_title"), "analysed-games.pgn", i18n.tr("file.pgn_only_filter"))
         if path:
             with open(path, "w", encoding="utf-8") as f:
                 f.write("\n\n".join(self.annotated_pgn(i) for i in range(len(self.games))) + "\n")
-            self.status.setText("Saved %d game(s) to %s" % (len(self.games), path))
+            self.status.setText(i18n.tr("msg.saved_all_path", n=len(self.games), path=path))
 
     def _current_user_color(self):
         if self.game:
@@ -5666,23 +5672,23 @@ class MainWindow(QMainWindow):
 
     def rename_current_game(self):
         if not self.game or not self.job:
-            QMessageBox.information(self, APP_TITLE, "Open a game first."); return
+            QMessageBox.information(self, APP_TITLE, i18n.tr("msg.open_game_first")); return
         h = self.game.headers
         cur = self.job.title or f"{h.get('White', '?')} vs {h.get('Black', '?')}"
-        new_title, ok = QInputDialog.getText(self, "Rename Game", "Enter name for this game:", QLineEdit.Normal, cur)
+        new_title, ok = QInputDialog.getText(self, i18n.tr("lib.rename_title"), i18n.tr("msg.rename_prompt"), QLineEdit.Normal, cur)
         if ok and new_title.strip():
             self.job.title = new_title.strip()
             if self.job.lib_id is not None:
                 self.library.rename(self.job.lib_id, self.job.title)
             self.update_players_header()
             self.refresh_combo(self.job)
-            self.status.setText(f"Renamed game to '{self.job.title}'.")
+            self.status.setText(i18n.tr("msg.renamed_game", name=self.job.title))
 
     def save_to_library(self):
         if not self.game or not self.job:
-            QMessageBox.information(self, APP_TITLE, "Open and analyse a game first."); return
+            QMessageBox.information(self, APP_TITLE, i18n.tr("msg.open_analyse_first")); return
         if not self.job.done:
-            QMessageBox.information(self, APP_TITLE, "Wait for analysis to finish before saving to the library."); return
+            QMessageBox.information(self, APP_TITLE, i18n.tr("msg.wait_analysis")); return
         h = self.game.headers
         mc = self.settings.matched_color(h)
         if mc == chess.WHITE:
@@ -7028,7 +7034,7 @@ class MainWindow(QMainWindow):
             self.qs.setValue("update_loop_blocked_tag", target_tag)
             self.qs.sync()
             self.status.setText(
-                f"Update loop detected for {target_tag} — auto-install paused to break free."
+                i18n.tr("upd.loop_paused", tag=target_tag)
             )
             return True
         return False
@@ -7051,20 +7057,20 @@ class MainWindow(QMainWindow):
 
     def install_release(self, info, confirm: bool = True) -> bool:
         frozen = getattr(sys, "frozen", False)
-        text = "Version %s is available (you have %s)." % (info["latest_version"], APP_VERSION)
+        text = i18n.tr("upd.avail_msg", new=info["latest_version"], cur=APP_VERSION)
         if not (frozen and info.get("download_url") and sys.platform == "win32"):
             QMessageBox.information(self, APP_TITLE, text + "\n\n" + info.get("html_url", ""))
             return False
         if getattr(self, "download_worker", None) and self.download_worker.isRunning():
             if confirm:
-                QMessageBox.information(self, APP_TITLE, "An update download is already in progress.")
+                QMessageBox.information(self, APP_TITLE, i18n.tr("upd.in_progress"))
             return False
-        if confirm and not _shift_held() and QMessageBox.question(self, APP_TITLE, text + "\n\nDownload and install now?") != QMessageBox.Yes:
+        if confirm and not _shift_held() and QMessageBox.question(self, APP_TITLE, text + "\n\n" + i18n.tr("upd.confirm_dl")) != QMessageBox.Yes:
             return False
         import tempfile, threading
         ver_slug = info["latest_version"].lstrip("v")
         dest = os.path.join(tempfile.gettempdir(), f"hca_update_{ver_slug}_{os.getpid()}.exe")
-        self.status.setText(f"Downloading update {info['latest_version']}…")
+        self.status.setText(i18n.tr("upd.downloading", ver=info["latest_version"]))
         self.progress.setMaximum(0)
         self.progress.setValue(0)
         self.progress.setVisible(True)
@@ -7080,18 +7086,17 @@ class MainWindow(QMainWindow):
                 self.progress.setValue(done)
                 pct = int(done * 100 / total)
                 self.status.setText(
-                    f"Downloading update {info['latest_version']}… {pct}% "
-                    f"({done / 1048576:.1f} / {total / 1048576:.1f} MB)"
+                    i18n.tr("upd.downloading_pct", ver=info["latest_version"], pct=pct, done=done / 1048576, total=total / 1048576)
                 )
             else:
                 self.progress.setMaximum(0)
-                self.status.setText(f"Downloading update {info['latest_version']}… ({done / 1048576:.1f} MB)")
+                self.status.setText(i18n.tr("upd.downloading_mb", ver=info["latest_version"], done=done / 1048576))
 
         w.progress.connect(on_prog)
 
         def ok(path):
             self.progress.setVisible(False)
-            self.status.setText("Applying update and restarting…")
+            self.status.setText(i18n.tr("upd.applying"))
             QApplication.processEvents()
             try:
                 w.wait(2000)
@@ -7135,16 +7140,17 @@ class MainWindow(QMainWindow):
                 t.daemon = True
                 t.start()
             else:
-                msg = "Update downloaded but could not be applied: " + path
+                msg = i18n.tr("upd.apply_fail", path=path)
                 self.status.setText(msg)
                 if confirm:
                     QMessageBox.warning(self, APP_TITLE, msg)
 
         def bad(m):
             self.progress.setVisible(False)
-            self.status.setText("Update download failed: " + m)
+            msg = i18n.tr("upd.dl_fail", msg=m)
+            self.status.setText(msg)
             if confirm:
-                QMessageBox.warning(self, APP_TITLE, "Update download failed:\n" + m)
+                QMessageBox.warning(self, APP_TITLE, msg)
 
         w.finished_download.connect(ok)
         w.failed.connect(bad)
@@ -7157,15 +7163,13 @@ class MainWindow(QMainWindow):
 
     def report_issue(self):
         box = QMessageBox(self)
-        box.setWindowTitle("Report an Issue or Feedback")
+        box.setWindowTitle(i18n.tr("msg.report_title"))
         box.setIcon(QMessageBox.Question)
-        box.setText("How would you like to report an issue or share feedback?")
-        box.setInformativeText(
-            "You can fill out our quick Compatibility Form or open a ticket on GitHub Issues."
-        )
-        btn_form = box.addButton("Compatibility Form", QMessageBox.AcceptRole)
-        btn_gh = box.addButton("GitHub Issues", QMessageBox.ActionRole)
-        btn_cancel = box.addButton("Cancel", QMessageBox.RejectRole)
+        box.setText(i18n.tr("msg.report_text"))
+        box.setInformativeText(i18n.tr("msg.report_info"))
+        btn_form = box.addButton(i18n.tr("msg.report_form"), QMessageBox.AcceptRole)
+        btn_gh = box.addButton(i18n.tr("msg.report_gh"), QMessageBox.ActionRole)
+        btn_cancel = box.addButton(i18n.tr("btn.cancel"), QMessageBox.RejectRole)
         box.setDefaultButton(btn_form)
         box.exec()
         clicked = box.clickedButton()
@@ -7189,10 +7193,10 @@ class MainWindow(QMainWindow):
         box = QMessageBox(self)
         box.setWindowTitle(APP_TITLE)
         box.setIcon(QMessageBox.Question)
-        box.setText("Would you like to take a quick survey to help improve Holly's Chess Analyzer?")
-        btn_ok = box.addButton("Ok", QMessageBox.AcceptRole)
-        btn_later = box.addButton("Ask me later", QMessageBox.NoRole)
-        btn_never = box.addButton("Do not ask again", QMessageBox.RejectRole)
+        box.setText(i18n.tr("msg.survey_text"))
+        btn_ok = box.addButton(i18n.tr("btn.ok"), QMessageBox.AcceptRole)
+        btn_later = box.addButton(i18n.tr("btn.later"), QMessageBox.NoRole)
+        btn_never = box.addButton(i18n.tr("btn.never"), QMessageBox.RejectRole)
         box.setDefaultButton(btn_ok)
         box.setEscapeButton(btn_later)
         box.exec()
@@ -7488,7 +7492,7 @@ class MainWindow(QMainWindow):
                 break
         if target_idx is None:
             if hasattr(self, "alt_route_status"):
-                self.alt_route_status.setText("Live")
+                self.alt_route_status.setText(i18n.tr("alt.live"))
             return
 
         st = steps[target_idx]
@@ -7555,7 +7559,7 @@ class MainWindow(QMainWindow):
         self._active_move_worker = w
         self._move_eval_workers.append(w)
         if hasattr(self, "alt_route_status"):
-            self.alt_route_status.setText("Analyzing…")
+            self.alt_route_status.setText(i18n.tr("explain.analyzing"))
         w.start()
 
     def _on_alt_move_analysed(self, token: int, step_idx: int, res, after_infos: list):
@@ -7596,7 +7600,7 @@ class MainWindow(QMainWindow):
         else:
             self._sync_alt_route_ui()
         if hasattr(self, "alt_route_status"):
-            self.alt_route_status.setText("Live")
+            self.alt_route_status.setText(i18n.tr("alt.live"))
         self._pump_alt_eval()
 
     def _render_alt_route(self, animate: bool = True, play_sound: bool = True, prev_step_index=None):
@@ -7846,7 +7850,7 @@ class MainWindow(QMainWindow):
                 b0 = chess.Board()
                 self.board.set_position(b0, None, "", None, [], animate=False)
                 self.evalbar.set_eval(0, "0.0", is_start=True)
-                self.opening_label.setText("Opening: –")
+                self.opening_label.setText(i18n.tr("lbl.opening", name="–"))
                 self._update_explanation_card()
                 self._sync_alt_route_ui()
         else:
@@ -7895,7 +7899,7 @@ class MainWindow(QMainWindow):
             self.line_list.clear()
             self.line_list.setVisible(False)
         if hasattr(self, "line_title"):
-            self.line_title.setText("Best line: click “Best” on a move")
+            self.line_title.setText(i18n.tr("lbl.best_line_hint"))
 
     def _nav_first(self):
         if self._alt_route:
@@ -7971,7 +7975,7 @@ class MainWindow(QMainWindow):
             except Exception:
                 pass
         self.board.set_position(b, last, "", next_arrow, animate=False)
-        self.pv_step_lbl.setText(f"Line move {step} / {len(ucis)}")
+        self.pv_step_lbl.setText(i18n.tr("msg.pv_step", step=step, total=len(ucis)))
         self.btn_pv_prev.setEnabled(step > 1)
         self.btn_pv_next.setEnabled(step < len(ucis))
         self.pv_bar.setVisible(True)
@@ -7988,7 +7992,7 @@ class MainWindow(QMainWindow):
         self.pv_bar.setVisible(False)
         self.line_list.clear()
         self.line_list.setVisible(True)
-        side_lbl = "White" if b_base.turn == chess.WHITE else "Black"
+        side_lbl = i18n.tr("side.white") if b_base.turn == chess.WHITE else i18n.tr("side.black")
 
         # 1. Check saved best lines cache for this game + row
         gkey = self._current_game_cache_key()
@@ -7997,7 +8001,7 @@ class MainWindow(QMainWindow):
             self.fill_lines(cached_entry["lines"], base_fen, save_cache=False)
             return
 
-        self.line_title.setText(f"Best line for {side_lbl} (analyzing…)")
+        self.line_title.setText(i18n.tr("msg.best_analyzing", side=side_lbl))
         # 2. Show already-analyzed PV immediately if available for this exact turn
         if row > 0 and (row - 1) < len(self.results) and self.results[row - 1].pv and self.results[row - 1].analysed:
             r = self.results[row - 1]
@@ -8014,7 +8018,7 @@ class MainWindow(QMainWindow):
                     pass
         w = LineWorker(self.holder, base_fen, self.settings)
         w.done.connect(lambda lines, fen: self.fill_lines(lines, fen, save_cache=True))
-        w.failed.connect(lambda m: self.line_title.setText("Error: " + m))
+        w.failed.connect(lambda m: self.line_title.setText(i18n.tr("msg.error_prefix", msg=m)))
         self.line_workers.append(w)
         w.start()
 
@@ -8025,8 +8029,8 @@ class MainWindow(QMainWindow):
             b = chess.Board(fen)
         except Exception:
             return
-        side_lbl = "White" if b.turn == chess.WHITE else "Black"
-        self.line_title.setText(f"Best lines for {side_lbl} (click a line to step through from move 1)")
+        side_lbl = i18n.tr("side.white") if b.turn == chess.WHITE else i18n.tr("side.black")
+        self.line_title.setText(i18n.tr("msg.best_lines_title", side=side_lbl))
         self.line_list.clear()
         self.line_list.setVisible(True)
         self.current_lines, self.current_fen = [], fen
@@ -8177,7 +8181,7 @@ class MainWindow(QMainWindow):
                 self.update_accuracy(final=bool(self.job and self.job.done))
                 self.goto(self.cur, animate=False, play_sound=False)
                 if old.depth != s.depth:
-                    self.status.setText(f"Depth updated to {s.depth} (press Re-analyze to apply to current game).")
+                    self.status.setText(i18n.tr("msg.depth_updated", d=s.depth))
             else:
                 self.evalbar.update()
                 self.graph.update()
@@ -8217,7 +8221,7 @@ class MainWindow(QMainWindow):
             subprocess.Popen(cmd, env=env, cwd=cwd, creationflags=flags, close_fds=True)
         except Exception as exc:
             self._updating_exit = False
-            QMessageBox.warning(self, APP_TITLE, f"Could not restart automatically:\n{exc}")
+            QMessageBox.warning(self, APP_TITLE, i18n.tr("msg.restart_err", err=exc))
             return
         for wgt in list(QApplication.topLevelWidgets()):
             try:
@@ -8274,8 +8278,7 @@ def main():
         QMessageBox.critical(
             None,
             APP_TITLE,
-            "Holly's Chess Analyzer is already running.\n\n"
-            "Please close the existing window before opening it again.",
+            i18n.tr("msg.already_running"),
         )
         sys.exit(1)
     w = MainWindow()

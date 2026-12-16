@@ -4,6 +4,7 @@ from typing import List, Optional, Tuple
 import chess
 
 import classify as C
+import i18n
 
 PIECE_NAMES = {
     chess.PAWN: "pawn",
@@ -34,7 +35,8 @@ def _sq_name(sq: int) -> str:
 
 
 def _piece_name(pt: Optional[int]) -> str:
-    return PIECE_NAMES.get(pt, "piece")
+    key = PIECE_NAMES.get(pt, "piece")
+    return i18n.tr(f"ex.piece.{key}")
 
 
 def _fmt_pawns(cp: Optional[int]) -> str:
@@ -306,13 +308,13 @@ def _find_pin_or_skewer_detail(board_after: chess.Board, sq: int, mover: bool) -
             prio = 90 + v1
             if prio > best_prio:
                 best_prio = prio
-                best_item = ("abs_pin", f"pins the {n1} on {s1} to the king")
+                best_item = ("abs_pin", i18n.tr("ex.pin_abs", n1=n1, s1=s1))
         # Relative pin (front piece >= 3 pinned to more valuable piece behind)
         elif first_pc.piece_type != chess.KING and v1 >= 3 and v2 > v1:
             prio = 70 + v2
             if prio > best_prio:
                 best_prio = prio
-                best_item = ("pin", f"pins the {n1} on {s1} to the {n2} on {s2}")
+                best_item = ("pin", i18n.tr("ex.pin_rel", n1=n1, s1=s1, n2=n2, s2=s2))
         # Skewer
         elif first_pc.piece_type == chess.KING and (
             v2 >= 5 or (v2 >= 3 and not board_after.is_attacked_by(opp, second_sq))
@@ -320,12 +322,12 @@ def _find_pin_or_skewer_detail(board_after: chess.Board, sq: int, mover: bool) -
             prio = 95 + v2
             if prio > best_prio:
                 best_prio = prio
-                best_item = ("skewer", f"skewers the king on {s1} and the {n2} on {s2}")
+                best_item = ("skewer_king", i18n.tr("ex.skewer_king", s1=s1, n2=n2, s2=s2))
         elif v1 >= 5 and v1 > v2 and v2 >= 3:
             prio = 75 + v1
             if prio > best_prio:
                 best_prio = prio
-                best_item = ("skewer", f"skewers the {n1} on {s1} and the {n2} on {s2}")
+                best_item = ("skewer", i18n.tr("ex.skewer_piece", n1=n1, s1=s1, n2=n2, s2=s2))
     return best_item
 
 
@@ -519,7 +521,7 @@ def _checkmate_flavor(board_after: chess.Board, move: chess.Move, mover: bool) -
                         if apc is not None and apc.color == opp:
                             adj_own += 1
             if adj_tot > 0 and adj_own == adj_tot:
-                return "delivers a smothered checkmate"
+                return i18n.tr("ex.mate.smothered")
         back_r = 7 if mover == chess.WHITE else 0
         front_r = 6 if mover == chess.WHITE else 1
         if kr == back_r and moved_pt in (chess.ROOK, chess.QUEEN) and chess.square_rank(move.to_square) == back_r:
@@ -530,8 +532,8 @@ def _checkmate_flavor(board_after: chess.Board, move: chess.Move, mover: bool) -
                 and board_after.piece_at(chess.square(kf + df, front_r)).color == opp
             )
             if blocked >= 2:
-                return "delivers a back-rank checkmate"
-    return "delivers checkmate"
+                return i18n.tr("ex.mate.backrank")
+    return i18n.tr("ex.mate.plain")
 
 
 def _move_motif_phrase(board_before: chess.Board, move: chess.Move, board_after: chess.Board) -> str:
@@ -554,43 +556,43 @@ def _move_motif_phrase(board_before: chess.Board, move: chess.Move, board_after:
         promo_name = _piece_name(move.promotion)
         fork = _find_fork(board_after, move.to_square, mover)
         if fork:
-            return f"promotes to a {promo_name}, forking the {fork[0]} and {fork[1]}"
-        return f"promotes the pawn to a {promo_name}" + (" with check" if gives_check else "")
+            return i18n.tr("ex.promo.fork", pname=promo_name, t1=fork[0], t2=fork[1])
+        base = i18n.tr("ex.promo.plain", pname=promo_name)
+        return i18n.tr("ex.with_check", phrase=base) if gives_check else base
 
     if board_before.is_castling(move):
         if board_before.is_kingside_castling(move):
-            return "castles kingside, securing the king and activating the rook"
-        return "castles queenside, tucking the king to safety and centralizing the rook"
+            return i18n.tr("ex.motif.castle_k")
+        return i18n.tr("ex.motif.castle_q")
 
     # Double check
     if gives_check and len(board_after.checkers()) >= 2:
-        return f"unleashes a double check with the {_piece_name(moved_pt)} on {to_s}"
+        return i18n.tr("ex.motif.double_check", piece=_piece_name(moved_pt), sq=to_s)
 
     # Tactical fork
     fork = _find_fork(board_after, move.to_square, mover)
     if fork:
         t1, t2 = fork
-        chk_tail = " with check" if (gives_check and "king" not in (t1, t2)) else ""
-        return f"forks the opponent's {t1} and {t2}{chk_tail}"
+        phrase = i18n.tr("ex.motif.fork", t1=t1, t2=t2)
+        if gives_check and _piece_name(chess.KING) not in (t1, t2):
+            return i18n.tr("ex.with_check", phrase=phrase)
+        return phrase
 
     # Discovered check
     if gives_check and board_after.king(opp) not in board_after.attacks(move.to_square):
         if board_before.is_capture(move):
             victim = board_before.piece_at(move.to_square)
             v_name = _piece_name(victim.piece_type if victim else chess.PAWN)
-            return f"captures the {v_name} on {to_s} with a discovered check"
+            return i18n.tr("ex.motif.disc_cap", vname=v_name, sq=to_s)
         target = _newly_attacked_target(board_before, move, board_after)
         if target:
-            return (
-                f"unleashes a discovered check while attacking the "
-                f"{_piece_name(target[0])} on {_sq_name(target[1])}"
-            )
-        return f"unleashes a discovered check by moving the {_piece_name(moved_pt)} to {to_s}"
+            return i18n.tr("ex.motif.disc_att", piece=_piece_name(target[0]), sq=_sq_name(target[1]))
+        return i18n.tr("ex.motif.disc_chk", piece=_piece_name(moved_pt), sq=to_s)
 
     # Captures (including removing defender, simplifying trades, pawn structure damage)
     if board_before.is_capture(move):
         if board_before.is_en_passant(move):
-            phrase = f"captures the pawn en passant on {to_s}"
+            phrase = i18n.tr("ex.motif.ep", sq=to_s)
         else:
             victim = board_before.piece_at(move.to_square)
             v_pt = victim.piece_type if victim else chess.PAWN
@@ -598,50 +600,51 @@ def _move_motif_phrase(board_before: chess.Board, move: chess.Move, board_after:
             v_name = _piece_name(v_pt)
             rem_def = _find_removed_defender_target(board_before, move, board_after)
             if rem_def and not gives_check:
-                phrase = (
-                    f"captures the {v_name} on {to_s}, removing the defender of the "
-                    f"{_piece_name(rem_def[0])} on {_sq_name(rem_def[1])}"
+                phrase = i18n.tr(
+                    "ex.motif.rem_def",
+                    vname=v_name, sq=to_s, tname=_piece_name(rem_def[0]), tsq=_sq_name(rem_def[1]),
                 )
             elif v_val >= 3 and not board_before.is_attacked_by(opp, move.to_square):
-                phrase = f"wins an undefended {v_name} on {to_s}"
+                phrase = i18n.tr("ex.motif.win_free", vname=v_name, sq=to_s)
             elif v_pt == chess.ROOK and moved_pt in (chess.KNIGHT, chess.BISHOP):
-                phrase = f"wins the exchange on {to_s}"
+                phrase = i18n.tr("ex.motif.win_exch", sq=to_s)
             elif v_val > moved_val and moved_val >= 1:
-                phrase = f"wins the {v_name} on {to_s}"
+                phrase = i18n.tr("ex.motif.win_piece", vname=v_name, sq=to_s)
             elif v_val == moved_val and v_val >= 3:
                 mat_lead = C.material(board_before, mover) - C.material(board_before, opp)
                 if mat_lead >= 3:
-                    phrase = f"trades {v_name}s on {to_s} to simplify while ahead in material"
+                    phrase = i18n.tr("ex.motif.trade_ahead", vname=v_name, sq=to_s)
                 else:
-                    phrase = f"trades {v_name}s on {to_s}"
+                    phrase = i18n.tr("ex.motif.trade", vname=v_name, sq=to_s)
             else:
                 pp_b, _ = _count_passed_pawns(board_before, mover)
                 pp_a, _ = _count_passed_pawns(board_after, mover)
                 if pp_a > pp_b:
-                    phrase = f"captures the {v_name} on {to_s} and creates a passed pawn"
+                    phrase = i18n.tr("ex.motif.cap_passed", vname=v_name, sq=to_s)
                 else:
-                    phrase = f"captures the {v_name} on {to_s}"
-        return phrase + (" with check" if gives_check else "")
+                    phrase = i18n.tr("ex.motif.capture", vname=v_name, sq=to_s)
+        return i18n.tr("ex.with_check", phrase=phrase) if gives_check else phrase
 
     # Skewer or Pin created by moved slider
     pin_skewer = _find_pin_or_skewer_detail(board_after, move.to_square, mover)
     if pin_skewer:
-        _kind, ps_phrase = pin_skewer
-        if gives_check and "king on" not in ps_phrase:
-            return f"{ps_phrase} with check"
+        kind, ps_phrase = pin_skewer
+        if gives_check and kind != "skewer_king":
+            return i18n.tr("ex.with_check", phrase=ps_phrase)
         return ps_phrase
 
-    chk_suffix = " with check" if gives_check else ""
+    def _maybe_chk(p: str) -> str:
+        return i18n.tr("ex.with_check", phrase=p) if gives_check else p
 
     # Discovered attack (non-check)
     disc = _find_discovered_attack(board_before, move, board_after)
     if disc:
-        return f"uncovers a discovered attack on the {_piece_name(disc[0])} on {_sq_name(disc[1])}{chk_suffix}"
+        return _maybe_chk(i18n.tr("ex.motif.disc_attack", tname=_piece_name(disc[0]), tsq=_sq_name(disc[1])))
 
     # Trapped piece
     trapped = _find_newly_trapped_piece(board_before, board_after, mover)
     if trapped:
-        return f"traps the opponent's {_piece_name(trapped[0])} on {_sq_name(trapped[1])}{chk_suffix}"
+        return _maybe_chk(i18n.tr("ex.motif.traps", tname=_piece_name(trapped[0]), tsq=_sq_name(trapped[1])))
 
     # Evading an attack on our piece
     if (
@@ -650,30 +653,30 @@ def _move_motif_phrase(board_before: chess.Board, move: chess.Move, board_after:
         and not board_after.is_attacked_by(opp, move.to_square)
         and not gives_check
     ):
-        return f"moves the attacked {_piece_name(moved_pt)} to safety on {to_s}"
+        return i18n.tr("ex.motif.evades", piece=_piece_name(moved_pt), sq=to_s)
 
     # Pawn kick with tempo vs generic piece attack
     target = _newly_attacked_target(board_before, move, board_after)
     if target and not gives_check:
         t_pt, t_sq = target
         if moved_pt == chess.PAWN:
-            return f"kicks the opponent's {_piece_name(t_pt)} on {_sq_name(t_sq)} with tempo"
+            return i18n.tr("ex.motif.kicks", tname=_piece_name(t_pt), tsq=_sq_name(t_sq))
         if _has_mate_in_one(board_after, mover) and not _has_mate_in_one(board_before, mover):
-            return f"attacks the {_piece_name(t_pt)} on {_sq_name(t_sq)} while threatening checkmate"
-        return f"attacks the opponent's {_piece_name(t_pt)} on {_sq_name(t_sq)}"
+            return i18n.tr("ex.motif.att_mate", tname=_piece_name(t_pt), tsq=_sq_name(t_sq))
+        return i18n.tr("ex.motif.attacks", tname=_piece_name(t_pt), tsq=_sq_name(t_sq))
 
     # Direct mate-in-1 threat
     if not gives_check and _has_mate_in_one(board_after, mover) and not _has_mate_in_one(board_before, mover):
-        return f"places the {_piece_name(moved_pt)} on {to_s}, creating a checkmate threat"
+        return i18n.tr("ex.motif.mate_threat", piece=_piece_name(moved_pt), sq=to_s)
 
     # Defending an undefended friendly piece
     defended = _newly_defended_piece(board_before, move, board_after)
     if defended and not gives_check:
-        return f"defends the attacked {_piece_name(defended[0])} on {_sq_name(defended[1])}"
+        return i18n.tr("ex.motif.defends", tname=_piece_name(defended[0]), tsq=_sq_name(defended[1]))
 
     # Outpost (Knight or Bishop)
     if _is_outpost(board_after, move.to_square, mover):
-        return f"plants the {_piece_name(moved_pt)} on a strong pawn-supported outpost at {to_s}{chk_suffix}"
+        return _maybe_chk(i18n.tr("ex.motif.outpost", piece=_piece_name(moved_pt), sq=to_s))
 
     # Rook strategic & endgame motifs
     if moved_pt == chess.ROOK:
@@ -684,36 +687,36 @@ def _move_motif_phrase(board_before: chess.Board, move: chess.Move, board_after:
                 for s in board_after.pieces(chess.ROOK, mover)
             )
             if other_7th:
-                return f"doubles rooks on the seventh rank at {to_s}{chk_suffix}"
-            return f"infiltrates the seventh rank with the rook on {to_s}{chk_suffix}"
+                return _maybe_chk(i18n.tr("ex.motif.rook_7th_dbl", sq=to_s))
+            return _maybe_chk(i18n.tr("ex.motif.rook_7th", sq=to_s))
         for p_sq in board_after.pieces(chess.PAWN, mover):
             if chess.square_file(p_sq) == to_f and _is_passed_pawn(board_after, p_sq, mover):
                 pr = chess.square_rank(p_sq)
                 if ((mover == chess.WHITE and to_r < pr) or (mover == chess.BLACK and to_r > pr)) and _ray_between_clear(board_after, move.to_square, p_sq):
-                    return f"places the rook behind the passed {file_letter}-pawn{chk_suffix}"
+                    return _maybe_chk(i18n.tr("ex.motif.rook_behind_pp", file=file_letter))
         if _doubled_rooks_count(board_after, mover) > _doubled_rooks_count(board_before, mover):
             if any(s != move.to_square and chess.square_file(s) == to_f for s in board_after.pieces(chess.ROOK, mover)):
-                return f"doubles rooks on the {file_letter}-file{chk_suffix}"
-            return f"doubles rooks along the {to_r + 1}th rank{chk_suffix}"
+                return _maybe_chk(i18n.tr("ex.motif.rook_dbl_file", file=file_letter))
+            return _maybe_chk(i18n.tr("ex.motif.rook_dbl_rank", rank=to_r + 1))
         f_stat = _file_pawn_status(board_after, to_f, mover)
         if f_stat == "open" and chess.square_file(move.from_square) != to_f:
-            return f"activates the rook on the open {file_letter}-file{chk_suffix}"
+            return _maybe_chk(i18n.tr("ex.motif.rook_open", file=file_letter))
         if f_stat == "semi_open" and chess.square_file(move.from_square) != to_f:
-            return f"places the rook on the semi-open {file_letter}-file{chk_suffix}"
+            return _maybe_chk(i18n.tr("ex.motif.rook_semi", file=file_letter))
 
     if gives_check:
-        return f"gives check from {to_s}"
+        return i18n.tr("ex.motif.gives_check", sq=to_s)
 
     # Battery formation (Q+B or Q+R)
     if moved_pt in (chess.QUEEN, chess.BISHOP, chess.ROOK):
         if _is_battery_pair(board_after, mover) > _is_battery_pair(board_before, mover):
-            return f"places the {_piece_name(moved_pt)} on {to_s} to form an attacking battery"
+            return i18n.tr("ex.motif.battery", piece=_piece_name(moved_pt), sq=to_s)
 
     # Fianchetto & piece development / connecting rooks
     home_rank = 0 if mover == chess.WHITE else 7
     fian_sqs = (chess.B2, chess.G2) if mover == chess.WHITE else (chess.B7, chess.G7)
     if moved_pt == chess.BISHOP and chess.square_rank(move.from_square) == home_rank and move.to_square in fian_sqs:
-        return f"fianchettos the bishop on {to_s} to control the long diagonal"
+        return i18n.tr("ex.motif.fianchetto", sq=to_s)
 
     connected_now = (
         board_before.fullmove_number <= 22
@@ -722,21 +725,22 @@ def _move_motif_phrase(board_before: chess.Board, move: chess.Move, board_after:
     )
     if moved_pt in (chess.KNIGHT, chess.BISHOP):
         if chess.square_rank(move.from_square) == home_rank and to_r != home_rank:
-            tail = " and connects the rooks" if connected_now else ""
-            return f"develops the {_piece_name(moved_pt)} to {to_s}{tail}"
+            if connected_now:
+                return i18n.tr("ex.motif.dev_conn", piece=_piece_name(moved_pt), sq=to_s)
+            return i18n.tr("ex.motif.develops", piece=_piece_name(moved_pt), sq=to_s)
     if connected_now and moved_pt == chess.QUEEN:
-        return f"develops the queen to {to_s} and connects the rooks"
+        return i18n.tr("ex.motif.queen_conn", sq=to_s)
 
     # Passed pawn & central pawn pushes
     if moved_pt == chess.PAWN:
         if _is_passed_pawn(board_after, move.to_square, mover):
             penult_r = 6 if mover == chess.WHITE else 1
             if to_r == penult_r:
-                return f"pushes the passed {file_letter}-pawn to {to_s}, one step from promotion"
-            return f"advances the passed {file_letter}-pawn to {to_s}"
+                return i18n.tr("ex.motif.pp_7th", file=file_letter, sq=to_s)
+            return i18n.tr("ex.motif.pp_adv", file=file_letter, sq=to_s)
         if move.to_square in _EXT_CENTER_SQUARES and board_before.fullmove_number <= 14:
-            return f"contests the center on {to_s}"
-        return f"advances the pawn to {to_s}"
+            return i18n.tr("ex.motif.center", sq=to_s)
+        return i18n.tr("ex.motif.pawn_adv", sq=to_s)
 
     # Endgame king opposition & centralization
     if moved_pt == chess.KING:
@@ -749,14 +753,14 @@ def _move_motif_phrase(board_before: chess.Board, move: chess.Move, board_after:
             if opp_k is not None:
                 okf, okr = chess.square_file(opp_k), chess.square_rank(opp_k)
                 if (to_f == okf and abs(to_r - okr) == 2) or (to_r == okr and abs(to_f - okf) == 2):
-                    return f"steps the king to {to_s}, taking direct opposition"
+                    return i18n.tr("ex.motif.king_opp", sq=to_s)
             dist_b = abs(chess.square_file(move.from_square) - 3.5) + abs(chess.square_rank(move.from_square) - 3.5)
             dist_a = abs(to_f - 3.5) + abs(to_r - 3.5)
             if dist_a < dist_b:
-                return f"centralizes the king on {to_s} for the endgame"
-        return f"steps the king to {to_s}"
+                return i18n.tr("ex.motif.king_center", sq=to_s)
+        return i18n.tr("ex.motif.king_step", sq=to_s)
 
-    return f"places the {_piece_name(moved_pt)} on {to_s}"
+    return i18n.tr("ex.motif.places", piece=_piece_name(moved_pt), sq=to_s)
 
 
 def _parse_move(board: chess.Board, uci: str = "", san: str = "") -> Optional[chess.Move]:
@@ -778,12 +782,12 @@ def _parse_move(board: chess.Board, uci: str = "", san: str = "") -> Optional[ch
 def _best_move_clause(board_before: chess.Board, best_san: str, best_uci: str) -> str:
     mv_best = _parse_move(board_before, best_uci, best_san)
     if mv_best is None:
-        return f" {best_san} was stronger." if best_san else ""
+        return i18n.tr("ex.best.simple", san=best_san) if best_san else ""
     san_b = best_san or board_before.san(mv_best)
     b_best = board_before.copy()
     b_best.push(mv_best)
     hint = _move_motif_phrase(board_before, mv_best, b_best)
-    return f" Playing {san_b} ({hint}) was stronger."
+    return i18n.tr("ex.best.detail", san=san_b, hint=hint)
 
 
 def _refutation_clause(board_after: chess.Board, after_pv_uci: Optional[List[str]]) -> str:
@@ -800,9 +804,9 @@ def _refutation_clause(board_after: chess.Board, after_pv_uci: Optional[List[str
     b_ref.push(ref_mv)
 
     if b_ref.is_checkmate():
-        return f", allowing forced checkmate starting with {ref_san}"
+        return i18n.tr("ex.ref.mate", san=ref_san)
     if ref_mv.promotion:
-        return f", allowing {ref_san} to promote a pawn"
+        return i18n.tr("ex.ref.promo", san=ref_san)
     if board_after.is_capture(ref_mv):
         v = board_after.piece_at(ref_mv.to_square)
         if v and C.PIECE_VAL.get(v.piece_type, 0) >= 3:
@@ -810,21 +814,21 @@ def _refutation_clause(board_after: chess.Board, after_pv_uci: Optional[List[str
             a_pt = board_after.piece_type_at(ref_mv.from_square)
             a_val = C.PIECE_VAL.get(a_pt, 0)
             if v.piece_type == chess.ROOK and a_pt in (chess.KNIGHT, chess.BISHOP):
-                return f", allowing {ref_san} to win the exchange"
+                return i18n.tr("ex.ref.exch", san=ref_san)
             if not board_after.is_attacked_by(mover, ref_mv.to_square) or a_val < v_val:
-                return f", allowing {ref_san} to win the {_piece_name(v.piece_type)}"
+                return i18n.tr("ex.ref.win_piece", san=ref_san, piece=_piece_name(v.piece_type))
 
     fork = _find_fork(b_ref, ref_mv.to_square, opp)
     if fork:
-        return f", walking into {ref_san} (forking the {fork[0]} and {fork[1]})"
+        return i18n.tr("ex.ref.fork", san=ref_san, t1=fork[0], t2=fork[1])
 
     pin_skewer = _find_pin_or_skewer_detail(b_ref, ref_mv.to_square, opp)
     if pin_skewer:
-        return f", walking into {ref_san} ({pin_skewer[1]})"
+        return i18n.tr("ex.ref.pin", san=ref_san, phrase=pin_skewer[1])
 
     trapped = _find_newly_trapped_piece(board_after, b_ref, opp)
     if trapped:
-        return f", allowing {ref_san} to trap the {_piece_name(trapped[0])} on {_sq_name(trapped[1])}"
+        return i18n.tr("ex.ref.trap", san=ref_san, piece=_piece_name(trapped[0]), sq=_sq_name(trapped[1]))
 
     # Look 2 plies deeper (mover reply -> opponent follow-up) for forced tactical gain or mate
     if len(after_pv_uci) >= 3:
@@ -839,17 +843,17 @@ def _refutation_clause(board_after: chess.Board, after_pv_uci: Optional[List[str
                 b3 = b2.copy()
                 b3.push(mv3)
                 if b3.is_checkmate():
-                    return f", allowing forced checkmate after {ref_san} {san2} {san3}"
+                    return i18n.tr("ex.ref.mate3", s1=ref_san, s2=san2, s3=san3)
                 if b2.is_capture(mv3):
                     v3 = b2.piece_at(mv3.to_square)
                     a3_val = C.PIECE_VAL.get(b2.piece_type_at(mv3.from_square), 0)
                     v3_val = C.PIECE_VAL.get(v3.piece_type, 0) if v3 else 0
                     if v3 and v3.color == mover and v3_val >= 3 and (not b2.is_attacked_by(mover, mv3.to_square) or a3_val < v3_val):
-                        return f", allowing {ref_san} followed by {san3} to win the {_piece_name(v3.piece_type)}"
+                        return i18n.tr("ex.ref.win3", s1=ref_san, s3=san3, piece=_piece_name(v3.piece_type))
 
     if b_ref.is_check():
-        return f", allowing {ref_san} with check"
-    return f", letting the opponent seize the initiative with {ref_san}"
+        return i18n.tr("ex.ref.check", san=ref_san)
+    return i18n.tr("ex.ref.init", san=ref_san)
 
 
 def explain_move(
@@ -875,12 +879,12 @@ def explain_move(
     sym = symbol or ""
 
     if not fen_before or not move_uci:
-        title = C.SYMBOL_NAMES.get(sym, "")
+        title = i18n.annotation_name(sym) or C.SYMBOL_NAMES.get(sym, "")
         if sym == "/" and opening:
-            return f"Standard opening theory in the {opening}."
+            return i18n.tr("ex.book.nofen", opening=opening)
         if best_s and sym in ("?!", "?", "??", "miss") and best_s != best_uci:
-            return f"{title} move — playing {best_s} was stronger."
-        return f"{title} move." if title else ""
+            return i18n.tr("ex.fallback.nofen_best", title=title, san=best_s)
+        return i18n.tr("ex.fallback.nofen", title=title) if title else ""
 
     try:
         b_before = chess.Board(fen_before)
@@ -891,8 +895,8 @@ def explain_move(
         b_after = b_before.copy()
         b_after.push(mv)
     except Exception:
-        title = C.SYMBOL_NAMES.get(sym, "")
-        return f"{title} move." if title else ""
+        title = i18n.annotation_name(sym) or C.SYMBOL_NAMES.get(sym, "")
+        return i18n.tr("ex.fallback.nofen", title=title) if title else ""
 
     mover = b_before.turn
     motif = _move_motif_phrase(b_before, mv, b_after)
@@ -902,28 +906,25 @@ def explain_move(
 
     # 1. Terminal outcomes first
     if b_after.is_checkmate():
-        return f"{san} {motif} and wins the game."
+        return i18n.tr("ex.out.mate", san=san, motif=motif)
     if b_after.is_stalemate():
         if sym in ("?!", "?", "??", "miss") and cp_b is not None and cp_b >= 150:
-            return (
-                f"{san} accidentally causes stalemate from a winning position, throwing away the win."
-                f"{_best_move_clause(b_before, best_s, best_u)}"
-            )
-        return f"{san} results in stalemate, ending the game in a draw."
+            return i18n.tr("ex.out.stale_win", san=san, best=_best_move_clause(b_before, best_s, best_u))
+        return i18n.tr("ex.out.stale", san=san)
     if b_after.is_insufficient_material():
-        return f"{san} leaves insufficient mating material — the game is drawn."
+        return i18n.tr("ex.out.insuff", san=san)
 
     # 2. Book / Forced
     if sym == "/":
         if opening:
             eco_part = f" ({eco})" if eco else ""
-            return f"{san} is standard opening theory in the {opening}{eco_part}, as it {motif}."
-        return f"{san} is an established book move that {motif}."
+            return i18n.tr("ex.book.open", san=san, opening=opening, eco=eco_part, motif=motif)
+        return i18n.tr("ex.book.anon", san=san, motif=motif)
 
     if sym == "forced":
         if b_before.is_check():
-            return f"{san} is the only legal move to escape check."
-        return f"{san} is the only legal move available in this position."
+            return i18n.tr("ex.forced.chk", san=san)
+        return i18n.tr("ex.forced.any", san=san)
 
     # 3. Brilliant (!!)
     if sym == "!!":
@@ -935,45 +936,37 @@ def explain_move(
                 bq = b_before.copy()
                 bq.push(q_mv)
                 if bq.is_stalemate():
-                    return (
-                        f"Brilliant underpromotion! {san} promotes to a {promo_name} "
-                        f"to avoid stalemate after queen promotion."
-                    )
-            return f"Brilliant tactical underpromotion! {san} {motif} and secures a decisive edge."
-        sac_name = bt if bt in ("queen", "rook", "bishop", "knight") else C.brilliant_category(b_before, mv)
+                    return i18n.tr("ex.bril.under_stale", san=san, piece=promo_name)
+            return i18n.tr("ex.bril.under", san=san, motif=motif)
+        sac_key = bt if bt in ("queen", "rook", "bishop", "knight") else C.brilliant_category(b_before, mv)
+        sac_name = i18n.tr(f"ex.piece.{sac_key}") if sac_key in ("queen", "rook", "bishop", "knight") else sac_key
         cont = ""
         if pv_san and len(pv_san) >= 3 and pv_san[0] == san:
-            cont = f" (e.g. after {pv_san[1]}, {pv_san[2]} follows)"
+            cont = i18n.tr("ex.bril.cont", s1=pv_san[1], s2=pv_san[2])
         if cp_a is not None and abs(cp_a) <= 45 and (cp_b is None or cp_b <= 45):
-            return (
-                f"Brilliant {sac_name} sacrifice! {san} {motif}, offering material for "
-                f"dynamic compensation that holds the balance{cont}."
-            )
-        return (
-            f"Brilliant {sac_name} sacrifice! {san} {motif} while leaving material en prise "
-            f"for a powerful initiative{cont}."
-        )
+            return i18n.tr("ex.bril.comp", piece=sac_name, san=san, motif=motif, cont=cont)
+        return i18n.tr("ex.bril.init", piece=sac_name, san=san, motif=motif, cont=cont)
 
     # 4. Great (!)
     if sym == "!":
         unique = (second_cp is not None and cp_a is not None and (cp_a - second_cp) >= 120)
         if unique:
-            return f"Great find! {san} is the only strong move here — it {motif} and keeps full control."
+            return i18n.tr("ex.great.only", san=san, motif=motif)
         if cp_b is not None and cp_b <= -80 and cp_a is not None and cp_a >= -35:
-            return f"Great defensive resource! {san} {motif} and saves a difficult position."
-        return f"Great move! {san} {motif} at a critical moment."
+            return i18n.tr("ex.great.save", san=san, motif=motif)
+        return i18n.tr("ex.great.crit", san=san, motif=motif)
 
     # 5. Best (+++)
     if sym == "+++":
         if cp_a is not None and cp_a >= 9000:
-            return f"{san} is the best move — it {motif} and forces checkmate."
-        return f"{san} is the best move; it {motif}."
+            return i18n.tr("ex.best.mate", san=san, motif=motif)
+        return i18n.tr("ex.best.ok", san=san, motif=motif)
 
     # 6. Excellent (++)
     if sym == "++":
         if b_after.is_repetition(2):
-            return f"{san} {motif}, repeating the position to maintain the balance."
-        return f"{san} is an excellent move that {motif}."
+            return i18n.tr("ex.exc.rep", san=san, motif=motif)
+        return i18n.tr("ex.exc.ok", san=san, motif=motif)
 
     # 7. Good (+)
     if sym == "+":
@@ -984,10 +977,10 @@ def explain_move(
                 bb = b_before.copy()
                 bb.push(mv_b)
                 bh = _move_motif_phrase(b_before, mv_b, bb)
-                extra = f" ({best_s}, which {bh}, was slightly more accurate.)"
+                extra = i18n.tr("ex.good.extra_detail", san=best_s, hint=bh)
             else:
-                extra = f" ({best_s} was slightly sharper.)"
-        return f"{san} is a solid move that {motif}.{extra}"
+                extra = i18n.tr("ex.good.extra_short", san=best_s)
+        return i18n.tr("ex.good.ok", san=san, motif=motif, extra=extra)
 
     # 8. Diagnose bad-move concrete reason (for ?!, ?, ??, miss)
     hanging = _find_hanging_pieces(b_after, mover)
@@ -1002,12 +995,12 @@ def explain_move(
     if sym == "?!":
         if hanging:
             hpt, hsq = hanging[0]
-            issue = f"leaves the {_piece_name(hpt)} on {_sq_name(hsq)} vulnerable"
+            issue = i18n.tr("ex.inacc.vuln", piece=_piece_name(hpt), sq=_sq_name(hsq))
         elif cp_b is not None and cp_a is not None and (cp_b - cp_a) >= 40:
-            issue = f"concedes part of your advantage{swing_tag}"
+            issue = i18n.tr("ex.inacc.adv", swing=swing_tag)
         else:
-            issue = f"{motif}, though it loses a bit of precision"
-        return f"{san} is a slight inaccuracy that {issue}{ref_clause}.{best_clause}"
+            issue = i18n.tr("ex.inacc.prec", motif=motif)
+        return i18n.tr("ex.inacc.ok", san=san, issue=issue, ref=ref_clause, best=best_clause)
 
     if sym == "miss":
         mv_best = _parse_move(b_before, best_u, best_s)
@@ -1017,47 +1010,47 @@ def explain_move(
             best_hint = _move_motif_phrase(b_before, mv_best, b_best)
             b_san_disp = best_s or b_before.san(mv_best)
             if cp_b is not None and cp_b >= 9000:
-                return (
-                    f"{san} misses a forced checkmate — playing {b_san_disp} "
-                    f"({best_hint}) would have forced mate."
-                )
-            return (
-                f"{san} misses a key opportunity — playing {b_san_disp} "
-                f"({best_hint}) would have seized a clear advantage."
-            )
-        return f"{san} misses a much stronger tactical continuation.{best_clause}"
+                return i18n.tr("ex.miss.mate", san=san, bsan=b_san_disp, hint=best_hint)
+            return i18n.tr("ex.miss.adv", san=san, bsan=b_san_disp, hint=best_hint)
+        return i18n.tr("ex.miss.gen", san=san, best=best_clause)
 
     if sym in ("?", "??"):
-        severity = "blunder" if sym == "??" else "mistake"
+        severity = i18n.tr("ex.sev.blunder") if sym == "??" else i18n.tr("ex.sev.mistake")
         if allows_mate:
-            return f"{san} is a {severity} that walks into forced checkmate{ref_clause}.{best_clause}"
+            return i18n.tr("ex.bad.mate", san=san, sev=severity, ref=ref_clause, best=best_clause)
         if moved_sq_hanging:
             mpc = b_after.piece_at(mv.to_square)
             mname = _piece_name(mpc.piece_type if mpc else None)
-            return f"{san} is a {severity} that hangs the {mname} on {_sq_name(mv.to_square)}{ref_clause}{swing_tag}.{best_clause}"
+            return i18n.tr(
+                "ex.bad.hang_moved", san=san, sev=severity, piece=mname,
+                sq=_sq_name(mv.to_square), ref=ref_clause, swing=swing_tag, best=best_clause,
+            )
         if hanging:
             hpt, hsq = hanging[0]
-            return f"{san} is a {severity} that leaves the {_piece_name(hpt)} on {_sq_name(hsq)} undefended{ref_clause}{swing_tag}.{best_clause}"
+            return i18n.tr(
+                "ex.bad.hang_other", san=san, sev=severity, piece=_piece_name(hpt),
+                sq=_sq_name(hsq), ref=ref_clause, swing=swing_tag, best=best_clause,
+            )
         if ref_clause:
-            return f"{san} is a {severity}{ref_clause}{swing_tag}.{best_clause}"
+            return i18n.tr("ex.bad.ref", san=san, sev=severity, ref=ref_clause, swing=swing_tag, best=best_clause)
         if cp_b is not None and cp_a is not None:
             if cp_b >= 150 and cp_a <= -150:
-                return f"{san} is a {severity} that swings a winning position into a losing one{swing_tag}.{best_clause}"
+                return i18n.tr("ex.bad.win_to_lose", san=san, sev=severity, swing=swing_tag, best=best_clause)
             if cp_b >= 150 and abs(cp_a) < 80:
-                return f"{san} is a {severity} that gives away a clear winning advantage{swing_tag}.{best_clause}"
+                return i18n.tr("ex.bad.throw_win", san=san, sev=severity, swing=swing_tag, best=best_clause)
             if sym == "??":
-                return f"{san} is a serious blunder that severely damages the position{swing_tag}.{best_clause}"
-        return f"{san} is a {severity} that worsens the position.{best_clause}"
+                return i18n.tr("ex.bad.severe", san=san, swing=swing_tag, best=best_clause)
+        return i18n.tr("ex.bad.gen", san=san, sev=severity, best=best_clause)
 
-    return f"{san} {motif}."
+    return i18n.tr("ex.fallback.generic", san=san, motif=motif)
 
 
 def explain_result(r) -> str:
-    """Return `r.explanation` if already populated, or derive it on the fly from `MoveResult`."""
+    """Return `r.explanation` if English and already populated, else derive dynamically in active language."""
     if r is None:
         return ""
     existing = (getattr(r, "explanation", "") or "").strip()
-    if existing:
+    if existing and i18n.get_language() == i18n.DEFAULT_LANGUAGE:
         return existing
     pv_u = getattr(r, "pv_uci", None) or []
     pv_s = getattr(r, "pv", None) or []
