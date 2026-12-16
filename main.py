@@ -46,6 +46,7 @@ import library as LIB
 import themes
 import updater
 import explanations as EX
+import i18n
 
 APP_TITLE = "Holly's Chess Analyzer"
 APP_VERSION = updater.APP_VERSION
@@ -1519,7 +1520,7 @@ class ProfileButtonWidget(QFrame):
         self.setObjectName("ProfileButton")
         self.setCursor(Qt.PointingHandCursor)
         self.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
-        self.setToolTip("Click to edit your profile picture and player name")
+        self.setToolTip(i18n.tr("tb.profile_tip"))
         self.setStyleSheet(
             "QFrame#ProfileButton { background:#232323; border:1px solid #444; border-radius:4px; padding:0px; }"
             "QFrame#ProfileButton:hover { background:#303030; border:1px solid #26c6da; }"
@@ -1528,7 +1529,7 @@ class ProfileButtonWidget(QFrame):
         lay.setContentsMargins(6, 2, 6, 2)
         lay.setSpacing(6)
 
-        self.name_label = QLabel("Profile")
+        self.name_label = QLabel(i18n.tr("tb.profile"))
         self.name_label.setStyleSheet("font-size:12px; font-weight:bold; color:#ddd; border:none; background:transparent;")
         self.name_label.setMaximumWidth(135)
         lay.addWidget(self.name_label)
@@ -1550,20 +1551,22 @@ class ProfileButtonWidget(QFrame):
             f"QFrame#ProfileButton:hover {{ background:{hover_bg}; border:{border_w} solid {accent_fg}; }}"
         )
         cur = self.name_label.text()
-        if cur and cur != "Profile":
+        if cur and getattr(self, "_has_player_name", False):
             self.name_label.setStyleSheet(f"font-size:12px; font-weight:bold; color:{self._text_fg}; border:none; background:transparent;")
         else:
             self.name_label.setStyleSheet(f"font-size:12px; color:{self._muted_fg}; border:none; background:transparent;")
 
     def refresh(self, player_name: str) -> None:
         clean = (player_name or "").strip()
+        self._has_player_name = bool(clean)
+        self.setToolTip(i18n.tr("tb.profile_tip"))
         if clean:
             fm = QFontMetrics(self.name_label.font())
             elided = elide_profile_name(clean, max_chars=16, font_metrics=fm, max_px=120)
             self.name_label.setText(elided)
             self.name_label.setStyleSheet(f"font-size:12px; font-weight:bold; color:{self._text_fg}; border:none; background:transparent;")
         else:
-            self.name_label.setText("Profile")
+            self.name_label.setText(i18n.tr("tb.profile"))
             self.name_label.setStyleSheet(f"font-size:12px; color:{self._muted_fg}; border:none; background:transparent;")
         pm = icons.profile_pixmap(20)
         if pm is not None and not pm.isNull():
@@ -3779,40 +3782,50 @@ class SettingsDialog(QDialog):
         super().__init__(parent)
         self.main_win = parent
         self._player_name = s.player_name
-        self.setWindowTitle("Settings")
-        self.resize(520, 600)
+        self.setWindowTitle(i18n.tr("settings.title"))
+        self.resize(520, 620)
         self._applying = False
         tabs = QTabWidget()
         lay = QVBoxLayout(self)
         lay.addWidget(tabs)
         page = QWidget(); f = QFormLayout(page)
-        tabs.addTab(page, "Analysis")
+        tabs.addTab(page, i18n.tr("settings.tab_analysis"))
+        self.language = QComboBox()
+        for code, label in i18n.LANGUAGES:
+            self.language.addItem(label, code)
+        self.language.setCurrentIndex(max(0, self.language.findData(getattr(s, "language", "en"))))
         self.scope = QComboBox()
-        self.scope.addItem("All moves (both sides)", "all")
-        self.scope.addItem("My side only (faster)", "mine")
-        self.scope.addItem("My side + brilliants (fast)", "mine_brilliant")
-        self.scope.addItem("My side only + brilliants/blunders/misses", "mine_bbm")
+        self.scope.addItem(i18n.tr("settings.scope_all"), "all")
+        self.scope.addItem(i18n.tr("settings.scope_mine"), "mine")
+        self.scope.addItem(i18n.tr("settings.scope_mine_bril"), "mine_brilliant")
+        self.scope.addItem(i18n.tr("settings.scope_mine_bbm"), "mine_bbm")
         self.scope.setCurrentIndex(max(0, self.scope.findData(s.scope)))
         self.side = QComboBox()
-        for t, d in (("Auto", "both"), ("White", "white"), ("Black", "black")):
+        for t, d in ((i18n.tr("settings.side_auto"), "both"), (i18n.tr("settings.side_white"), "white"), (i18n.tr("settings.side_black"), "black")):
             self.side.addItem(t, d)
         side_val = "both" if getattr(s, "side", "both") == "auto" else s.side
         self.side.setCurrentIndex(max(0, self.side.findData(side_val)))
         self.eval_formula = QComboBox()
-        self.eval_formula.addItem("Improved Eval Determination (Default)", "improved")
-        self.eval_formula.addItem("Win Probability (Legacy)", "win_prob")
+        self.eval_formula.addItem(i18n.tr("settings.eval_improved"), "improved")
+        self.eval_formula.addItem(i18n.tr("settings.eval_legacy"), "win_prob")
         self.eval_formula.setCurrentIndex(max(0, self.eval_formula.findData(getattr(s, "eval_formula", "improved"))))
         self.annotation_system = QComboBox()
-        self.annotation_system.addItem("Modern Expected-Points System (Default)", "modern")
-        self.annotation_system.addItem("Legacy Annotation System", "legacy")
+        self.annotation_system.addItem(i18n.tr("settings.anno_modern"), "modern")
+        self.annotation_system.addItem(i18n.tr("settings.anno_legacy"), "legacy")
         self.annotation_system.setCurrentIndex(
             max(0, self.annotation_system.findData(getattr(s, "annotation_system", "modern")))
         )
-        self.lenient = QCheckBox("Lenient brilliants (smaller sacrifices and near-best moves count)")
+        self.lenient = QCheckBox(i18n.tr("settings.lenient"))
         self.lenient.setChecked(s.lenient_brilliant)
         self.preset = QComboBox()
+        preset_labels = {
+            "custom": i18n.tr("settings.preset_custom"),
+            "low": i18n.tr("settings.preset_low"),
+            "medium": i18n.tr("settings.preset_medium"),
+            "high": i18n.tr("settings.preset_high"),
+        }
         for t, d in self.PRESETS:
-            self.preset.addItem(t, d)
+            self.preset.addItem(preset_labels.get(d, t), d)
         self.preset.setCurrentIndex(max(0, self.preset.findData(s.preset)))
         self.slider = QSlider(Qt.Horizontal); self.slider.setRange(6, 30); self.slider.setValue(s.depth)
         self.depth_label = QLabel(str(s.depth)); self.depth_label.setFixedWidth(28)
@@ -3820,30 +3833,31 @@ class SettingsDialog(QDialog):
         self.threads = QSpinBox(); self.threads.setRange(1, 64); self.threads.setValue(s.threads)
         self.hash = QSpinBox(); self.hash.setRange(16, 4096); self.hash.setValue(s.hash_mb)
         self.path = QLineEdit(s.engine_path)
-        self.path.setPlaceholderText("blank = bundled Stockfish")
+        self.path.setPlaceholderText(i18n.tr("settings.engine_placeholder"))
         self.preset.currentIndexChanged.connect(self.apply_preset)
         self.slider.valueChanged.connect(self.on_slider)
         for w in (self.threads, self.hash):
             w.valueChanged.connect(self.mark_custom)
-        f.addRow("Analysis scope", self.scope)
-        f.addRow("My side", self.side)
-        f.addRow("Eval bar formula", self.eval_formula)
-        f.addRow("Annotation system", self.annotation_system)
+        f.addRow(i18n.tr("settings.language"), self.language)
+        f.addRow(i18n.tr("settings.scope"), self.scope)
+        f.addRow(i18n.tr("settings.my_side"), self.side)
+        f.addRow(i18n.tr("settings.eval_formula"), self.eval_formula)
+        f.addRow(i18n.tr("settings.annotation_system"), self.annotation_system)
         f.addRow("", self.lenient)
-        f.addRow("Preset", self.preset)
-        f.addRow("Depth (slider)", srow)
-        f.addRow("Threads", self.threads)
-        f.addRow("Hash (MB)", self.hash)
-        f.addRow("Engine path", self.path)
-        hint = QLabel("Moving the depth slider switches to Custom and sets threads and hash automatically.")
+        f.addRow(i18n.tr("settings.preset"), self.preset)
+        f.addRow(i18n.tr("settings.depth"), srow)
+        f.addRow(i18n.tr("settings.threads"), self.threads)
+        f.addRow(i18n.tr("settings.hash"), self.hash)
+        f.addRow(i18n.tr("settings.engine_path"), self.path)
+        hint = QLabel(i18n.tr("settings.depth_hint"))
         hint.setWordWrap(True)
         f.addRow(hint)
 
         # ---- audio tab
         page_audio = QWidget(); la = QVBoxLayout(page_audio)
-        tabs.addTab(page_audio, "Audio")
+        tabs.addTab(page_audio, i18n.tr("settings.tab_audio"))
         vol_row = QHBoxLayout()
-        vol_row.addWidget(QLabel("Master volume:"))
+        vol_row.addWidget(QLabel(i18n.tr("settings.master_volume")))
         self.volume_slider = QSlider(Qt.Horizontal)
         self.volume_slider.setRange(0, 100)
         self.volume_slider.setValue(max(0, min(100, int(getattr(s, "sound_volume", 100)))))
@@ -3854,21 +3868,18 @@ class SettingsDialog(QDialog):
         vol_row.addWidget(self.volume_lbl)
         la.addLayout(vol_row)
 
-        self.mute_unfocused = QCheckBox("Mute sounds when window is unfocused")
+        self.mute_unfocused = QCheckBox(i18n.tr("settings.mute_unfocused"))
         self.mute_unfocused.setChecked(bool(getattr(s, "mute_when_unfocused", False)))
         la.addWidget(self.mute_unfocused)
 
-        self.mute_brilliants_unfocused = QCheckBox("Also mute Brilliant (!!) sounds when unfocused")
+        self.mute_brilliants_unfocused = QCheckBox(i18n.tr("settings.mute_brilliants"))
         self.mute_brilliants_unfocused.setChecked(bool(getattr(s, "mute_brilliants_when_unfocused", False)))
         self.mute_brilliants_unfocused.setEnabled(self.mute_unfocused.isChecked())
         self.mute_brilliants_unfocused.setStyleSheet("margin-left: 20px;")
         self.mute_unfocused.toggled.connect(self.mute_brilliants_unfocused.setEnabled)
         la.addWidget(self.mute_brilliants_unfocused)
 
-        audio_note = QLabel(
-            "When 'Mute sounds when window is unfocused' is enabled, Brilliant (!!) sounds still play "
-            "by default unless you also check 'Also mute Brilliant (!!) sounds when unfocused'."
-        )
+        audio_note = QLabel(i18n.tr("settings.audio_note"))
         audio_note.setWordWrap(True)
         audio_note.setStyleSheet("font-size:11px;")
         la.addWidget(audio_note)
@@ -3876,8 +3887,8 @@ class SettingsDialog(QDialog):
 
         # ---- keys tab
         page_keys = QWidget(); lk = QVBoxLayout(page_keys)
-        tabs.addTab(page_keys, "Keys")
-        keys_note = QLabel("Click a shortcut field and press a new key or key combination to edit it:")
+        tabs.addTab(page_keys, i18n.tr("settings.tab_keys"))
+        keys_note = QLabel(i18n.tr("settings.keys_note"))
         keys_note.setWordWrap(True)
         keys_note.setStyleSheet("font-size:11px;")
         lk.addWidget(keys_note)
@@ -3896,13 +3907,14 @@ class SettingsDialog(QDialog):
         self._keybind_descs = {}
         for row_idx, (action_id, desc, default_seq) in enumerate(DEFAULT_KEYBINDS):
             seq_val = cur_kb.get(action_id, default_seq)
-            lbl = QLabel(desc)
+            loc_desc = i18n.tr(f"keybind.{action_id}") if f"keybind.{action_id}" in i18n.TRANSLATIONS[i18n.DEFAULT_LANGUAGE] else desc
+            lbl = QLabel(loc_desc)
             ed = QKeySequenceEdit(QKeySequence(seq_val))
             ed.setMaximumSequenceLength(1)
             ed.setClearButtonEnabled(True)
             ed.setMinimumWidth(145)
-            btn_rst = QPushButton("Reset")
-            btn_rst.setFixedWidth(60)
+            btn_rst = QPushButton(i18n.tr("settings.btn_reset"))
+            btn_rst.setFixedWidth(68)
             btn_rst.clicked.connect(
                 lambda _=False, e=ed, dseq=default_seq: e.setKeySequence(QKeySequence(dseq))
             )
@@ -3910,47 +3922,44 @@ class SettingsDialog(QDialog):
             keys_grid.addWidget(ed, row_idx, 1)
             keys_grid.addWidget(btn_rst, row_idx, 2)
             self._keybind_edits[action_id] = ed
-            self._keybind_descs[action_id] = desc
+            self._keybind_descs[action_id] = loc_desc
 
         keys_scroll.setWidget(keys_inner)
         lk.addWidget(keys_scroll, 1)
         keys_bottom = QHBoxLayout()
         keys_bottom.addStretch(1)
-        self.btn_reset_keys = QPushButton("Reset All to Defaults")
+        self.btn_reset_keys = QPushButton(i18n.tr("settings.btn_reset_all"))
         self.btn_reset_keys.clicked.connect(self._reset_all_keybinds)
         keys_bottom.addWidget(self.btn_reset_keys)
         lk.addLayout(keys_bottom)
 
         # ---- updates tab
         page3 = QWidget(); l3 = QVBoxLayout(page3)
-        tabs.addTab(page3, "Updates")
-        ver_lbl = QLabel(f"<b>Current version:</b> {APP_VERSION}")
+        tabs.addTab(page3, i18n.tr("settings.tab_updates"))
+        ver_lbl = QLabel(f"<b>{i18n.tr('settings.current_version')}</b> {APP_VERSION}")
         ver_lbl.setStyleSheet("font-size:13px;")
         l3.addWidget(ver_lbl)
-        self.auto_update = QCheckBox("Automatically check for updates on startup (newest stable releases only)")
+        self.auto_update = QCheckBox(i18n.tr("settings.auto_update"))
         self.auto_update.setChecked(bool(getattr(s, "auto_update", True)))
         l3.addWidget(self.auto_update)
         self._is_prerelease = updater.is_prerelease_version(APP_VERSION)
-        self.auto_install_prereleases = QCheckBox("Automatically install any new pre-releases on startup")
+        self.auto_install_prereleases = QCheckBox(i18n.tr("settings.auto_install_pre"))
         self.auto_install_prereleases.setChecked(bool(getattr(s, "auto_install_prereleases", True)))
         self.auto_install_prereleases.setVisible(self._is_prerelease)
         l3.addWidget(self.auto_install_prereleases)
-        upd_note = QLabel(
-            "When enabled, Holly's Chess Analyzer checks GitHub for the newest stable release "
-            "(pre-releases and drafts are ignored) and offers a one-click update."
-        )
+        upd_note = QLabel(i18n.tr("settings.upd_note"))
         upd_note.setWordWrap(True)
         upd_note.setStyleSheet("font-size:11px;")
         l3.addWidget(upd_note)
         chk_row = QHBoxLayout()
-        self.btn_check_updates = QPushButton("Check for Updates Now")
+        self.btn_check_updates = QPushButton(i18n.tr("settings.btn_check_updates"))
         self.btn_check_updates.clicked.connect(self._check_updates_now)
         chk_row.addWidget(self.btn_check_updates)
 
         self._channel_target = None
         btn_txt = (
-            "Go Back to Latest Stable Version"
-            if self._is_prerelease else "Switch to Latest Pre-release"
+            i18n.tr("settings.btn_switch_stable")
+            if self._is_prerelease else i18n.tr("settings.btn_switch_pre")
         )
         self.btn_switch_channel = QPushButton(btn_txt)
         self.btn_switch_channel.setEnabled(False)
@@ -3958,23 +3967,17 @@ class SettingsDialog(QDialog):
         chk_row.addWidget(self.btn_switch_channel)
         chk_row.addStretch(1)
         l3.addLayout(chk_row)
-        self.update_status_lbl = QLabel("Checking available release channels…")
+        self.update_status_lbl = QLabel(i18n.tr("settings.checking_channels"))
         self.update_status_lbl.setWordWrap(True)
         self.update_status_lbl.setStyleSheet("font-size:12px;")
         l3.addWidget(self.update_status_lbl)
 
-        self.events_box = QGroupBox("Limited-Time Holiday Events")
+        self.events_box = QGroupBox(i18n.tr("settings.events_box"))
         ev_lay = QVBoxLayout(self.events_box)
-        self.disable_holidays = QCheckBox(
-            "Disable automatic switching to limited-time holiday events (Halloween, Christmas, New Year's)"
-        )
+        self.disable_holidays = QCheckBox(i18n.tr("settings.disable_holidays"))
         self.disable_holidays.setChecked(bool(getattr(s, "disable_holiday_events", False)))
         ev_lay.addWidget(self.disable_holidays)
-        ev_note = QLabel(
-            "When checked, your customizations stay as-is when an event begins, but event themes still "
-            "appear in Profile & Customizations during their dates (Halloween: Oct 1–31, Christmas: Dec 1–30, "
-            "New Year's: Dec 31–Jan 1) so you can equip them manually."
-        )
+        ev_note = QLabel(i18n.tr("settings.events_note"))
         ev_note.setWordWrap(True)
         ev_note.setStyleSheet("font-size:11px;")
         ev_lay.addWidget(ev_note)
@@ -3983,17 +3986,15 @@ class SettingsDialog(QDialog):
         ov_form = QFormLayout(self.prerelease_event_row)
         ov_form.setContentsMargins(0, 4, 0, 0)
         self.prerelease_event_combo = QComboBox()
-        self.prerelease_event_combo.addItem("Auto (System Date)", "")
+        self.prerelease_event_combo.addItem(i18n.tr("settings.prerelease_event_auto"), "")
         self.prerelease_event_combo.addItem("Halloween", "halloween")
         self.prerelease_event_combo.addItem("Christmas", "christmas")
         self.prerelease_event_combo.addItem("New Year's", "new_year")
         cur_ov = getattr(s, "prerelease_holiday_override", "") or ""
         idx_ov = self.prerelease_event_combo.findData(cur_ov)
         self.prerelease_event_combo.setCurrentIndex(idx_ov if idx_ov >= 0 else 0)
-        ov_form.addRow("Pre-release active event:", self.prerelease_event_combo)
-        ev_hint = QLabel(
-            "Pre-release only: activate any limited-time holiday event immediately without changing your clock."
-        )
+        ov_form.addRow(i18n.tr("settings.prerelease_event"), self.prerelease_event_combo)
+        ev_hint = QLabel(i18n.tr("settings.prerelease_event_hint"))
         ev_hint.setWordWrap(True)
         ev_hint.setStyleSheet("font-size:11px;")
         ov_form.addRow("", ev_hint)
@@ -4005,8 +4006,8 @@ class SettingsDialog(QDialog):
 
         self._restart_requested = False
         foot = QHBoxLayout()
-        self.btn_restart_app = QPushButton("Restart App")
-        self.btn_restart_app.setToolTip("Save settings and restart Holly's Chess Analyzer")
+        self.btn_restart_app = QPushButton(i18n.tr("settings.btn_restart_app"))
+        self.btn_restart_app.setToolTip(i18n.tr("settings.btn_restart_tip"))
         self.btn_restart_app.clicked.connect(self._request_restart)
         foot.addWidget(self.btn_restart_app)
         foot.addStretch(1)
@@ -4022,7 +4023,7 @@ class SettingsDialog(QDialog):
         if _shift_held() or QMessageBox.question(
             self,
             APP_TITLE,
-            "Save settings and restart Holly's Chess Analyzer now?",
+            i18n.tr("settings.restart_prompt"),
             QMessageBox.Yes | QMessageBox.No,
             QMessageBox.Yes,
         ) == QMessageBox.Yes:
@@ -4116,9 +4117,8 @@ class SettingsDialog(QDialog):
                 cur_desc = self._keybind_descs[action_id]
                 QMessageBox.warning(
                     self,
-                    "Duplicate Keybind",
-                    f"The shortcut '{seq}' is assigned to both '{other_desc}' and '{cur_desc}'.\n\n"
-                    "Please choose distinct keybinds or clear one of them.",
+                    i18n.tr("settings.dup_key_title"),
+                    i18n.tr("settings.dup_key_msg", seq=seq, other=other_desc, cur=cur_desc),
                 )
                 return
             seen[seq] = action_id
@@ -4145,6 +4145,7 @@ class SettingsDialog(QDialog):
             self.lenient.isChecked(),
             eval_formula=self.eval_formula.currentData(),
             annotation_system=self.annotation_system.currentData(),
+            language=self.language.currentData() or "en",
             auto_update=self.auto_update.isChecked(),
             auto_install_prereleases=self.auto_install_prereleases.isChecked(),
             app_icon=getattr(cur_s, "app_icon", "fluent"),
@@ -4181,40 +4182,40 @@ class OpenOrPasteDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.main_win = parent
-        self.setWindowTitle("File — Open, Paste, Copy & Export PGN / FEN")
+        self.setWindowTitle(i18n.tr("file_dlg.title"))
         self.resize(580, 470)
         self.file_path = ""
         l = QVBoxLayout(self)
 
         # Section 1: Open / Paste
-        open_box = QGroupBox("Open or Paste Game")
+        open_box = QGroupBox(i18n.tr("file_dlg.open_group"))
         ol = QVBoxLayout(open_box)
         top = QHBoxLayout()
-        top.addWidget(QLabel("Open a .pgn file from disk or paste PGN / FEN text below:"), 1)
-        self.btn_browse = QPushButton("Open PGN File…")
+        top.addWidget(QLabel(i18n.tr("file_dlg.open_hint")), 1)
+        self.btn_browse = QPushButton(i18n.tr("file_dlg.browse"))
         self.btn_browse.clicked.connect(self._browse_file)
         top.addWidget(self.btn_browse)
         ol.addLayout(top)
         self.text = QPlainTextEdit()
-        self.text.setPlaceholderText("Paste PGN moves or a FEN position here…")
+        self.text.setPlaceholderText(i18n.tr("file_dlg.placeholder"))
         ol.addWidget(self.text, 1)
         load_row = QHBoxLayout()
         load_row.addStretch(1)
-        self.btn_load = QPushButton("Load Pasted PGN / FEN")
+        self.btn_load = QPushButton(i18n.tr("file_dlg.load_btn"))
         self.btn_load.clicked.connect(self.accept)
         load_row.addWidget(self.btn_load)
         ol.addLayout(load_row)
         l.addWidget(open_box, 1)
 
         # Section 2: Current Game Copy / Export
-        exp_box = QGroupBox("Current Game — Copy or Extract PGN / FEN")
+        exp_box = QGroupBox(i18n.tr("file_dlg.export_group"))
         el = QVBoxLayout(exp_box)
         grid = QGridLayout()
         has_game = bool(parent and getattr(parent, "game", None))
-        self.btn_copy_pgn = QPushButton("Copy Game as PGN")
-        self.btn_copy_fen = QPushButton("Copy Position as FEN")
-        self.btn_export_pgn = QPushButton("Extract / Export PGN…")
-        self.btn_export_fen = QPushButton("Extract / Export FEN…")
+        self.btn_copy_pgn = QPushButton(i18n.tr("file_dlg.copy_pgn"))
+        self.btn_copy_fen = QPushButton(i18n.tr("file_dlg.copy_fen"))
+        self.btn_export_pgn = QPushButton(i18n.tr("file_dlg.export_pgn"))
+        self.btn_export_fen = QPushButton(i18n.tr("file_dlg.export_fen"))
         self.btn_copy_pgn.clicked.connect(self._do_copy_pgn)
         self.btn_copy_fen.clicked.connect(self._do_copy_fen)
         self.btn_export_pgn.clicked.connect(self._do_export_pgn)
@@ -4227,7 +4228,7 @@ class OpenOrPasteDialog(QDialog):
         grid.addWidget(self.btn_export_fen, 1, 1)
         el.addLayout(grid)
         self.file_feedback = QLabel(
-            "" if has_game else "Load a game to enable copying or extracting PGN / FEN."
+            "" if has_game else i18n.tr("file_dlg.no_game_hint")
         )
         self.file_feedback.setStyleSheet("font-size:11px;")
         el.addWidget(self.file_feedback)
@@ -4293,32 +4294,32 @@ class LibraryDialog(QDialog):
         self.lib = lib
         self.main_win = parent
         self.selected_id = None
-        self.setWindowTitle(f"{APP_TITLE} — Saved Games Library")
+        self.setWindowTitle(i18n.tr("lib.title", title=APP_TITLE))
         self.resize(1160, 640)
         lay = QVBoxLayout(self)
 
         top = QHBoxLayout()
         self.search = QLineEdit()
-        self.search.setPlaceholderText("Search by game name, player, opening, ECO, or event…")
+        self.search.setPlaceholderText(i18n.tr("lib.search_placeholder"))
         self.search.textChanged.connect(self.refresh)
-        top.addWidget(QLabel("Search:"))
+        top.addWidget(QLabel(i18n.tr("lib.search")))
         top.addWidget(self.search, 2)
         top.addSpacing(10)
 
-        top.addWidget(QLabel("Favorites:"))
+        top.addWidget(QLabel(i18n.tr("lib.favorites")))
         self.fav_filter = QComboBox()
-        self.fav_filter.addItem("All Games", False)
-        self.fav_filter.addItem("★ Favorites Only", True)
+        self.fav_filter.addItem(i18n.tr("lib.all_games"), False)
+        self.fav_filter.addItem(i18n.tr("lib.fav_only"), True)
         self.fav_filter.currentIndexChanged.connect(self.refresh)
         top.addWidget(self.fav_filter)
         top.addSpacing(10)
 
-        top.addWidget(QLabel("Brilliants:"))
+        top.addWidget(QLabel(i18n.tr("lib.brilliants")))
         self.bril_sort = QComboBox()
-        self.bril_sort.addItem("Default (Newest)", "recent")
-        self.bril_sort.addItem("Most Brilliants", "most_brilliant")
-        self.bril_sort.addItem("Least Brilliants", "least_brilliant")
-        self.bril_sort.addItem("Opponent Brilliants", "opponent_brilliant")
+        self.bril_sort.addItem(i18n.tr("lib.sort_recent"), "recent")
+        self.bril_sort.addItem(i18n.tr("lib.sort_most_bril"), "most_brilliant")
+        self.bril_sort.addItem(i18n.tr("lib.sort_least_bril"), "least_brilliant")
+        self.bril_sort.addItem(i18n.tr("lib.sort_opp_bril"), "opponent_brilliant")
         self.bril_sort.currentIndexChanged.connect(self.refresh)
         top.addWidget(self.bril_sort)
         lay.addLayout(top)
@@ -4351,6 +4352,13 @@ class LibraryDialog(QDialog):
         inkwell_pieces = themes.detect_pieces_in_folder(
             themes.resource_path(os.path.join("assets", "pieces", "inkwell"))
         )
+        sac_title_keys = {
+            "queen": "lib.sac_queen",
+            "rook": "lib.sac_rook",
+            "bishop": "lib.sac_bishop",
+            "knight": "lib.sac_knight",
+            "underpromotion": "lib.sac_underpromotion",
+        }
         for key, title in self.BRIL_SPECS:
             card = QFrame()
             card.setObjectName("BrilCard")
@@ -4377,7 +4385,7 @@ class LibraryDialog(QDialog):
             if ic_pm is not None:
                 ic_lbl.setPixmap(ic_pm)
                 cl.addWidget(ic_lbl, 0, Qt.AlignHCenter)
-            t_lbl = QLabel(title)
+            t_lbl = QLabel(i18n.tr(sac_title_keys.get(key, "")) if key in sac_title_keys else title)
             t_lbl.setAlignment(Qt.AlignCenter)
             t_lbl.setStyleSheet("font-size:11px; color:#ccc; border:none; padding:0px;")
             cl.addWidget(t_lbl, 0, Qt.AlignHCenter)
@@ -4391,7 +4399,23 @@ class LibraryDialog(QDialog):
         lay.addWidget(self.bril_panel)
 
         self.table = QTableWidget(0, len(self.COLS))
-        self.table.setHorizontalHeaderLabels(self.COLS)
+        loc_cols = [
+            "★",
+            i18n.tr("lib.col_game_name"),
+            i18n.tr("lib.col_saved"),
+            i18n.tr("lib.col_white"),
+            i18n.tr("lib.col_black"),
+            i18n.tr("lib.col_result"),
+            i18n.tr("lib.col_bril"),
+            i18n.tr("lib.col_your_bril"),
+            i18n.tr("lib.col_opp_bril"),
+            i18n.tr("lib.col_opening"),
+            i18n.tr("lib.col_white_acc"),
+            i18n.tr("lib.col_black_acc"),
+            i18n.tr("lib.col_est_rating"),
+            i18n.tr("lib.col_moves"),
+        ]
+        self.table.setHorizontalHeaderLabels(loc_cols)
         self.table.setIconSize(QSize(18, 18))
         self.table.verticalHeader().setVisible(False)
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
@@ -4406,14 +4430,14 @@ class LibraryDialog(QDialog):
         lay.addWidget(self.table, 1)
 
         btns = QHBoxLayout()
-        self.btn_open = QPushButton("Open")
-        self.btn_fav = QPushButton("★ Favorite")
-        self.btn_rename = QPushButton("Rename…")
-        self.btn_side = QPushButton("Switch My Side (W/B)")
-        self.btn_del = QPushButton("Delete")
-        self.btn_exp = QPushButton("Export PGN…")
-        self.btn_imp = QPushButton("Import PGN…")
-        self.btn_close = QPushButton("Close")
+        self.btn_open = QPushButton(i18n.tr("lib.btn_open"))
+        self.btn_fav = QPushButton(i18n.tr("lib.btn_fav"))
+        self.btn_rename = QPushButton(i18n.tr("lib.btn_rename"))
+        self.btn_side = QPushButton(i18n.tr("lib.btn_side"))
+        self.btn_del = QPushButton(i18n.tr("lib.btn_del"))
+        self.btn_exp = QPushButton(i18n.tr("lib.btn_exp"))
+        self.btn_imp = QPushButton(i18n.tr("lib.btn_imp"))
+        self.btn_close = QPushButton(i18n.tr("lib.btn_close"))
         self.btn_open.clicked.connect(self.open_selected)
         self.btn_fav.clicked.connect(self.toggle_favorite_selected)
         self.btn_rename.clicked.connect(self.rename_selected)
@@ -4671,6 +4695,7 @@ class MainWindow(QMainWindow):
             qs.value("lenient", False, type=bool),
             eval_formula=qs.value("eval_formula", "improved"),
             annotation_system=qs.value("annotation_system", "modern"),
+            language=qs.value("language", "en"),
             auto_update=qs.value("auto_update", True, type=bool),
             auto_install_prereleases=qs.value("auto_install_prereleases", True, type=bool),
             app_icon=qs.value("app_icon", "fluent"),
@@ -4697,6 +4722,7 @@ class MainWindow(QMainWindow):
             ui_opacity=int(qs.value("ui_opacity", 100)),
             smart_text_invert=qs.value("smart_text_invert", ""),
         )
+        i18n.set_language(self.settings.language)
         self._last_exe_icon_id = None
         self._updating_exit = False
         self._analyzed_game_this_session = False
@@ -4765,7 +4791,7 @@ class MainWindow(QMainWindow):
         root = QHBoxLayout(c)
         left = QVBoxLayout()
         left.setSpacing(5)
-        self.opening_label = QLabel("Opening: –")
+        self.opening_label = QLabel(i18n.tr("lbl.opening", name="–"))
         self.opening_label.setStyleSheet("font-size:15px;font-weight:bold;")
         self.players = QLabel("")
         left.addWidget(self.players)
@@ -4787,17 +4813,17 @@ class MainWindow(QMainWindow):
         left.addWidget(self.opening_label)
         nav = QHBoxLayout()
         self._nav_buttons = []
-        for kind, tip, fn in (
-            ("first", "First move (Home)", self._nav_first),
-            ("prev", "Previous move (Left)", self._nav_prev),
-            ("next", "Next move (Right)", self._nav_next),
-            ("last", "Last move (End)", self._nav_last),
-            ("flip", "Flip board (F)", self.flip),
+        for kind, tip_key, fn in (
+            ("first", "nav.first", self._nav_first),
+            ("prev", "nav.prev", self._nav_prev),
+            ("next", "nav.next", self._nav_next),
+            ("last", "nav.last", self._nav_last),
+            ("flip", "nav.flip", self.flip),
         ):
             b = QPushButton()
             b.setIcon(_make_nav_icon(kind, "#e6e6e6", 18))
             b.setIconSize(QSize(18, 18))
-            b.setToolTip(tip)
+            b.setToolTip(i18n.tr(tip_key))
             b.setMinimumHeight(28)
             b.clicked.connect(fn)
             nav.addWidget(b)
@@ -4811,7 +4837,9 @@ class MainWindow(QMainWindow):
 
         right = QVBoxLayout()
         self.table = QTableWidget(0, len(self.COLS))
-        self.table.setHorizontalHeaderLabels(self.COLS)
+        self.table.setHorizontalHeaderLabels([
+            "#", i18n.tr("col.move"), "", i18n.tr("col.eval"), i18n.tr("col.time"), i18n.tr("col.opening"), ""
+        ])
         self.table.setIconSize(QSize(22, 22))
         self.table.verticalHeader().setDefaultSectionSize(30)
         self.table.verticalHeader().setVisible(False)
@@ -4838,7 +4866,7 @@ class MainWindow(QMainWindow):
         self.explain_icon.setFixedSize(22, 22)
         self.explain_icon.setAlignment(Qt.AlignCenter)
         ex_top.addWidget(self.explain_icon)
-        self.explain_title = QLabel("Move Explanation")
+        self.explain_title = QLabel(i18n.tr("explain.title"))
         self.explain_title.setTextFormat(Qt.RichText)
         self.explain_title.setMinimumWidth(0)
         self.explain_title.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
@@ -4850,9 +4878,7 @@ class MainWindow(QMainWindow):
         self.explain_eval.setVisible(False)
         ex_top.addWidget(self.explain_eval)
         ex_lay.addLayout(ex_top)
-        self.explain_body = QLabel(
-            "Open a PGN/FEN or move any piece on the board to see move explanations and live analysis."
-        )
+        self.explain_body = QLabel(i18n.tr("explain.empty"))
         self.explain_body.setWordWrap(True)
         self.explain_body.setTextInteractionFlags(Qt.TextSelectableByMouse)
         self.explain_body.setMinimumHeight(34)
@@ -4871,8 +4897,8 @@ class MainWindow(QMainWindow):
         res_lay.setContentsMargins(0, 0, 0, 0)
         res_lay.setSpacing(6)
         self.alt_resume_lbl = QLabel("")
-        self.btn_alt_resume = QPushButton("Open Route")
-        self.btn_alt_delete = QPushButton("Delete")
+        self.btn_alt_resume = QPushButton(i18n.tr("alt.open_route"))
+        self.btn_alt_delete = QPushButton(i18n.tr("alt.delete"))
         for b in (self.btn_alt_resume, self.btn_alt_delete):
             b.setProperty("compactBtn", True)
         self.btn_alt_resume.clicked.connect(self._open_saved_alt_route)
@@ -4889,23 +4915,23 @@ class MainWindow(QMainWindow):
         act_top = QHBoxLayout()
         act_top.setContentsMargins(0, 0, 0, 0)
         act_top.setSpacing(4)
-        self.alt_route_title = QLabel("<b>Alternate Route</b>")
+        self.alt_route_title = QLabel(f"<b>{i18n.tr('alt.title')}</b>")
         self.alt_route_title.setTextFormat(Qt.RichText)
-        self.alt_route_status = QLabel("Live")
+        self.alt_route_status = QLabel(i18n.tr("alt.live"))
         self.btn_alt_prev = QPushButton("◀")
         self.btn_alt_next = QPushButton("▶")
-        self.btn_alt_undo = QPushButton("Undo")
-        self.btn_alt_clear = QPushButton("Reset")
-        self.btn_alt_exit = QPushButton("Back to Game")
+        self.btn_alt_undo = QPushButton(i18n.tr("alt.undo"))
+        self.btn_alt_clear = QPushButton(i18n.tr("alt.reset"))
+        self.btn_alt_exit = QPushButton(i18n.tr("alt.back_to_game"))
         for b in (self.btn_alt_prev, self.btn_alt_next, self.btn_alt_undo, self.btn_alt_clear, self.btn_alt_exit):
             b.setProperty("compactBtn", True)
         self.btn_alt_prev.setMinimumWidth(28)
         self.btn_alt_next.setMinimumWidth(28)
-        self.btn_alt_prev.setToolTip("Previous route move (Left)")
-        self.btn_alt_next.setToolTip("Next route move (Right)")
-        self.btn_alt_undo.setToolTip("Undo last move in alternate route")
-        self.btn_alt_clear.setToolTip("Delete alternate route and return")
-        self.btn_alt_exit.setToolTip("Return to main game")
+        self.btn_alt_prev.setToolTip(i18n.tr("alt.tip_prev"))
+        self.btn_alt_next.setToolTip(i18n.tr("alt.tip_next"))
+        self.btn_alt_undo.setToolTip(i18n.tr("alt.tip_undo"))
+        self.btn_alt_clear.setToolTip(i18n.tr("alt.tip_clear"))
+        self.btn_alt_exit.setToolTip(i18n.tr("alt.tip_exit"))
         self.btn_alt_prev.clicked.connect(lambda: self._step_alt_route(-1))
         self.btn_alt_next.clicked.connect(lambda: self._step_alt_route(1))
         self.btn_alt_undo.clicked.connect(self._undo_alt_move)
@@ -4940,7 +4966,7 @@ class MainWindow(QMainWindow):
         self.alt_route_frame.setVisible(False)
         right.addWidget(self.alt_route_frame)
 
-        self.line_title = QLabel("Best line: click “Best” on a move")
+        self.line_title = QLabel(i18n.tr("lbl.best_line_hint"))
         right.addWidget(self.line_title)
         self.line_list = QListWidget()
         self.line_list.setMaximumHeight(130)
@@ -4951,9 +4977,9 @@ class MainWindow(QMainWindow):
         pv_lay = QHBoxLayout(self.pv_bar)
         pv_lay.setContentsMargins(0, 0, 0, 0)
         pv_lay.setSpacing(6)
-        self.btn_pv_prev = QPushButton("◀ Prev")
-        self.btn_pv_next = QPushButton("Next ▶")
-        self.btn_pv_exit = QPushButton("Exit Line")
+        self.btn_pv_prev = QPushButton(i18n.tr("btn.pv_prev"))
+        self.btn_pv_next = QPushButton(i18n.tr("btn.pv_next"))
+        self.btn_pv_exit = QPushButton(i18n.tr("btn.pv_exit"))
         self.pv_step_lbl = QLabel("")
         self.pv_step_lbl.setAlignment(Qt.AlignCenter)
         self.btn_pv_prev.clicked.connect(lambda: self._step_pv(-1))
@@ -4972,7 +4998,7 @@ class MainWindow(QMainWindow):
         right.addWidget(self.acc_label)
         self.progress = QProgressBar(); self.progress.setVisible(False)
         right.addWidget(self.progress)
-        self.status = QLabel("Open a PGN or paste a PGN/FEN to begin.")
+        self.status = QLabel(i18n.tr("status.welcome"))
         right.addWidget(self.status)
         root.addLayout(right, 2)
 
@@ -4983,19 +5009,26 @@ class MainWindow(QMainWindow):
         self.addToolBar(tb)
         self.tb = tb
         self.save_act = None
-        for t, fn in (("File", self.open_or_paste),
-                      ("Re-analyze", self.restart_all), ("Stop", self.stop),
-                      ("Save Game", self.save_to_library), ("Rename Game…", self.rename_current_game),
-                      ("Library…", self.open_library),
-                      ("Settings…", self.open_settings)):
-            act = tb.addAction(t, fn)
-            if t == "Save Game":
+        self._tb_actions = {}
+        for aid, key, fn in (
+            ("file", "tb.file", self.open_or_paste),
+            ("reanalyze", "tb.reanalyze", self.restart_all),
+            ("stop", "tb.stop", self.stop),
+            ("save", "tb.save_game", self.save_to_library),
+            ("rename", "tb.rename_game", self.rename_current_game),
+            ("library", "tb.library", self.open_library),
+            ("settings", "tb.settings", self.open_settings),
+        ):
+            act = tb.addAction(i18n.tr(key), fn)
+            self._tb_actions[aid] = (key, act)
+            if aid == "save":
                 self.save_act = act
         self.game_combo = QComboBox()
         self.game_combo.currentIndexChanged.connect(self.pick_game)
         self.game_combo_act = tb.addWidget(self.game_combo)
         self.game_combo_act.setVisible(False)
-        tb.addAction("Report an Issue", self.report_issue)
+        rep_act = tb.addAction(i18n.tr("tb.report_issue"), self.report_issue)
+        self._tb_actions["report"] = ("tb.report_issue", rep_act)
 
         spacer = QWidget()
         spacer.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
@@ -5209,12 +5242,12 @@ class MainWindow(QMainWindow):
         h = self.games[i].headers
         j = self.jobs[i]
         if j.done:
-            st = "saved" if j.lib_id else "done"
+            st = i18n.tr("combo.saved") if j.lib_id else i18n.tr("combo.done")
         elif j.running:
             a, b = j.progress
             st = "… %d%%" % (100 * a // max(1, b))
         else:
-            st = "queued"
+            st = i18n.tr("combo.queued")
         label = j.title or ("%s – %s" % (h.get("White", "?"), h.get("Black", "?")))
         return "%d. %s   [%s]" % (i + 1, label, st)
 
@@ -5235,7 +5268,7 @@ class MainWindow(QMainWindow):
         else:
             text = f"<b>{base}</b>"
         if self.job.lib_id is not None:
-            text += " &nbsp; <span style='color:#aaa;font-size:12px;'>(Saved)</span>"
+            text += f" &nbsp; <span style='color:#aaa;font-size:12px;'>{i18n.tr('header.saved_tag')}</span>"
         self.players.setTextFormat(Qt.RichText)
         self.players.setText(text)
 
@@ -5245,7 +5278,7 @@ class MainWindow(QMainWindow):
         w = self.tb.widgetForAction(self.save_act)
         if w:
             w.setStyleSheet("")
-        self.save_act.setText("Saved" if flash else "Save Game")
+        self.save_act.setText(i18n.tr("tb.saved") if flash else i18n.tr("tb.save_game"))
 
     def pick_game(self, i):
         if i < 0 or i >= len(self.games):
@@ -5370,20 +5403,27 @@ class MainWindow(QMainWindow):
         if j is None:
             return
         if j.done:
-            self.status.setText("Analysis complete (%d moves)." % len(j.results))
+            self.status.setText(i18n.tr("status.complete", n=len(j.results)))
         elif j.running:
-            self.status.setText("Analyzing… results appear live. Other games continue in the background.")
+            self.status.setText(i18n.tr("status.analyzing"))
         elif self.worker and self.worker.isRunning():
-            self.status.setText("Queued – will be analysed next.")
+            self.status.setText(i18n.tr("status.queued"))
         else:
-            self.status.setText("Analysis stopped. Press Re-analyze to run it.")
+            self.status.setText(i18n.tr("status.stopped"))
 
     def on_progress(self, job, a, b):
         job.progress = (a, b)
         self.refresh_combo(job)
         done = sum(1 for j in self.jobs if j.done)
-        self.setWindowTitle("%s – analysing %d/%d (%d%%)" % (
-            APP_TITLE, min(done + 1, len(self.jobs)), len(self.jobs), 100 * a // max(1, b)))
+        self.setWindowTitle(
+            i18n.tr(
+                "status.analysing_title",
+                title=APP_TITLE,
+                cur=min(done + 1, len(self.jobs)),
+                total=len(self.jobs),
+                pct=100 * a // max(1, b),
+            )
+        )
         if job is self.job:
             self.progress.setVisible(True)
             self.progress.setMaximum(b); self.progress.setValue(a)
@@ -5437,7 +5477,7 @@ class MainWindow(QMainWindow):
             if getattr(self, "tray", None) is None:
                 self.tray = QSystemTrayIcon(self.windowIcon(), self)
             self.tray.show()
-            self.tray.showMessage(APP_TITLE, "Analysis finished for %d game(s)." % len(self.jobs),
+            self.tray.showMessage(APP_TITLE, i18n.tr("status.notify_done", n=len(self.jobs)),
                                   QSystemTrayIcon.Information, 6000)
 
     def refresh_graph(self):
@@ -5447,7 +5487,7 @@ class MainWindow(QMainWindow):
         is_std = C.is_standard_start(getattr(self, "start_board", None))
         start_val = 0 if is_std else (results[0].eval_before if results[0].eval_before is not None else 0)
         vals = [start_val]
-        labels = ["Start position"]
+        labels = [i18n.tr("lbl.start_position")]
         tags = [""]
         for r in results:
             vals.append(r.eval_after if r.eval_after is not None else vals[-1])
@@ -5479,16 +5519,27 @@ class MainWindow(QMainWindow):
             ]
             if piece_parts:
                 tip_lines.append(f"{nm} by piece: {' · '.join(piece_parts)}")
-        title = "Final accuracy" if final else "Accuracy (live…)"
+        title = i18n.tr("acc.final") if final else i18n.tr("acc.live")
         self.acc_label.setText(
-            "<b>%s</b><table cellspacing='6'><tr><th align='left'>Player</th><th>Opening</th><th>Middlegame</th>"
-            "<th>Endgame</th><th>Overall</th><th>Est. rating</th></tr>%s</table>" % (title, rows))
+            "<b>%s</b><table cellspacing='6'><tr><th align='left'>%s</th><th>%s</th><th>%s</th>"
+            "<th>%s</th><th>%s</th><th>%s</th></tr>%s</table>"
+            % (
+                title,
+                i18n.tr("acc.player"),
+                i18n.tr("acc.opening"),
+                i18n.tr("acc.middlegame"),
+                i18n.tr("acc.endgame"),
+                i18n.tr("acc.overall"),
+                i18n.tr("acc.est_rating"),
+                rows,
+            )
+        )
         self.acc_label.setToolTip("\n".join(tip_lines))
 
     def fill_table(self):
         rows = self.basic
         self.table.setRowCount(len(rows) + 1)
-        self.table.setItem(0, 1, QTableWidgetItem("Start position"))
+        self.table.setItem(0, 1, QTableWidgetItem(i18n.tr("lbl.start_position")))
         for c in (0, 2, 3, 4, 5):
             self.table.setItem(0, c, QTableWidgetItem(""))
         self.table.setCellWidget(0, 6, self.best_button(0))
@@ -5525,11 +5576,10 @@ class MainWindow(QMainWindow):
                 f = it.font(); f.setBold(True); it.setFont(f)
             tip = styles.name(sym)
             if sym == "!!" and getattr(r, "brilliant_type", ""):
-                bt = r.brilliant_type
-                bt_label = "Underpromotion" if bt == "underpromotion" else f"{bt.title()} Sacrifice"
+                bt_label = i18n.brilliant_type_label(r.brilliant_type)
                 tip += f" ({bt_label})"
             if r.best_san and self.alt_for(r):
-                tip += " – best was " + r.best_san
+                tip += " – " + i18n.tr("tip.best_was", best=r.best_san)
             it.setToolTip(tip)
         self.table.setItem(row, 2, it)
         self.table.setItem(row, 3, QTableWidgetItem(r.eval_after_text if r else ""))
@@ -5660,7 +5710,7 @@ class MainWindow(QMainWindow):
         QTimer.singleShot(1800, lambda: self.update_save_button(flash=False))
         self.refresh_combo(self.job)
         name = self.job.title or f"{h.get('White', '?')} vs {h.get('Black', '?')}"
-        self.status.setText(f"Saved '{name}' to library (#{gid}).")
+        self.status.setText(i18n.tr("status.saved_game", name=name, gid=gid))
 
     def open_library(self):
         d = LibraryDialog(self.library, self)
@@ -5697,10 +5747,10 @@ class MainWindow(QMainWindow):
         self.pick_game(0)
         if hasattr(self, "sound"):
             self.sound.play("Game_load")
-        self.status.setText("Loaded saved game from library (%d moves, instant)." % len(results))
+        self.status.setText(i18n.tr("status.loaded_library", n=len(results)))
 
     def best_button(self, row):
-        b = QPushButton("Best")
+        b = QPushButton(i18n.tr("btn.best"))
         b.clicked.connect(lambda _=False, r=row: self.show_best(r))
         return b
 
@@ -5770,29 +5820,31 @@ class MainWindow(QMainWindow):
         self._apply_badge_to_label(self.explain_icon, symbol, 20)
         if pending:
             title_core = f"{move_num_label} {san}".strip()
-            self.explain_title.setText(f"<b>{title_core}</b> &nbsp; <span style='opacity:0.75;'>Analyzing…</span>")
+            self.explain_title.setText(
+                f"<b>{title_core}</b> &nbsp; <span style='opacity:0.75;'>{i18n.tr('explain.analyzing')}</span>"
+            )
             self.explain_eval.setText("…")
             self.explain_eval.setVisible(True)
             self.explain_eval.adjustSize()
-            self.explain_body.setText(explanation or "Analyzing move with Stockfish for live evaluation and explanation…")
+            self.explain_body.setText(explanation or i18n.tr("explain.analyzing_body"))
             return
         if not san:
-            self.explain_title.setText("<b>Start Position</b>")
+            self.explain_title.setText(f"<b>{i18n.tr('lbl.start_position')}</b>")
             ev = eval_text or "0.0"
             self.explain_eval.setText(ev)
             self.explain_eval.setVisible(bool(ev))
             self.explain_eval.adjustSize()
             self.explain_body.setText(
-                explanation or "Select a move in the table or play any legal move on the board to inspect an alternate route."
+                explanation or i18n.tr("explain.start_hint")
             )
             return
-        sym_name = styles.name(symbol) if symbol else "Move"
+        sym_name = styles.name(symbol) if symbol else i18n.tr("explain.move_word")
         if symbol == "!!" and brilliant_type:
-            bt_label = "Underpromotion" if brilliant_type == "underpromotion" else f"{brilliant_type.title()} Sacrifice"
+            bt_label = i18n.brilliant_type_label(brilliant_type)
             sym_name = f"{sym_name} · {bt_label}"
         tag_col = styles.color(symbol) if symbol else ""
         move_hdr = f"{move_num_label} {san}".strip()
-        prefix = "Alternate · " if is_manual else ""
+        prefix = i18n.tr("explain.alternate_prefix") if is_manual else ""
         if tag_col:
             self.explain_title.setText(
                 f"<b>{prefix}{move_hdr}</b> — <b style='color:{tag_col};'>{sym_name}</b>"
@@ -5802,7 +5854,7 @@ class MainWindow(QMainWindow):
         self.explain_eval.setText(eval_text or "")
         self.explain_eval.setVisible(bool(eval_text))
         self.explain_eval.adjustSize()
-        self.explain_body.setText(explanation or "No explanation available for this move.")
+        self.explain_body.setText(explanation or i18n.tr("explain.no_explanation"))
 
     def goto(self, idx, animate=True, play_sound=True, _keep_best_panel=False):
         if self._alt_route is not None:
@@ -5850,12 +5902,12 @@ class MainWindow(QMainWindow):
         for k in range(idx, 0, -1):
             if k - 1 < len(self.results) and self.results[k - 1].opening:
                 name = "%s  %s" % (self.results[k - 1].eco, self.results[k - 1].opening); break
-        self.opening_label.setText("Opening: " + name)
+        self.opening_label.setText(i18n.tr("lbl.opening", name=name))
 
         if idx == 0:
             self._update_explanation_card(
                 eval_text=self.evalbar.text,
-                explanation="Starting position. Step through moves in the table or play any legal move directly on the board to try an alternate route.",
+                explanation=i18n.tr("explain.start_detail"),
             )
         else:
             ply, color, san_txt, _mv, _fen = self.basic[idx - 1]
@@ -5877,7 +5929,7 @@ class MainWindow(QMainWindow):
                     san=san_txt,
                     symbol="",
                     eval_text="",
-                    explanation=f"{san_txt} was skipped by the current analysis scope setting (or you can play a move on the board to analyze it live).",
+                    explanation=i18n.tr("explain.skipped", san=san_txt),
                     move_num_label=num_lbl,
                 )
             elif self.job and self.job.running:
@@ -5891,7 +5943,7 @@ class MainWindow(QMainWindow):
                     san=san_txt,
                     symbol="",
                     eval_text="",
-                    explanation="Not yet analysed. Press Re-analyze or play an alternate move directly on the board.",
+                    explanation=i18n.tr("explain.not_analysed"),
                     move_num_label=num_lbl,
                 )
 
@@ -5942,6 +5994,67 @@ class MainWindow(QMainWindow):
     def refresh_profile_ui(self):
         self.profile_btn.refresh(self.settings.player_name)
         self.update_player_bars()
+
+    def retranslate_ui(self):
+        """Apply the active i18n language live across the main window."""
+        for key, act in getattr(self, "_tb_actions", {}).values():
+            act.setText(i18n.tr(key))
+        self.update_save_button(flash=False)
+        self.refresh_profile_ui()
+        self.table.setHorizontalHeaderLabels([
+            "#", i18n.tr("col.move"), "", i18n.tr("col.eval"), i18n.tr("col.time"), i18n.tr("col.opening"), ""
+        ])
+        tip_map = {
+            "first": "nav.first",
+            "prev": "nav.prev",
+            "next": "nav.next",
+            "last": "nav.last",
+            "flip": "nav.flip",
+        }
+        for kind, b in getattr(self, "_nav_buttons", []):
+            if kind in tip_map:
+                b.setToolTip(i18n.tr(tip_map[kind]))
+        self.btn_alt_resume.setText(i18n.tr("alt.open_route"))
+        self.btn_alt_delete.setText(i18n.tr("alt.delete"))
+        self.btn_alt_undo.setText(i18n.tr("alt.undo"))
+        self.btn_alt_clear.setText(i18n.tr("alt.reset"))
+        self.btn_alt_exit.setText(i18n.tr("alt.back_to_game"))
+        self.btn_alt_prev.setToolTip(i18n.tr("alt.tip_prev"))
+        self.btn_alt_next.setToolTip(i18n.tr("alt.tip_next"))
+        self.btn_alt_undo.setToolTip(i18n.tr("alt.tip_undo"))
+        self.btn_alt_clear.setToolTip(i18n.tr("alt.tip_clear"))
+        self.btn_alt_exit.setToolTip(i18n.tr("alt.tip_exit"))
+        self.btn_pv_prev.setText(i18n.tr("btn.pv_prev"))
+        self.btn_pv_next.setText(i18n.tr("btn.pv_next"))
+        self.btn_pv_exit.setText(i18n.tr("btn.pv_exit"))
+        if not self.line_list.isVisible():
+            self.line_title.setText(i18n.tr("lbl.best_line_hint"))
+        self._sync_alt_route_ui()
+        if self.game:
+            if self.table.rowCount() > 0:
+                it0 = self.table.item(0, 1)
+                if it0 is not None:
+                    it0.setText(i18n.tr("lbl.start_position"))
+                for row_i in range(self.table.rowCount()):
+                    btn = self.table.cellWidget(row_i, 6)
+                    if isinstance(btn, QPushButton):
+                        btn.setText(i18n.tr("btn.best"))
+            self.update_players_header()
+            self.refresh_combo()
+            for k in range(len(self.basic)):
+                self.set_row(k)
+            self.refresh_graph()
+            self.update_accuracy(final=bool(self.job and self.job.done))
+            self.update_status()
+            if self._alt_route is not None:
+                self._render_alt_route(animate=False, play_sound=False)
+            else:
+                self.goto(self.cur, animate=False, play_sound=False)
+        else:
+            self.opening_label.setText(i18n.tr("lbl.opening", name="–"))
+            self.explain_title.setText(i18n.tr("explain.title"))
+            self.explain_body.setText(i18n.tr("explain.empty"))
+            self.status.setText(i18n.tr("status.welcome"))
 
     _FIREWORK_COLORS = ("#fbbf24", "#38bdf8", "#f472b6", "#4ade80", "#fb7185", "#a78bfa", "#ff8a65", "#facc15")
 
@@ -7510,7 +7623,7 @@ class MainWindow(QMainWindow):
             txt = route.get("anchor_eval_text", "")
             self.evalbar.set_eval(cp, txt, is_start=(ap == 0 and C.is_standard_start(b)))
             if route.get("anchor_opening"):
-                self.opening_label.setText("Opening: " + route["anchor_opening"])
+                self.opening_label.setText(i18n.tr("lbl.opening", name=route["anchor_opening"]))
             if ar is not None and (ar.analysed or ar.book or ar.symbol):
                 num_lbl = "%d%s" % ((ar.ply + 1) // 2, "." if ar.color else "…")
                 self._update_explanation_card(
@@ -7526,7 +7639,7 @@ class MainWindow(QMainWindow):
             else:
                 self._update_explanation_card(
                     eval_text=self.evalbar.text,
-                    explanation="Anchor position for this alternate route. Play any legal move on the board or step forward.",
+                    explanation=i18n.tr("alt.anchor_hint"),
                 )
         else:
             st = steps[idx - 1]
@@ -7555,9 +7668,9 @@ class MainWindow(QMainWindow):
                     cp, txt = 0, "0.0"
                 self.evalbar.set_eval(cp, txt, is_start=False)
                 if r.opening:
-                    self.opening_label.setText(f"Opening: {r.eco}  {r.opening}")
+                    self.opening_label.setText(i18n.tr("lbl.opening", name=f"{r.eco}  {r.opening}"))
                 elif route.get("anchor_opening"):
-                    self.opening_label.setText("Opening: " + route["anchor_opening"])
+                    self.opening_label.setText(i18n.tr("lbl.opening", name=route["anchor_opening"]))
                 self._update_explanation_card(
                     san=st["san"],
                     symbol=r.symbol,
@@ -7600,16 +7713,16 @@ class MainWindow(QMainWindow):
             self.alt_active_box.setVisible(True)
             ap = route["anchor_ply"]
             if self.game is None and ap == 0:
-                self.alt_route_title.setText("<b>Analysis Board</b>")
+                self.alt_route_title.setText(f"<b>{i18n.tr('alt.board')}</b>")
             elif ap == 0:
-                self.alt_route_title.setText("<b>Alternate Route</b> · Start")
+                self.alt_route_title.setText(f"<b>{i18n.tr('alt.title')}</b> · {i18n.tr('alt.start')}")
             else:
                 move_n = (ap + 1) // 2
-                self.alt_route_title.setText(f"<b>Alternate Route</b> · Move {move_n}")
+                self.alt_route_title.setText(f"<b>{i18n.tr('alt.title')}</b> · {i18n.tr('alt.move_n', n=move_n)}")
             steps = route["steps"]
             idx = route["index"]
             any_pending = any(st.get("result") is None and not st.get("error") for st in steps)
-            self.alt_route_status.setText("Analyzing…" if any_pending else "Live")
+            self.alt_route_status.setText(i18n.tr("explain.analyzing") if any_pending else i18n.tr("alt.live"))
             self.btn_alt_prev.setEnabled(idx > 0)
             self.btn_alt_next.setEnabled(idx < len(steps))
             self.btn_alt_undo.setEnabled(len(steps) > 0)
@@ -7619,7 +7732,7 @@ class MainWindow(QMainWindow):
         saved = self._saved_alt_entry_for_ply(self.cur)
         if saved:
             n_mv = len(saved.get("steps") or [])
-            self.alt_resume_lbl.setText(f"Saved alternate route from this position ({n_mv} move{'s' if n_mv != 1 else ''})")
+            self.alt_resume_lbl.setText(i18n.tr("alt.saved_route", n=n_mv))
             self.alt_route_frame.setVisible(True)
             self.alt_active_box.setVisible(False)
             self.alt_resume_box.setVisible(True)
@@ -8011,6 +8124,7 @@ class MainWindow(QMainWindow):
                          ("threads", s.threads), ("hash", s.hash_mb), ("engine", s.engine_path),
                          ("preset", s.preset), ("eval_formula", s.eval_formula),
                          ("annotation_system", s.annotation_system),
+                         ("language", s.language),
                          ("auto_update", s.auto_update),
                          ("auto_install_prereleases", s.auto_install_prereleases),
                          ("disable_holiday_events", s.disable_holiday_events),
@@ -8022,6 +8136,9 @@ class MainWindow(QMainWindow):
             self.apply_customizations()
             self.keybinds = d.result_keybinds()
             self.save_keybinds()
+            if getattr(old, "language", "en") != getattr(s, "language", "en"):
+                i18n.set_language(s.language)
+                self.retranslate_ui()
             if getattr(d, "_restart_requested", False):
                 self.restart_app()
                 return

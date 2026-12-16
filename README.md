@@ -6,7 +6,7 @@
 
   **Modern chess analysis workstation powered by Stockfish 19, Lichess opening classification, custom annotations, sound effects, and an in-app game library with advanced Brilliant (`!!`) tracking.**
 
-  ![Version](https://img.shields.io/badge/Version-v1.14.0-4caf50?style=for-the-badge)
+  ![Version](https://img.shields.io/badge/Version-v1.15.0-4caf50?style=for-the-badge)
   ![Platform](https://img.shields.io/badge/Platform-Windows%20.EXE-0078D6?style=for-the-badge)
   ![Engine](https://img.shields.io/badge/Stockfish-19%20Universal-d32f2f?style=for-the-badge)
   ![UI](https://img.shields.io/badge/GUI-PySide6-41cd52?style=for-the-badge)
@@ -51,8 +51,8 @@
       Every analysed move displays board-aware explanations detailing forks, pins, skewers, hanging pieces, and stronger alternatives—plus interactive board dragging to test manual alternate routes with live Stockfish evaluation.
     </td>
     <td width="50%">
-      <h3>🎨 Live Visual Theme Customizer</h3>
-      Switch app icons, sound packs, board tiles, backgrounds, piece sets, and editable annotation styles with instant preview—all without re-analyzing the current game.
+      <h3>🎨 Visual Theme &amp; Language Customizer</h3>
+      Switch between <b>16 languages</b> (English by default, Russian, French, Spanish, German, Chinese, Japanese, Korean, Arabic, and more), plus app icons, sound packs, board tiles, backgrounds, piece sets, and annotation styles—live without re-analyzing.
     </td>
   </tr>
 </table>
@@ -123,6 +123,7 @@ If you encounter an unexpected crash, error, or bug, please let us know:
 
 - [x] **Manual alternate routes with live annotation** — Explore branching what-if lines on the board with real-time Stockfish evaluation and instant move classification badges.
 - [ ] **Custom chess bots with live annotation** — Practice against configurable bot personalities and ELO tiers with live eval feedback and move analysis.
+- [x] **Multi-language support** — Built-in interface localization across 16 languages selectable in Settings (English default).
 - [x] **Move feedback** — Natural language explanations detailing why a move is a blunder, mistake, or best move (e.g. tactics, pins, forks, and hanging pieces).
 - [x] **Advanced brilliant tracking** — Detailed breakdowns of brilliant (`!!`) moves, categorizing specific archetypes (Queen, Rook, Bishop, Knight sacrifices, and Underpromotions).
 - [x] **Fix brilliant tracking and best move route** — Improve multi-ply depth validation for brilliant move detection and ensure optimal continuity along the best move path.

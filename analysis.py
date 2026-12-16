@@ -221,6 +221,7 @@ class Settings:
     lenient_brilliant: bool = False
     eval_formula: str = "improved"      # improved | win_prob
     annotation_system: str = "modern"   # modern | legacy
+    language: str = "en"
     auto_update: bool = True            # check GitHub newest stable release on startup
     auto_install_prereleases: bool = True  # auto-install newer pre-releases when running a pre-release build
     app_icon: str = "fluent"

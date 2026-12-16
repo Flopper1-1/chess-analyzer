@@ -1,6 +1,8 @@
 """Customizable annotation symbols and colours (persisted in QSettings as JSON)."""
 import json
 
+import i18n
+
 # key -> (name, default symbol, default colour)
 DEFAULTS = {
     "!!": ("Brilliant", "!!", "#1baca6"),
@@ -77,5 +79,8 @@ def color(key):
 
 
 def name(key):
+    loc = i18n.annotation_name(key)
+    if loc:
+        return loc
     return DEFAULTS[key][0] if key in DEFAULTS else ""
 
