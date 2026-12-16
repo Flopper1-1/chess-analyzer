@@ -69,6 +69,12 @@ def test_settings_dialog_and_live_retranslation():
         i18n.set_language("en")
         dlg = M.SettingsDialog(A.Settings())
         dlg.setAttribute(Qt.WA_DontShowOnScreen, True)
+        tab_titles = [dlg.tabs.tabText(i) for i in range(dlg.tabs.count())]
+        assert i18n.tr("settings.language") in tab_titles
+        lang_tab_idx = tab_titles.index(i18n.tr("settings.language"))
+        assert lang_tab_idx > 0
+        assert dlg.tabs.widget(lang_tab_idx).isAncestorOf(dlg.language)
+        assert not dlg.tabs.widget(0).isAncestorOf(dlg.language)
         assert dlg.language.count() >= 16
         assert dlg.language.currentData() == "en"
         idx_fr = dlg.language.findData("fr")

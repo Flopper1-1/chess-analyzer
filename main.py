@@ -3782,15 +3782,12 @@ class SettingsDialog(QDialog):
         self.setWindowTitle(i18n.tr("settings.title"))
         self.resize(520, 620)
         self._applying = False
-        tabs = QTabWidget()
+        self.tabs = QTabWidget()
+        tabs = self.tabs
         lay = QVBoxLayout(self)
         lay.addWidget(tabs)
         page = QWidget(); f = QFormLayout(page)
         tabs.addTab(page, i18n.tr("settings.tab_analysis"))
-        self.language = QComboBox()
-        for code, label in i18n.LANGUAGES:
-            self.language.addItem(label, code)
-        self.language.setCurrentIndex(max(0, self.language.findData(getattr(s, "language", "en"))))
         self.scope = QComboBox()
         self.scope.addItem(i18n.tr("settings.scope_all"), "all")
         self.scope.addItem(i18n.tr("settings.scope_mine"), "mine")
@@ -3835,7 +3832,6 @@ class SettingsDialog(QDialog):
         self.slider.valueChanged.connect(self.on_slider)
         for w in (self.threads, self.hash):
             w.valueChanged.connect(self.mark_custom)
-        f.addRow(i18n.tr("settings.language"), self.language)
         f.addRow(i18n.tr("settings.scope"), self.scope)
         f.addRow(i18n.tr("settings.my_side"), self.side)
         f.addRow(i18n.tr("settings.eval_formula"), self.eval_formula)
@@ -4000,6 +3996,19 @@ class SettingsDialog(QDialog):
         ev_lay.addWidget(self.prerelease_event_row)
         l3.addWidget(self.events_box)
         l3.addStretch(1)
+
+        # ---- language tab
+        page_lang = QWidget()
+        l_lang = QVBoxLayout(page_lang)
+        tabs.addTab(page_lang, i18n.tr("settings.language"))
+        lang_form = QFormLayout()
+        self.language = QComboBox()
+        for code, label in i18n.LANGUAGES:
+            self.language.addItem(label, code)
+        self.language.setCurrentIndex(max(0, self.language.findData(getattr(s, "language", "en"))))
+        lang_form.addRow(i18n.tr("settings.language"), self.language)
+        l_lang.addLayout(lang_form)
+        l_lang.addStretch(1)
 
         self._restart_requested = False
         foot = QHBoxLayout()
