@@ -10,6 +10,7 @@ PIECE_CATEGORY = {
     chess.KNIGHT: "knight",
 }
 BRILLIANT_CATEGORIES = ("queen", "rook", "bishop", "knight", "underpromotion")
+TRICKY_CATEGORIES = ("mate_threat", "sacrifice", "fork", "trap")
 EVAL_FORMULAS = ("improved", "win_prob")
 ANNOTATION_SYSTEMS = ("modern", "legacy")
 MATE_CP = 1000
@@ -321,6 +322,170 @@ def brilliant_category(board_before: chess.Board, move: chess.Move) -> str:
     return "knight"
 
 
+def is_retreat(board_before: chess.Board, move: chess.Move) -> bool:
+    """True when a non-pawn, non-king, non-capture, non-check move steps strictly backward."""
+    if board_before is None or move is None:
+        return False
+    if board_before.is_capture(move) or board_before.gives_check(move):
+        return False
+    pc = board_before.piece_at(move.from_square)
+    if pc is None or pc.piece_type in (chess.PAWN, chess.KING):
+        return False
+    dy = chess.square_rank(move.to_square) - chess.square_rank(move.from_square)
+    return (dy < 0) if board_before.turn == chess.WHITE else (dy > 0)
+
+
+def _fork_target_count(board: chess.Board, attacker_sq: int, attacker_color: bool) -> int:
+    """Count valuable or undefended enemy pieces simultaneously attacked from `attacker_sq`."""
+    att_pc = board.piece_at(attacker_sq)
+    if att_pc is None:
+        return 0
+    att_val = PIECE_VAL.get(att_pc.piece_type, 1)
+    hits = 0
+    for sq in board.attacks(attacker_sq):
+        tgt = board.piece_at(sq)
+        if tgt is None or tgt.color == attacker_color:
+            continue
+        if tgt.piece_type == chess.KING:
+            hits += 1
+        elif tgt.piece_type in (chess.KNIGHT, chess.BISHOP, chess.ROOK, chess.QUEEN):
+            tval = PIECE_VAL.get(tgt.piece_type, 0)
+            if tval > att_val or not board.is_attacked_by(not attacker_color, sq):
+                hits += 1
+    return hits
+
+
+def tricky_category(board_before: chess.Board, move: chess.Move) -> str:
+    """Lightweight fallback classification of a Tricky (!?) move when engine probes aren't cached."""
+    if board_before is None or move is None:
+        return "trap"
+    if is_sacrifice(board_before, move, threshold=1):
+        return "sacrifice"
+    b_after = board_before.copy()
+    b_after.push(move)
+    if _fork_target_count(b_after, move.to_square, board_before.turn) >= 2:
+        return "fork"
+    return "trap"
+
+
+def detect_tricky_geometry(
+    board_before: chess.Board,
+    move: chess.Move,
+    board_after: chess.Board,
+    null_cp: int = None,
+    null_san: str = "",
+    after_cp: int = None,
+    best_null_cp: int = None,
+    opp_second_drop_wp: float = 0.0,
+    opp_third_drop_wp: float = 0.0,
+    opp_captures_moved: bool = False,
+    elo: int = 2000,
+) -> str:
+    """Return Tricky (!?) archetype ('mate_threat'|'sacrifice'|'fork'|'trap') or '' if not Tricky.
+
+    Mirrors expected practical pressure criteria:
+    - Applies to Good or Inaccuracy moves that put the opponent in a difficult tactical spot.
+    - Requires a real sacrifice or serious tactical threat (mate threat, fork, or trap) that
+      the engine's top move did not already create in the same way.
+    - Excludes quiet retreats, simple recaptures/trades, and moves with easy refutations.
+    """
+    if board_before is None or move is None or board_after is None:
+        return ""
+    if board_after.is_repetition(2) or board_after.is_game_over(claim_draw=False):
+        return ""
+    mover = board_before.turn
+    is_mate_threat = bool(null_cp is not None and null_cp >= 9000)
+    if is_retreat(board_before, move) and not is_mate_threat:
+        return ""
+    moved_pt = board_before.piece_type_at(move.from_square)
+    if moved_pt == chess.KING and not board_before.is_castling(move) and not board_after.is_check() and not is_mate_threat:
+        return ""
+
+    # Simple capture onto a defended square where opponent trivially recaptures is not Tricky.
+    if opp_captures_moved and board_before.is_capture(move) and not board_after.is_check() and not is_mate_threat:
+        return ""
+
+    sac_piece = is_sacrifice(board_before, move, threshold=2)
+    pawn_gambit = (
+        moved_pt == chess.PAWN
+        and not board_before.is_capture(move)
+        and is_sacrifice(board_before, move, threshold=1)
+        and board_after.is_attacked_by(not mover, move.to_square)
+    )
+    sac_here = sac_piece or pawn_gambit
+    # Dropping a piece immediately onto an attacked square with negative eval and no check is a plain loss, not Tricky.
+    if opp_captures_moved and sac_here and after_cp is not None and after_cp < -30 and not board_after.is_check():
+        return ""
+
+    elo_val = int(elo if elo is not None else 2000)
+    min_delta = 180 if elo_val <= 1500 else (230 if elo_val <= 2000 else 320)
+    min_opp_drop = 3.0 if elo_val <= 1600 else (5.2 if elo_val <= 2000 else 8.5)
+    threat_delta = (null_cp - after_cp) if (null_cp is not None and after_cp is not None) else 0
+    opp_pressure = max(float(opp_second_drop_wp or 0.0), 0.75 * float(opp_third_drop_wp or 0.0))
+
+    # Engine best move must not already pose the exact same (or larger) immediate threat
+    # (unless a mate-threat setup genuinely narrows the opponent's safe defenses).
+    if best_null_cp is not None and null_cp is not None and not sac_here:
+        if is_mate_threat and best_null_cp >= 9000:
+            mate_narrows_defenses = (opp_pressure >= max(min_opp_drop, 4.0)) and (after_cp is None or after_cp <= 100)
+            if not mate_narrows_defenses:
+                return ""
+        elif (not is_mate_threat) and best_null_cp >= null_cp - 45:
+            return ""
+
+    if elo_val >= 2200 and not is_mate_threat and not sac_here:
+        if opp_pressure < 8.5 or threat_delta < 340:
+            return ""
+
+    # 1. Checkmate threat if opponent ignores it
+    if is_mate_threat:
+        if elo_val >= 2200 and opp_pressure < 6.0 and after_cp is not None and after_cp > 250:
+            return ""
+        if opp_pressure >= max(2.5, min_opp_drop * 0.85):
+            return "mate_threat"
+
+    # 2. Sacrificial / gambit provocation putting practical pressure on opponent
+    if sac_piece and (threat_delta >= min_delta * 0.8 or opp_pressure >= min_opp_drop or board_after.is_check()):
+        return "sacrifice"
+    if pawn_gambit and opp_pressure >= min_opp_drop and threat_delta >= min_delta:
+        return "sacrifice"
+
+    # Crushing newly created threats need slightly less extreme PV-drop spread at lower Elos.
+    crushing_new_threat = (
+        threat_delta >= 420
+        and (best_null_cp is None or (null_cp is not None and null_cp - best_null_cp >= 250))
+    )
+    eff_min_opp_drop = (
+        1.8 if elo_val <= 1600 else (3.5 if elo_val <= 2000 else 7.0)
+    ) if crushing_new_threat else min_opp_drop
+
+    # All non-sacrifice tactical threats must actually put the opponent in a difficult spot.
+    if opp_pressure < eff_min_opp_drop:
+        return ""
+
+    # 3. Fork threat (directly or on the follow-up threat move)
+    direct_forks = _fork_target_count(board_after, move.to_square, mover) >= 2
+    followup_forks = False
+    if null_san and not direct_forks:
+        try:
+            bn = board_after.copy(stack=False)
+            bn.turn = mover
+            bn.ep_square = None
+            nmv = bn.parse_san(null_san)
+            bn.push(nmv)
+            followup_forks = _fork_target_count(bn, nmv.to_square, mover) >= 2
+        except Exception:
+            followup_forks = False
+    if (direct_forks or followup_forks) and threat_delta >= min_delta and (null_cp is None or null_cp >= 60):
+        return "fork"
+
+    # 4. General tactical trap (e.g. trapping a piece or removing a key defender)
+    if threat_delta >= min_delta and ((null_cp is not None and null_cp >= 150) or threat_delta >= min_delta + 120):
+        return "trap"
+
+    return ""
+
+
 def _has_unblocked_pawn(board: chess.Board) -> bool:
     """Return True if at least one pawn on the board is not rammed by an enemy pawn directly ahead."""
     for sq, pc in board.piece_map().items():
@@ -436,7 +601,10 @@ def classify_modern(loss, is_best, played_wp_after, best_wp, second_wp, sacrific
                     phase="middlegame", repeats_position=False,
                     is_capture=False, pre_attacked_free_piece=False,
                     pendulum_return=False, attacks_piece=False,
-                    prev_critical=False, already_overwhelming=False):
+                    prev_critical=False, already_overwhelming=False,
+                    is_tricky=False, tricky_type="",
+                    mat_diff_before=0, elo=2000, is_checkmate=False,
+                    second_cp=None):
     """Modern expected-points context-aware move classification.
 
     All expected-points percentages (0..100) and centipawn values are from the mover's point of view.
@@ -460,9 +628,14 @@ def classify_modern(loss, is_best, played_wp_after, best_wp, second_wp, sacrific
             and (best_wp - second_wp) >= 15.0
             and second_wp < 65.0
         )
+        best_clear_sac = bool(
+            is_best
+            and mat_diff_before < 5
+            and (second_cp is not None and best_cp is not None and (best_cp - second_cp) >= 40)
+        )
         not_overwhelmingly_winning = (
             (
-                wp_before < max_bril_before
+                (wp_before < max_bril_before or best_clear_sac)
                 and (cp_before is None or cp_before < max_bril_cp_before)
                 and not already_overwhelming
             )
@@ -474,6 +647,7 @@ def classify_modern(loss, is_best, played_wp_after, best_wp, second_wp, sacrific
             or second_wp is None
             or second_wp < 82.0
             or (best_wp - second_wp) >= 5.0
+            or best_clear_sac
         )
         if not_worse_after and not_overwhelmingly_winning and is_critical_moment:
             return "!!"
@@ -504,17 +678,25 @@ def classify_modern(loss, is_best, played_wp_after, best_wp, second_wp, sacrific
     # Case A: Missed forced checkmate while remaining in a playable/advantageous position
     if missed_forced_mate and eff_loss >= 3.5 and played_wp_after >= 42.0:
         return "miss"
-    # Case B: Opponent's previous move gifted mover a significant jump in expected points
-    # (best_wp - wp_before >= 11%), and mover failed to capitalize (eff_loss >= 8%) without
-    # dropping well below their pre-gift standing.
-    opp_gift = (best_wp - wp_before) >= 11.0 and best_wp >= 42.0
-    if opp_gift and eff_loss >= 8.0 and (played_wp_after >= wp_before - 8.0 or played_wp_after >= 32.0):
+    # Case B: Opponent's previous move gifted mover a real winning jump in expected points
+    # (best_wp - wp_before >= 12% into a clearly winning >=72% / >=+1.75 position), and mover failed to capitalize.
+    opp_gift = (
+        (best_wp - wp_before) >= 12.0
+        and best_wp >= 72.0
+        and (best_cp is None or best_cp >= 175)
+    )
+    if opp_gift and eff_loss >= 10.0 and (played_wp_after >= wp_before - 8.0 or played_wp_after >= 32.0):
         return "miss"
-    # Case C: Missed clear tactical conversion in a sharp position
-    if eff_loss > 5.5 and eff_loss <= 22.0 and 30.0 <= played_wp_after < 60.0 and best_wp >= 68.0:
+    # Case C: Missed clear tactical conversion from a clearly winning position (>= 72% / +1.75) into equal/muddy ground
+    if (
+        8.0 < eff_loss <= 22.0
+        and 30.0 <= played_wp_after < 60.0
+        and best_wp >= 72.0
+        and (best_cp is None or best_cp >= 175)
+    ):
         return "miss"
 
-    # 5. Blunder (??) vs Mistake (?):
+    # 5. Blunder (??) vs Mistake (?) vs Tricky (!?) boundary:
     if eff_loss > 20.0:
         still_ahead_mid = (
             played_wp_after >= 50.8
@@ -528,21 +710,29 @@ def classify_modern(loss, is_best, played_wp_after, best_wp, second_wp, sacrific
             return "?"
         return "??"
 
+    # 6. Tricky (!?): Good move or borderline Inaccuracy posing an immediate human-hard tactical threat/sacrifice
+    tricky_max_loss = 11.0 if played_wp_after >= 22.0 else 9.0
+    if (
+        is_tricky
+        and not is_best
+        and not is_recapture
+        and not repeats_position
+        and not pendulum_return
+        and 1.0 <= eff_loss <= tricky_max_loss
+        and (eff_loss >= 1.2 or sacrifice)
+        and 20.0 <= played_wp_after <= 84.0
+    ):
+        return "!?"
+
     if eff_loss > 10.0:
         return "?"
 
-    # 6. Inaccuracy (?!):
-    cp_drop = (best_cp - cp_after) if (best_cp is not None and cp_after is not None) else 0
+    # 7. Inaccuracy (?!):
     opp_mistake_check = (best_wp - wp_before) >= 7.0 and gives_check and eff_loss >= 1.45
-    if eff_loss > 5.0:
-        return "?!"
-    if phase != "opening" and (
-        (eff_loss >= 2.5 and cp_drop >= 38 and best_wp < 49.5)
-        or opp_mistake_check
-    ):
+    if eff_loss > 5.0 or opp_mistake_check:
         return "?!"
 
-    # 7. Great Move (!): Finding the critical best move in a sharp or game-changing position
+    # 8. Great Move (!): Finding the critical best move in a sharp or game-changing position
     # Routine recaptures on the same square (is_recapture), cashing in on pre-attacked
     # undefended pieces, pendulum retreats, or mating in 1 are Best (+++), not Great (!).
     if (
@@ -551,6 +741,7 @@ def classify_modern(loss, is_best, played_wp_after, best_wp, second_wp, sacrific
         and not repeats_position
         and not pre_attacked_free_piece
         and not pendulum_return
+        and not is_checkmate
         and (best_cp is None or best_cp < 9000)
     ):
         # Holding a difficult defense where every alternative loses on the spot
@@ -562,6 +753,16 @@ def classify_modern(loss, is_best, played_wp_after, best_wp, second_wp, sacrific
             and (best_wp - second_wp) >= 16.0
         )
         if only_drawing_hold:
+            return "!"
+
+        # Finding the ONLY winning move when every alternative forfeits a won advantage
+        only_winning_move = (
+            played_wp_after >= 75.0
+            and second_wp is not None
+            and second_wp < 55.0
+            and (best_wp - second_wp) >= 20.0
+        )
+        if only_winning_move:
             return "!"
 
         if 45.5 <= played_wp_after < 99.0:
@@ -621,7 +822,7 @@ def classify_modern(loss, is_best, played_wp_after, best_wp, second_wp, sacrific
                 ):
                     return "!"
 
-    # 8. Best / Excellent / Good:
+    # 9. Best / Excellent / Good:
     # Moves that repeat a prior board position in an equal/non-losing state are Excellent (++), not Best (+++).
     if is_best and not repeats_position:
         return "+++"
@@ -637,7 +838,10 @@ def classify(loss, is_best, played_wp_after, best_wp, second_wp, sacrifice, wp_b
              phase="middlegame", repeats_position=False,
              is_capture=False, pre_attacked_free_piece=False,
              pendulum_return=False, attacks_piece=False,
-             prev_critical=False, already_overwhelming=False):
+             prev_critical=False, already_overwhelming=False,
+             is_tricky=False, tricky_type="",
+             mat_diff_before=0, elo=2000, is_checkmate=False,
+             second_cp=None):
     """Return an annotation symbol using the selected classification system ('modern' or 'legacy')."""
     if system == "legacy":
         return classify_legacy(
@@ -653,14 +857,17 @@ def classify(loss, is_best, played_wp_after, best_wp, second_wp, sacrifice, wp_b
         is_capture=is_capture, pre_attacked_free_piece=pre_attacked_free_piece,
         pendulum_return=pendulum_return, attacks_piece=attacks_piece,
         prev_critical=prev_critical, already_overwhelming=already_overwhelming,
+        is_tricky=is_tricky, tricky_type=tricky_type,
+        mat_diff_before=mat_diff_before, elo=elo, is_checkmate=is_checkmate,
+        second_cp=second_cp,
     )
 
 
 SYMBOL_NAMES = {
-    "??": "Blunder", "miss": "Miss", "?": "Mistake", "?!": "Inaccuracy", "+": "Good", "++": "Excellent",
-    "+++": "Best", "!": "Great", "!!": "Brilliant", "/": "Book", "": "",
+    "??": "Blunder", "miss": "Miss", "?": "Mistake", "?!": "Inaccuracy", "!?" : "Tricky",
+    "+": "Good", "++": "Excellent", "+++": "Best", "!": "Great", "!!": "Brilliant", "/": "Book", "": "",
 }
 SYMBOL_COLORS = {
-    "??": "#ca3431", "?": "#e58f2a", "?!": "#e6c619", "+": "#8fa86a", "++": "#6fa84d",
+    "??": "#ca3431", "?": "#e58f2a", "?!": "#e6c619", "!?": "#7a66f4", "+": "#8fa86a", "++": "#6fa84d",
     "+++": "#4caf50", "!": "#5c8bb0", "!!": "#1baca6", "/": "#a58d6d",
 }

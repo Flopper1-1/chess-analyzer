@@ -312,6 +312,8 @@ class MoveResult:
     best_san: str = ""
     phase: str = "middlegame"
     brilliant_type: str = ""    # "" | "queen" | "rook" | "bishop" | "knight" | "underpromotion"
+    tricky_type: str = ""       # "" | "mate_threat" | "sacrifice" | "fork" | "trap"
+    tricky_threat: str = ""     # SAN of immediate threat on null move (if any)
     second_cp: Optional[int] = None     # mover POV centipawns for 2nd best MultiPV line
     clock_seconds: Optional[float] = None
     clock_text: str = ""
@@ -427,6 +429,50 @@ def get_pov(info_or_none, board):
     if info_or_none is None:
         return terminal_score(board)
     return info_or_none["score"]
+
+
+def _probe_null_threat(engine, board_after: chess.Board, mover: bool, depth: int, norm_fn):
+    """Evaluate what `mover` threatens if the opponent effectively passes a turn."""
+    if engine is None or board_after is None or board_after.is_check() or board_after.is_game_over(claim_draw=False):
+        return None, ""
+    bn = board_after.copy(stack=False)
+    bn.turn = mover
+    bn.ep_square = None
+    if bn.is_check() or bn.legal_moves.count() == 0:
+        return None, ""
+    try:
+        inf_n = analyse_position(engine, bn, max(6, min(10, int(depth))), 1)
+    except Exception:
+        return None, ""
+    if not inf_n:
+        return None, ""
+    ncp = norm_fn(C.cp_of(inf_n[0]["score"].pov(mover)))
+    pv = inf_n[0].get("pv") or []
+    nsan = ""
+    if pv:
+        try:
+            nsan = bn.san(pv[0])
+        except Exception:
+            nsan = ""
+    return ncp, nsan
+
+
+def _opp_reply_drops_wp(after_infos: Optional[list], opp_color: bool, norm_fn, prob_fn) -> tuple[float, float]:
+    """Return (drop_to_2nd, drop_to_3rd) in win-% points among opponent's top MultiPV replies."""
+    if not after_infos or len(after_infos) < 2:
+        return 0.0, 0.0
+    try:
+        c1 = norm_fn(C.cp_of(after_infos[0]["score"].pov(opp_color)))
+        p1 = float(prob_fn(c1))
+        c2 = norm_fn(C.cp_of(after_infos[1]["score"].pov(opp_color)))
+        d2 = max(0.0, p1 - float(prob_fn(c2)))
+        d3 = d2
+        if len(after_infos) >= 3:
+            c3 = norm_fn(C.cp_of(after_infos[2]["score"].pov(opp_color)))
+            d3 = max(d2, p1 - float(prob_fn(c3)))
+        return d2, d3
+    except Exception:
+        return 0.0, 0.0
 
 
 def analyse_game(game, settings: Settings, engine, book: Optional[OpeningBook] = None,
@@ -588,14 +634,14 @@ def analyse_game(game, settings: Settings, engine, book: Optional[OpeningBook] =
                 after_cp = best_cp
             elif (
                 played_multipv_cp is not None
-                and played_multipv_cp >= best_cp
+                and played_multipv_cp >= best_cp - 4
                 and after_cp >= best_cp - 4
                 and not repeats_pos
             ):
                 is_best = True
                 after_cp = best_cp
             elif (
-                after_cp >= best_cp
+                after_cp >= best_cp + 5
                 and not repeats_pos
                 and (
                     r.phase == "opening"
@@ -661,6 +707,37 @@ def analyse_game(game, settings: Settings, engine, book: Optional[OpeningBook] =
             underpromo = C.is_brilliant_underpromotion(
                 b, mv, is_best, loss, max_loss, second_wp=second_wp, best_wp=best_wp
             )
+            tricky_type = ""
+            tricky_threat = ""
+            if (
+                settings.annotation_system == "modern"
+                and not r.book
+                and not is_best
+                and not is_recapture
+                and not repeats_pos
+                and not pendulum_return
+                and 1.2 <= loss <= 10.5
+                and 20.0 <= after_wp <= 84.0
+            ):
+                null_cp, null_san = _probe_null_threat(engine, boards[i + 1], mover, fast_depth, _norm_cp)
+                best_null_cp = None
+                if (null_cp is not None and (null_cp - after_cp >= 120 or null_cp >= 9000)) and before and before[0].get("pv"):
+                    bmv = before[0]["pv"][0]
+                    if bmv in b.legal_moves and bmv != mv:
+                        bb_after = b.copy()
+                        bb_after.push(bmv)
+                        best_null_cp, _ = _probe_null_threat(engine, bb_after, mover, fast_depth, _norm_cp)
+                opp_d2, opp_d3 = _opp_reply_drops_wp(after, not mover, _norm_cp, prob_fn)
+                opp_caps_moved = bool(after and after[0].get("pv") and after[0]["pv"][0].to_square == mv.to_square)
+                tricky_type = C.detect_tricky_geometry(
+                    b, mv, boards[i + 1],
+                    null_cp=null_cp, null_san=null_san, after_cp=after_cp,
+                    best_null_cp=best_null_cp, opp_second_drop_wp=opp_d2,
+                    opp_third_drop_wp=opp_d3, opp_captures_moved=opp_caps_moved, elo=game_elo,
+                )
+                if tricky_type:
+                    tricky_threat = null_san
+
             sym = C.classify(
                 loss, is_best, after_wp, best_wp, second_wp, sac, wp_before,
                 lenient=settings.lenient_brilliant,
@@ -680,6 +757,12 @@ def analyse_game(game, settings: Settings, engine, book: Optional[OpeningBook] =
                 attacks_piece=attacks_piece,
                 prev_critical=prev_critical,
                 already_overwhelming=already_overwhelming,
+                is_tricky=bool(tricky_type),
+                tricky_type=tricky_type,
+                mat_diff_before=mat_diff_before,
+                elo=game_elo,
+                is_checkmate=boards[i + 1].is_checkmate(),
+                second_cp=second_cp,
             )
             in_scope = tracked_mover(i) or _scope_allows(sym, mover, tracked, settings.scope)
             if r.book:
@@ -687,24 +770,30 @@ def analyse_game(game, settings: Settings, engine, book: Optional[OpeningBook] =
             r.loss = loss if in_scope else 0.0
             r.analysed = bool(in_scope)
             r.brilliant_type = ""
+            r.tricky_type = ""
+            r.tricky_threat = ""
             if r.book:
                 r.symbol = "/" if in_scope else ""
             elif _scope_allows(sym, mover, tracked, settings.scope):
                 r.symbol = sym
                 if r.symbol == "!!":
                     r.brilliant_type = C.brilliant_category(b, mv)
+                elif r.symbol == "!?":
+                    r.tricky_type = tricky_type or C.tricky_category(b, mv)
+                    r.tricky_threat = tricky_threat
             else:
                 r.symbol = ""
 
-            # Continuity: when a non-book move is the engine's top move
-            # (Best, Great, or Brilliant), the position's evaluation remains unchanged from the
-            # evaluation entering the move.
+            # Continuity: smooth small depth variance (<25 cp) on top engine choices when consistent with MultiPV.
             if (
                 (is_best or sym == "!!")
                 and not r.book
                 and sym in ("+++", "!", "!!")
                 and i > 0
                 and results[i - 1].eval_after is not None
+                and r.eval_before is not None
+                and abs(r.eval_before - results[i - 1].eval_after) <= 25
+                and (r.second_cp is None or best_cp >= r.second_cp)
                 and not C.is_deadlocked_position(boards[i + 1], after_pv)
             ):
                 r.eval_before = results[i - 1].eval_after
@@ -731,6 +820,8 @@ def analyse_game(game, settings: Settings, engine, book: Optional[OpeningBook] =
                 opening=r.opening,
                 eco=r.eco,
                 brilliant_type=r.brilliant_type,
+                tricky_type=r.tricky_type,
+                tricky_threat=r.tricky_threat,
                 eval_after_text=r.eval_after_text,
                 second_cp=r.second_cp,
             )
@@ -743,7 +834,7 @@ def analyse_game(game, settings: Settings, engine, book: Optional[OpeningBook] =
         if is_full(i) or (i == n and all_scope):
             infos[i] = analyse_position(engine, b, full_depth, 2)
         elif i > 0 and (tracked_mover(i - 1) or i == n):
-            infos[i] = analyse_position(engine, b, fast_depth, 1)
+            infos[i] = analyse_position(engine, b, fast_depth, 2)
         else:
             infos[i] = []
         if i >= 1:
@@ -864,6 +955,18 @@ def reclassify_results(game, results: List[MoveResult], settings: Settings) -> N
             underpromo = C.is_brilliant_underpromotion(
                 b, mv, is_best, r.loss, max_loss, second_wp=second_wp, best_wp=best_wp
             )
+            cached_tt = (getattr(r, "tricky_type", "") or "").strip()
+            tricky_ok = bool(
+                cached_tt
+                and settings.annotation_system == "modern"
+                and not r.book
+                and not is_best
+                and not is_recapture
+                and not repeats_pos
+                and not pendulum_return
+                and 1.0 <= r.loss <= 11.5
+                and 20.0 <= after_wp <= 84.0
+            )
             sym = C.classify(
                 r.loss, is_best, after_wp, best_wp, second_wp, sac, wp_before,
                 lenient=settings.lenient_brilliant,
@@ -883,10 +986,22 @@ def reclassify_results(game, results: List[MoveResult], settings: Settings) -> N
                 attacks_piece=attacks_piece,
                 prev_critical=prev_critical,
                 already_overwhelming=already_overwhelming,
+                is_tricky=tricky_ok,
+                tricky_type=cached_tt if tricky_ok else "",
+                mat_diff_before=mat_diff_before,
+                elo=game_elo,
+                is_checkmate=b_next.is_checkmate(),
+                second_cp=r.second_cp,
             )
             if _scope_allows(sym, mover, tracked, settings.scope):
                 r.symbol = sym
                 r.brilliant_type = C.brilliant_category(b, mv) if sym == "!!" else ""
+                if sym == "!?":
+                    r.tricky_type = cached_tt or C.tricky_category(b, mv)
+                elif settings.annotation_system == "modern":
+                    # Preserve non-modern switching only? Actually keep cached tricky metadata untouched unless invalidated, or clear on non-tricky modern?
+                    # Keeping tricky_type allows lossless round-trip modern -> legacy -> modern!
+                    pass
             else:
                 r.symbol = ""
                 r.brilliant_type = ""
@@ -903,6 +1018,8 @@ def reclassify_results(game, results: List[MoveResult], settings: Settings) -> N
                 opening=r.opening,
                 eco=r.eco,
                 brilliant_type=r.brilliant_type,
+                tricky_type=getattr(r, "tricky_type", "") if r.symbol == "!?" else "",
+                tricky_threat=getattr(r, "tricky_threat", "") if r.symbol == "!?" else "",
                 eval_after_text=r.eval_after_text,
                 second_cp=r.second_cp,
             )
@@ -1031,7 +1148,7 @@ def analyse_single_move(
         if is_best:
             after_cp = best_cp
         elif (
-            after_cp >= best_cp
+            after_cp >= best_cp + 5
             and not repeats_pos
             and (
                 r.phase == "opening"
@@ -1080,6 +1197,36 @@ def analyse_single_move(
         underpromo = C.is_brilliant_underpromotion(
             b, move, is_best, loss, max_loss, second_wp=second_wp, best_wp=best_wp
         )
+        tricky_type = ""
+        tricky_threat = ""
+        if (
+            settings.annotation_system == "modern"
+            and not r.book
+            and not is_best
+            and not is_recapture
+            and not repeats_pos
+            and 1.2 <= loss <= 10.5
+            and 20.0 <= after_wp <= 84.0
+        ):
+            null_cp, null_san = _probe_null_threat(engine, board_after, mover, live_depth, _norm_cp)
+            best_null_cp = None
+            if (null_cp is not None and (null_cp - after_cp >= 120 or null_cp >= 9000)) and before and before[0].get("pv"):
+                bmv = before[0]["pv"][0]
+                if bmv in b.legal_moves and bmv != move:
+                    bb_after = b.copy()
+                    bb_after.push(bmv)
+                    best_null_cp, _ = _probe_null_threat(engine, bb_after, mover, live_depth, _norm_cp)
+            opp_d2, opp_d3 = _opp_reply_drops_wp(after, not mover, _norm_cp, prob_fn)
+            opp_caps_moved = bool(after and after[0].get("pv") and after[0]["pv"][0].to_square == move.to_square)
+            tricky_type = C.detect_tricky_geometry(
+                b, move, board_after,
+                null_cp=null_cp, null_san=null_san, after_cp=after_cp,
+                best_null_cp=best_null_cp, opp_second_drop_wp=opp_d2,
+                opp_third_drop_wp=opp_d3, opp_captures_moved=opp_caps_moved, elo=elo,
+            )
+            if tricky_type:
+                tricky_threat = null_san
+
         sym = C.classify(
             loss, is_best, after_wp, best_wp, second_wp, sac, wp_before,
             lenient=settings.lenient_brilliant,
@@ -1099,15 +1246,26 @@ def analyse_single_move(
             attacks_piece=attacks_piece,
             prev_critical=(prev_symbol in ("!!", "!")),
             already_overwhelming=already_overwhelming,
+            is_tricky=bool(tricky_type),
+            tricky_type=tricky_type,
+            mat_diff_before=mat_diff_before,
+            elo=elo,
+            is_checkmate=board_after.is_checkmate(),
+            second_cp=second_cp,
         )
         r.loss, r.analysed = loss, True
         r.symbol = sym
         r.brilliant_type = C.brilliant_category(b, move) if sym == "!!" else ""
+        r.tricky_type = (tricky_type or C.tricky_category(b, move)) if sym == "!?" else ""
+        r.tricky_threat = tricky_threat if sym == "!?" else ""
 
         if (
             (is_best or sym == "!!")
             and sym in ("+++", "!", "!!")
             and prev_eval_after_white is not None
+            and r.eval_before is not None
+            and abs(r.eval_before - prev_eval_after_white) <= 25
+            and (r.second_cp is None or best_cp >= r.second_cp)
             and not C.is_deadlocked_position(board_after, after_pv)
         ):
             r.eval_before = prev_eval_after_white
@@ -1127,6 +1285,8 @@ def analyse_single_move(
         opening=r.opening,
         eco=r.eco,
         brilliant_type=r.brilliant_type,
+        tricky_type=r.tricky_type,
+        tricky_threat=r.tricky_threat,
         eval_after_text=r.eval_after_text,
         second_cp=r.second_cp,
     )

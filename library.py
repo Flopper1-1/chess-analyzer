@@ -36,6 +36,8 @@ CREATE TABLE IF NOT EXISTS games (
     black_rating INTEGER,
     brilliant_white INTEGER DEFAULT 0,
     brilliant_black INTEGER DEFAULT 0,
+    tricky_white INTEGER DEFAULT 0,
+    tricky_black INTEGER DEFAULT 0,
     user_color TEXT DEFAULT 'white',
     favorite INTEGER DEFAULT 0,
     new_years_colors TEXT DEFAULT '',
@@ -141,6 +143,50 @@ def _extract_brilliants(analysis_json: str) -> dict:
     }
 
 
+def _empty_tricky_breakdown() -> dict:
+    return {cat: 0 for cat in C.TRICKY_CATEGORIES}
+
+
+def _extract_trickies(analysis_json: str) -> dict:
+    """Parse serialized analysis JSON and return tricky move counts & category breakdowns."""
+    bd_white = _empty_tricky_breakdown()
+    bd_black = _empty_tricky_breakdown()
+    tw = 0
+    tb = 0
+    try:
+        raw = json.loads(analysis_json or "{}")
+        items = raw.get("results", []) if isinstance(raw, dict) else raw
+        for it in items:
+            if it.get("symbol") != "!?":
+                continue
+            is_white = bool(it.get("color"))
+            cat = (it.get("tricky_type") or "").strip().lower()
+            if cat not in C.TRICKY_CATEGORIES:
+                fen_before = it.get("fen_before") or ""
+                uci = it.get("uci") or ""
+                if fen_before and uci:
+                    try:
+                        cat = C.tricky_category(chess.Board(fen_before), chess.Move.from_uci(uci))
+                    except Exception:
+                        cat = "trap"
+                else:
+                    cat = "trap"
+            if is_white:
+                tw += 1
+                bd_white[cat] = bd_white.get(cat, 0) + 1
+            else:
+                tb += 1
+                bd_black[cat] = bd_black.get(cat, 0) + 1
+    except Exception:
+        pass
+    return {
+        "tw": tw,
+        "tb": tb,
+        "white": bd_white,
+        "black": bd_black,
+    }
+
+
 class GameLibrary:
     def __init__(self, db_path: Optional[str] = None):
         self.db_path = db_path or default_db_path()
@@ -156,6 +202,8 @@ class GameLibrary:
             ("title", "TEXT DEFAULT ''"),
             ("brilliant_white", "INTEGER DEFAULT 0"),
             ("brilliant_black", "INTEGER DEFAULT 0"),
+            ("tricky_white", "INTEGER DEFAULT 0"),
+            ("tricky_black", "INTEGER DEFAULT 0"),
             ("user_color", "TEXT DEFAULT 'white'"),
             ("favorite", "INTEGER DEFAULT 0"),
             ("new_years_colors", "TEXT DEFAULT ''"),
@@ -170,20 +218,27 @@ class GameLibrary:
             for row in rows:
                 title = (row["title"] or "").strip() or f"{row['white'] or '?'} vs {row['black'] or '?'}"
                 bw, bb = 0, 0
+                tw, tb = 0, 0
                 try:
                     raw = json.loads(row["analysis"] or "{}")
                     items = raw.get("results", []) if isinstance(raw, dict) else raw
                     for it in items:
-                        if it.get("symbol") == "!!":
+                        sym = it.get("symbol")
+                        if sym == "!!":
                             if it.get("color"):
                                 bw += 1
                             else:
                                 bb += 1
+                        elif sym == "!?":
+                            if it.get("color"):
+                                tw += 1
+                            else:
+                                tb += 1
                 except Exception:
                     pass
                 conn.execute(
-                    "UPDATE games SET title = ?, brilliant_white = ?, brilliant_black = ? WHERE id = ?",
-                    (title, bw, bb, row["id"]),
+                    "UPDATE games SET title = ?, brilliant_white = ?, brilliant_black = ?, tricky_white = ?, tricky_black = ? WHERE id = ?",
+                    (title, bw, bb, tw, tb, row["id"]),
                 )
 
     def _conn(self):
@@ -226,9 +281,18 @@ class GameLibrary:
                     )
                 except Exception:
                     r.brilliant_type = "knight"
+            elif r.symbol == "!?" and not getattr(r, "tricky_type", ""):
+                try:
+                    r.tricky_type = C.tricky_category(
+                        chess.Board(r.fen_before), chess.Move.from_uci(r.uci)
+                    )
+                except Exception:
+                    r.tricky_type = "trap"
 
         bw = sum(1 for r in results if r.symbol == "!!" and r.color == chess.WHITE)
         bb = sum(1 for r in results if r.symbol == "!!" and r.color == chess.BLACK)
+        tw = sum(1 for r in results if r.symbol == "!?" and r.color == chess.WHITE)
+        tb = sum(1 for r in results if r.symbol == "!?" and r.color == chess.BLACK)
 
         if user_color not in ("white", "black"):
             user_color = None
@@ -269,9 +333,10 @@ class GameLibrary:
                     INSERT INTO games (
                         key, saved_at, title, white, black, result, date, event,
                         eco, opening, moves, white_acc, black_acc, white_rating, black_rating,
-                        brilliant_white, brilliant_black, user_color, new_years_colors,
+                        brilliant_white, brilliant_black, tricky_white, tricky_black,
+                        user_color, new_years_colors,
                         pgn, analysis, engine
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT(key) DO UPDATE SET
                         saved_at=excluded.saved_at,
                         title=excluded.title,
@@ -289,6 +354,8 @@ class GameLibrary:
                         black_rating=excluded.black_rating,
                         brilliant_white=excluded.brilliant_white,
                         brilliant_black=excluded.brilliant_black,
+                        tricky_white=excluded.tricky_white,
+                        tricky_black=excluded.tricky_black,
                         user_color=excluded.user_color,
                         new_years_colors=excluded.new_years_colors,
                         pgn=excluded.pgn,
@@ -299,7 +366,7 @@ class GameLibrary:
                         key, now, resolved_title, white, black, result, date, event,
                         eco, opening, (len(results) + 1) // 2,
                         w_acc, b_acc, w_rat, b_rat,
-                        bw, bb, user_color, ny_json,
+                        bw, bb, tw, tb, user_color, ny_json,
                         pgn_text, payload, engine_desc,
                     ),
                 )
@@ -348,7 +415,8 @@ class GameLibrary:
         sql = """
             SELECT id, saved_at, title, white, black, result, date, event,
                    eco, opening, moves, white_acc, black_acc, white_rating, black_rating,
-                   brilliant_white, brilliant_black, user_color, favorite, analysis, engine
+                   brilliant_white, brilliant_black, tricky_white, tricky_black,
+                   user_color, favorite, analysis, engine
             FROM games
         """
         params: tuple = ()
@@ -374,6 +442,14 @@ class GameLibrary:
                     bb = int(d.get("brilliant_black") or 0)
                 d["brilliant_white"] = bw
                 d["brilliant_black"] = bb
+                tinfo = _extract_trickies(analysis_raw)
+                tw = tinfo["tw"]
+                tb = tinfo["tb"]
+                if tw == 0 and tb == 0:
+                    tw = int(d.get("tricky_white") or 0)
+                    tb = int(d.get("tricky_black") or 0)
+                d["tricky_white"] = tw
+                d["tricky_black"] = tb
                 uc, matched_by_name = resolve_user_color(
                     d.get("white", ""),
                     d.get("black", ""),
@@ -385,6 +461,9 @@ class GameLibrary:
                 d["brilliant_total"] = bw + bb
                 d["brilliant_yours"] = bb if uc == "black" else bw
                 d["brilliant_opponent"] = bw if uc == "black" else bb
+                d["tricky_total"] = tw + tb
+                d["tricky_yours"] = tb if uc == "black" else tw
+                d["tricky_opponent"] = tw if uc == "black" else tb
                 d["user_color"] = uc
                 d["matched_by_name"] = matched_by_name
                 d["brilliant_breakdown_white"] = binfo["white"]
@@ -394,6 +473,14 @@ class GameLibrary:
                 d["brilliant_breakdown_total"] = {
                     cat: binfo["white"][cat] + binfo["black"][cat]
                     for cat in C.BRILLIANT_CATEGORIES
+                }
+                d["tricky_breakdown_white"] = tinfo["white"]
+                d["tricky_breakdown_black"] = tinfo["black"]
+                d["tricky_breakdown_yours"] = tinfo["black"] if uc == "black" else tinfo["white"]
+                d["tricky_breakdown_opponent"] = tinfo["white"] if uc == "black" else tinfo["black"]
+                d["tricky_breakdown_total"] = {
+                    cat: tinfo["white"][cat] + tinfo["black"][cat]
+                    for cat in C.TRICKY_CATEGORIES
                 }
                 if favorites_only and not d["favorite"]:
                     continue
@@ -412,6 +499,27 @@ class GameLibrary:
             elif mode == "opponent_brilliant":
                 out.sort(
                     key=lambda x: (x["brilliant_opponent"], x["brilliant_total"], x["id"]),
+                    reverse=True,
+                )
+            elif mode == "tricky_yours_to_opp":
+                out.sort(
+                    key=lambda x: (
+                        1 if x["tricky_yours"] > 0 else (0 if x["tricky_opponent"] == 0 else -1),
+                        x["tricky_yours"] - x["tricky_opponent"],
+                        x["tricky_yours"],
+                        -x["tricky_opponent"],
+                        x["id"],
+                    ),
+                    reverse=True,
+                )
+            elif mode == "most_tricky":
+                out.sort(
+                    key=lambda x: (x["tricky_yours"], x["tricky_total"], x["id"]),
+                    reverse=True,
+                )
+            elif mode == "opponent_tricky":
+                out.sort(
+                    key=lambda x: (x["tricky_opponent"], x["tricky_total"], x["id"]),
                     reverse=True,
                 )
             return out
@@ -439,6 +547,13 @@ class GameLibrary:
                     )
                 except Exception:
                     mr.brilliant_type = "knight"
+            elif mr.symbol == "!?" and not getattr(mr, "tricky_type", ""):
+                try:
+                    mr.tricky_type = C.tricky_category(
+                        chess.Board(mr.fen_before), chess.Move.from_uci(mr.uci)
+                    )
+                except Exception:
+                    mr.tricky_type = "trap"
             if idx < len(ply_clocks):
                 ci = ply_clocks[idx]
                 if mr.clock_seconds is None and ci.get("clock_seconds") is not None:

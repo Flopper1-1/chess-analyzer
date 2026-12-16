@@ -386,6 +386,7 @@ class BoardWidget(QWidget):
         self.anim_piece = None
         self.anim_progress = 1.0
         self.anim_is_brilliant = False
+        self.anim_is_tricky = False
         self.anim_start_time = 0.0
         self.anim_duration = 0.56
         self.anim_timer = QTimer(self)
@@ -581,9 +582,10 @@ class BoardWidget(QWidget):
                 self.anim_move = last_move
                 self.anim_piece = pc
                 self.anim_is_brilliant = (badge == "!!")
+                self.anim_is_tricky = (badge == "!?")
                 self.anim_progress = 0.0
                 self.anim_start_time = time.perf_counter()
-                self.anim_duration = 0.56 if self.anim_is_brilliant else 0.16
+                self.anim_duration = 0.56 if self.anim_is_brilliant else (0.32 if self.anim_is_tricky else 0.16)
                 if not self.anim_timer.isActive():
                     self.anim_timer.start()
             else:
@@ -599,6 +601,7 @@ class BoardWidget(QWidget):
         self.anim_piece = None
         self.anim_progress = 1.0
         self.anim_is_brilliant = False
+        self.anim_is_tricky = False
 
     def _tick_anim(self):
         elapsed = time.perf_counter() - self.anim_start_time
@@ -638,6 +641,17 @@ class BoardWidget(QWidget):
             if halo_alpha > 0:
                 p.save()
                 p.setPen(QPen(QColor(38, 198, 218, halo_alpha), max(1.5, d * 0.10)))
+                p.setBrush(Qt.NoBrush)
+                p.drawEllipse(c.center(), halo_r, halo_r)
+                p.restore()
+        elif key == "!?" and slide_t < 1.0:
+            # Subtle purple halo behind the Tricky (!?) badge
+            bt = max(0.0, min(1.0, (slide_t - 0.30) / 0.70))
+            halo_r = d * (0.52 + 0.55 * bt)
+            halo_alpha = int(190 * (1.0 - bt) ** 1.4)
+            if halo_alpha > 0:
+                p.save()
+                p.setPen(QPen(QColor(122, 102, 244, halo_alpha), max(1.5, d * 0.09)))
                 p.setBrush(Qt.NoBrush)
                 p.drawEllipse(c.center(), halo_r, halo_r)
                 p.restore()
@@ -820,6 +834,8 @@ class BoardWidget(QWidget):
             if self.last_move and sq in (self.last_move.from_square, self.last_move.to_square):
                 if self.badge == "!!":
                     hl = QColor(92, 214, 229, 155) if light else QColor(38, 166, 184, 155)
+                elif self.badge == "!?":
+                    hl = QColor(138, 118, 248, 155) if light else QColor(102, 82, 214, 155)
                 else:
                     hl = QColor(205, 210, 106, 145) if light else QColor(170, 162, 58, 145)
                 p.fillRect(sq_rect, hl)
@@ -989,7 +1005,7 @@ class BoardWidget(QWidget):
                 p.drawLine(b, QPointF(b.x() + math.cos(ang + da) * s * 0.3, b.y() + math.sin(ang + da) * s * 0.3))
             self.draw_badge(p, rect(self.alt_move.to_square), "alt", "tl")
         if self.badge and self.last_move:
-            slide_t = self.anim_progress if (animating and self.anim_is_brilliant) else 1.0
+            slide_t = self.anim_progress if (animating and (self.anim_is_brilliant or self.anim_is_tricky)) else 1.0
             self.draw_badge(p, rect(self.last_move.to_square), self.badge, "tr", slide_t=slide_t)
         for sq, key in self.end_badges:
             self.draw_badge(p, rect(sq), key, "tr")
@@ -1101,7 +1117,7 @@ class GraphWidget(QWidget):
         txt = ("%+.2f" % (cp / 100.0)) if abs(cp) < 9000 else ("Mate" if cp > 0 else "-Mate")
         lab = self.labels[i] if i < len(self.labels) else ""
         tag = self.tags[i] if i < len(self.tags) else ""
-        suffix = f"  [{tag}]" if tag in ("!!", "!", "??") else ""
+        suffix = f"  [{tag}]" if tag in ("!!", "!", "!?", "??") else ""
         QToolTip.showText(e.globalPosition().toPoint(), "%s%s\nEval: %s" % (lab, suffix, txt), self)
         self.update()
 
@@ -1138,6 +1154,10 @@ class GraphWidget(QWidget):
                 elif tag == "!":
                     p.setPen(QPen(QColor("#ffffff"), 1.2))
                     p.setBrush(QColor("#3b82f6"))
+                    p.drawEllipse(pt, 3.8, 3.8)
+                elif tag == "!?":
+                    p.setPen(QPen(QColor("#ffffff"), 1.2))
+                    p.setBrush(QColor("#7a66f4"))
                     p.drawEllipse(pt, 3.8, 3.8)
                 elif tag == "??":
                     p.setPen(QPen(QColor("#ffffff"), 1.2))
@@ -4279,7 +4299,7 @@ PasteDialog = OpenOrPasteDialog
 class LibraryDialog(QDialog):
     COLS = [
         "★", "Game Name", "Saved", "White", "Black", "Result",
-        "Brilliant (!!)", "Your !!", "Opp !!", "Opening",
+        "Brilliant (!!)", "Your !!", "Opp !!", "Tricky (!?)", "Opening",
         "White Acc", "Black Acc", "Est. Rating", "Moves",
     ]
     BRIL_COLOR = "#26c6da"
@@ -4289,6 +4309,13 @@ class LibraryDialog(QDialog):
         ("bishop", "Bishop Sacrifices"),
         ("knight", "Knight Sacrifices"),
         ("underpromotion", "Underpromotions"),
+    ]
+    TRICKY_COLOR = "#7a66f4"
+    TRICKY_SPECS = [
+        ("mate_threat", "Checkmate Threats"),
+        ("sacrifice", "Tricky Sacrifices"),
+        ("fork", "Tactical Threats"),
+        ("trap", "Tactical Traps"),
     ]
     _SAC_PIECE_KEYS = {
         "queen": "wQ",
@@ -4303,7 +4330,7 @@ class LibraryDialog(QDialog):
         self.main_win = parent
         self.selected_id = None
         self.setWindowTitle(i18n.tr("lib.title", title=APP_TITLE))
-        self.resize(1160, 640)
+        self.resize(1220, 720)
         lay = QVBoxLayout(self)
 
         top = QHBoxLayout()
@@ -4328,6 +4355,9 @@ class LibraryDialog(QDialog):
         self.bril_sort.addItem(i18n.tr("lib.sort_most_bril"), "most_brilliant")
         self.bril_sort.addItem(i18n.tr("lib.sort_least_bril"), "least_brilliant")
         self.bril_sort.addItem(i18n.tr("lib.sort_opp_bril"), "opponent_brilliant")
+        self.bril_sort.addItem(i18n.tr("lib.sort_tricky_you_opp"), "tricky_yours_to_opp")
+        self.bril_sort.addItem(i18n.tr("lib.sort_most_tricky"), "most_tricky")
+        self.bril_sort.addItem(i18n.tr("lib.sort_opp_tricky"), "opponent_tricky")
         self.bril_sort.currentIndexChanged.connect(self.refresh)
         top.addWidget(self.bril_sort)
         lay.addLayout(top)
@@ -4406,6 +4436,68 @@ class LibraryDialog(QDialog):
         bp_lay.addLayout(cards_row)
         lay.addWidget(self.bril_panel)
 
+        # ---- Tricky Moves Breakdown Section (directly beneath Brilliant Moves) ----
+        self.tricky_panel = QFrame()
+        self.tricky_panel.setObjectName("TrickyPanel")
+        self.tricky_panel.setStyleSheet(
+            "QFrame#TrickyPanel { background:#1f1f1f; border:1px solid #444; border-radius:4px; padding:5px; }"
+        )
+        tp_lay = QVBoxLayout(self.tricky_panel)
+        tp_lay.setContentsMargins(10, 6, 10, 6)
+        tp_lay.setSpacing(5)
+
+        t_banner = QHBoxLayout()
+        self.tricky_icon = QLabel()
+        tpm = icons.pixmap_for_key("!?", 22)
+        if tpm is not None:
+            self.tricky_icon.setPixmap(tpm)
+        self.tricky_summary_label = QLabel()
+        self.tricky_summary_label.setTextFormat(Qt.RichText)
+        self.tricky_summary_label.setStyleSheet(f"font-size:13px; color:{self.TRICKY_COLOR};")
+        t_banner.addWidget(self.tricky_icon)
+        t_banner.addWidget(self.tricky_summary_label, 1)
+        tp_lay.addLayout(t_banner)
+
+        t_cards_row = QHBoxLayout()
+        t_cards_row.setSpacing(8)
+        self.tricky_cat_labels = {}
+        tricky_title_keys = {
+            "mate_threat": "lib.tricky_mate_threat",
+            "sacrifice": "lib.tricky_sacrifice",
+            "fork": "lib.tricky_fork",
+            "trap": "lib.tricky_trap",
+        }
+        tricky_card_pm = icons.pixmap_for_key("!?", 18)
+        for key, title in self.TRICKY_SPECS:
+            card = QFrame()
+            card.setObjectName("TrickyCard")
+            card.setStyleSheet(
+                f"QFrame#TrickyCard {{ background:#262626; border:1px solid #444; border-left:3px solid {self.TRICKY_COLOR}; border-radius:4px; padding:3px 8px; }}"
+            )
+            cl = QVBoxLayout(card)
+            cl.setContentsMargins(6, 4, 6, 4)
+            cl.setSpacing(2)
+            cl.setAlignment(Qt.AlignCenter)
+            if tricky_card_pm is not None:
+                ic_lbl = QLabel()
+                ic_lbl.setStyleSheet("border:none; background:transparent; padding:0px;")
+                ic_lbl.setFixedSize(20, 20)
+                ic_lbl.setAlignment(Qt.AlignCenter)
+                ic_lbl.setPixmap(tricky_card_pm)
+                cl.addWidget(ic_lbl, 0, Qt.AlignHCenter)
+            t_lbl = QLabel(i18n.tr(tricky_title_keys.get(key, "")) if key in tricky_title_keys else title)
+            t_lbl.setAlignment(Qt.AlignCenter)
+            t_lbl.setStyleSheet("font-size:11px; color:#ccc; border:none; padding:0px;")
+            cl.addWidget(t_lbl, 0, Qt.AlignHCenter)
+            v_lbl = QLabel("0")
+            v_lbl.setAlignment(Qt.AlignCenter)
+            v_lbl.setStyleSheet(f"font-size:15px; font-weight:bold; color:{self.TRICKY_COLOR}; border:none; padding:0px;")
+            cl.addWidget(v_lbl, 0, Qt.AlignHCenter)
+            t_cards_row.addWidget(card, 1)
+            self.tricky_cat_labels[key] = v_lbl
+        tp_lay.addLayout(t_cards_row)
+        lay.addWidget(self.tricky_panel)
+
         self.table = QTableWidget(0, len(self.COLS))
         loc_cols = [
             "★",
@@ -4417,6 +4509,7 @@ class LibraryDialog(QDialog):
             i18n.tr("lib.col_bril"),
             i18n.tr("lib.col_your_bril"),
             i18n.tr("lib.col_opp_bril"),
+            i18n.tr("lib.col_tricky"),
             i18n.tr("lib.col_opening"),
             i18n.tr("lib.col_white_acc"),
             i18n.tr("lib.col_black_acc"),
@@ -4432,7 +4525,7 @@ class LibraryDialog(QDialog):
         hh = self.table.horizontalHeader()
         hh.setSectionResizeMode(QHeaderView.ResizeToContents)
         hh.setSectionResizeMode(1, QHeaderView.Stretch)
-        hh.setSectionResizeMode(9, QHeaderView.Stretch)
+        hh.setSectionResizeMode(10, QHeaderView.Stretch)
         self.table.cellClicked.connect(self._on_cell_clicked)
         self.table.cellDoubleClicked.connect(lambda _r, c: c != 0 and self.open_selected())
         lay.addWidget(self.table, 1)
@@ -4480,17 +4573,28 @@ class LibraryDialog(QDialog):
         self.table.setRowCount(len(self.rows))
         fmt_acc = lambda v: "–" if v is None else f"{v:.1f}%"
         bril_pm = icons.pixmap_for_key("!!", 18)
+        tricky_pm = icons.pixmap_for_key("!?", 18)
         total_bril_all = sum(r.get("brilliant_total", 0) for r in self.rows)
         yours_bril_all = sum(r.get("brilliant_yours", 0) for r in self.rows)
         opp_bril_all = sum(r.get("brilliant_opponent", 0) for r in self.rows)
         cat_yours = {cat: 0 for cat in C.BRILLIANT_CATEGORIES}
         cat_total = {cat: 0 for cat in C.BRILLIANT_CATEGORIES}
+        total_tricky_all = sum(r.get("tricky_total", 0) for r in self.rows)
+        yours_tricky_all = sum(r.get("tricky_yours", 0) for r in self.rows)
+        opp_tricky_all = sum(r.get("tricky_opponent", 0) for r in self.rows)
+        tcat_yours = {cat: 0 for cat in C.TRICKY_CATEGORIES}
+        tcat_total = {cat: 0 for cat in C.TRICKY_CATEGORIES}
         for r in self.rows:
             by = r.get("brilliant_breakdown_yours") or {}
             bt = r.get("brilliant_breakdown_total") or {}
             for cat in C.BRILLIANT_CATEGORIES:
                 cat_yours[cat] += int(by.get(cat, 0))
                 cat_total[cat] += int(bt.get(cat, 0))
+            ty = r.get("tricky_breakdown_yours") or {}
+            tt = r.get("tricky_breakdown_total") or {}
+            for cat in C.TRICKY_CATEGORIES:
+                tcat_yours[cat] += int(ty.get(cat, 0))
+                tcat_total[cat] += int(tt.get(cat, 0))
 
         user_tag = i18n.tr("lib.banner_user", name=uname) if uname else i18n.tr("lib.banner_set_name")
         yours_part = i18n.tr("lib.banner_yours", n=yours_bril_all)
@@ -4509,6 +4613,20 @@ class LibraryDialog(QDialog):
             if lbl is not None:
                 lbl.setText(f"{mine_n}" if mine_n == all_n else i18n.tr("lib.all_count", mine=mine_n, all=all_n))
 
+        tricky_yours_part = i18n.tr("lib.banner_tricky_yours", n=yours_tricky_all)
+        tricky_across_part = i18n.tr("lib.banner_across", tot=total_tricky_all, n=len(self.rows))
+        self.tricky_summary_label.setText(
+            f"<b>{tricky_yours_part}</b> {user_tag} "
+            f"&nbsp;•&nbsp; <b>{opp_part}</b> {opp_tricky_all} "
+            f"&nbsp;•&nbsp; <b>{all_part}</b> {tricky_across_part}"
+        )
+        for key, _title in self.TRICKY_SPECS:
+            mine_n = tcat_yours.get(key, 0)
+            all_n = tcat_total.get(key, 0)
+            lbl = self.tricky_cat_labels.get(key)
+            if lbl is not None:
+                lbl.setText(f"{mine_n}" if mine_n == all_n else i18n.tr("lib.all_count", mine=mine_n, all=all_n))
+
         for r_idx, row in enumerate(self.rows):
             is_fav = bool(row.get("favorite"))
             fav_str = "★" if is_fav else "☆"
@@ -4521,6 +4639,11 @@ class LibraryDialog(QDialog):
             btot = int(row.get("brilliant_total") or 0)
             byours = int(row.get("brilliant_yours") or 0)
             bopp = int(row.get("brilliant_opponent") or 0)
+            tw = int(row.get("tricky_white") or 0)
+            tb = int(row.get("tricky_black") or 0)
+            ttot = int(row.get("tricky_total") or 0)
+            tyours = int(row.get("tricky_yours") or 0)
+            topp = int(row.get("tricky_opponent") or 0)
             uc_key = (row.get("user_color") or "white").lower()
             uc_disp = i18n.tr("side.black") if uc_key == "black" else i18n.tr("side.white")
             matched_by_name = bool(row.get("matched_by_name"))
@@ -4529,6 +4652,7 @@ class LibraryDialog(QDialog):
             bril_str = f"{btot} ({bw}{w_abbr} / {bb}{b_abbr})" if btot > 0 else "0"
             yours_str = f"{byours} ({uc_disp})"
             opp_str = str(bopp)
+            tricky_str = f"{ttot} ({tyours}/{topp})" if ttot > 0 else "0"
             vals = [
                 fav_str,
                 row.get("title") or f"{row['white']} vs {row['black']}",
@@ -4539,6 +4663,7 @@ class LibraryDialog(QDialog):
                 bril_str,
                 yours_str,
                 opp_str,
+                tricky_str,
                 opening,
                 fmt_acc(row["white_acc"]),
                 fmt_acc(row["black_acc"]),
@@ -4552,10 +4677,17 @@ class LibraryDialog(QDialog):
                 if bd_yours.get(k, 0) > 0
             ]
             bd_desc = (", ".join(bd_parts)) if bd_parts else i18n.tr("lib.no_bril")
+            tbd_yours = row.get("tricky_breakdown_yours") or {}
+            tbd_parts = [
+                f"{tbd_yours.get(k, 0)} {i18n.tricky_type_label(k) or k.title()}"
+                for k in C.TRICKY_CATEGORIES
+                if tbd_yours.get(k, 0) > 0
+            ]
+            tbd_desc = (", ".join(tbd_parts)) if tbd_parts else i18n.tr("lib.no_tricky")
             match_note = i18n.tr("lib.matched_user", name=uname) if matched_by_name else i18n.tr("lib.unmatched_note")
             for c_idx, val in enumerate(vals):
                 it = QTableWidgetItem(val)
-                if c_idx in (0, 2, 5, 6, 7, 8, 10, 11, 12, 13):
+                if c_idx in (0, 2, 5, 6, 7, 8, 9, 11, 12, 13, 14):
                     it.setTextAlignment(Qt.AlignCenter)
                 if c_idx == 0:
                     it.setToolTip(i18n.tr("lib.fav_tip"))
@@ -4570,6 +4702,15 @@ class LibraryDialog(QDialog):
                         f = it.font(); f.setBold(True); it.setFont(f)
                 if c_idx == 8 and bopp > 0:
                     it.setForeground(QColor("#26c6da"))
+                if c_idx == 9:
+                    it.setToolTip(i18n.tr("lib.yours_tip", uc=uc_disp, note=match_note, desc=tbd_desc))
+                    if ttot > 0 and tricky_pm is not None:
+                        it.setIcon(QIcon(tricky_pm))
+                    if tyours > 0:
+                        it.setForeground(QColor(self.TRICKY_COLOR))
+                        f = it.font(); f.setBold(True); it.setFont(f)
+                    elif topp > 0:
+                        it.setForeground(QColor(self.TRICKY_COLOR))
                 self.table.setItem(r_idx, c_idx, it)
         if self.rows:
             self.table.selectRow(0)
@@ -5563,8 +5704,8 @@ class MainWindow(QMainWindow):
             self.table.setCellWidget(k + 1, 6, self.best_button(k + 1))
 
     def alt_for(self, r):
-        """Best alternative move (from the position before r) when r was an inaccuracy/mistake/blunder."""
-        if r and r.symbol in ("?!", "?", "??", "miss") and r.pv_uci and r.pv_uci[0] != r.uci:
+        """Best alternative move (from the position before r) when r was tricky or an inaccuracy/mistake/blunder."""
+        if r and r.symbol in ("!?", "?!", "?", "??", "miss") and r.pv_uci and r.pv_uci[0] != r.uci:
             try:
                 return chess.Move.from_uci(r.pv_uci[0])
             except Exception:
@@ -5593,6 +5734,9 @@ class MainWindow(QMainWindow):
             if sym == "!!" and getattr(r, "brilliant_type", ""):
                 bt_label = i18n.brilliant_type_label(r.brilliant_type)
                 tip += f" ({bt_label})"
+            elif sym == "!?" and getattr(r, "tricky_type", ""):
+                tt_label = i18n.tricky_type_label(r.tricky_type)
+                tip += f" ({tt_label})"
             if r.best_san and self.alt_for(r):
                 tip += " – " + i18n.tr("tip.best_was", best=r.best_san)
             it.setToolTip(tip)
@@ -5612,8 +5756,14 @@ class MainWindow(QMainWindow):
         self.table.setItem(row, 5, col5_it)
 
     # ------------------------------------------------------------ saving
-    NAGS = {"!!": chess.pgn.NAG_BRILLIANT_MOVE, "!": chess.pgn.NAG_GOOD_MOVE, "?!": chess.pgn.NAG_DUBIOUS_MOVE,
-            "?": chess.pgn.NAG_MISTAKE, "??": chess.pgn.NAG_BLUNDER}
+    NAGS = {
+        "!!": chess.pgn.NAG_BRILLIANT_MOVE,
+        "!": chess.pgn.NAG_GOOD_MOVE,
+        "!?": chess.pgn.NAG_SPECULATIVE_MOVE,
+        "?!": chess.pgn.NAG_DUBIOUS_MOVE,
+        "?": chess.pgn.NAG_MISTAKE,
+        "??": chess.pgn.NAG_BLUNDER,
+    }
 
     def annotated_pgn(self, idx):
         """PGN text of game idx with NAGs, [%eval] and a short comment per analysed move."""
@@ -5635,7 +5785,7 @@ class MainWindow(QMainWindow):
             if r.eval_after is not None:
                 ev = r.eval_after_text or ("%+.2f" % (r.eval_after / 100.0))
                 parts.append("[%%eval %s]" % (ev.lstrip("+") if not ev.startswith("#") and not ev.startswith("-#") else ev))
-            if r.symbol in ("?!", "?", "??", "miss") and r.best_san and r.best_san != r.san:
+            if r.symbol in ("!?", "?!", "?", "??", "miss") and r.best_san and r.best_san != r.san:
                 parts.append("best was " + r.best_san)
             if r.opening:
                 last_open = (r.eco, r.opening)
@@ -5827,6 +5977,7 @@ class MainWindow(QMainWindow):
         explanation: str = "",
         move_num_label: str = "",
         brilliant_type: str = "",
+        tricky_type: str = "",
         is_manual: bool = False,
         pending: bool = False,
     ):
@@ -5857,6 +6008,9 @@ class MainWindow(QMainWindow):
         if symbol == "!!" and brilliant_type:
             bt_label = i18n.brilliant_type_label(brilliant_type)
             sym_name = f"{sym_name} · {bt_label}"
+        elif symbol == "!?" and tricky_type:
+            tt_label = i18n.tricky_type_label(tricky_type)
+            sym_name = f"{sym_name} · {tt_label}"
         tag_col = styles.color(symbol) if symbol else ""
         move_hdr = f"{move_num_label} {san}".strip()
         prefix = i18n.tr("explain.alternate_prefix") if is_manual else ""
@@ -5885,7 +6039,7 @@ class MainWindow(QMainWindow):
         mv = self.basic[idx - 1][3] if idx else None
         r = self.results[idx - 1] if idx and idx - 1 < len(self.results) else None
         sym = r.symbol if r else ""
-        do_anim = bool(animate and mv is not None and (sym == "!!" or idx != prev_idx))
+        do_anim = bool(animate and mv is not None and (sym in ("!!", "!?") or idx != prev_idx))
         self.board.set_position(b, mv, sym, self.alt_for(r), self.end_badges(b, idx), animate=do_anim)
         if play_sound and idx > 0 and mv is not None and idx != prev_idx:
             b_before = self.board_at(idx - 1)
@@ -5936,6 +6090,7 @@ class MainWindow(QMainWindow):
                     explanation=ex_txt,
                     move_num_label=num_lbl,
                     brilliant_type=getattr(r, "brilliant_type", ""),
+                    tricky_type=getattr(r, "tricky_type", ""),
                     is_manual=False,
                     pending=False,
                 )
@@ -7646,6 +7801,7 @@ class MainWindow(QMainWindow):
                     explanation=EX.explain_result(ar),
                     move_num_label=num_lbl,
                     brilliant_type=getattr(ar, "brilliant_type", ""),
+                    tricky_type=getattr(ar, "tricky_type", ""),
                     is_manual=False,
                     pending=False,
                 )
@@ -7662,7 +7818,7 @@ class MainWindow(QMainWindow):
             r = st.get("result")
             sym = r.symbol if r else ""
             alt_mv = self.alt_for(r) if r else None
-            do_anim = bool(animate and (prev_step_index != idx or sym == "!!"))
+            do_anim = bool(animate and (prev_step_index != idx or sym in ("!!", "!?")))
             self.board.set_position(b_after, mv, sym, alt_mv, [], animate=do_anim)
             if play_sound and prev_step_index != idx:
                 is_draw_end = (
@@ -7691,6 +7847,7 @@ class MainWindow(QMainWindow):
                     explanation=EX.explain_result(r),
                     move_num_label=num_lbl,
                     brilliant_type=getattr(r, "brilliant_type", ""),
+                    tricky_type=getattr(r, "tricky_type", ""),
                     is_manual=True,
                     pending=False,
                 )

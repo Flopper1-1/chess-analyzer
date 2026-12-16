@@ -347,6 +347,9 @@ EXTRA_TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "slot.abandon_black": "Abandon (Black king)",
         "slot.timeout_white": "Timeout (White king)",
         "slot.timeout_black": "Timeout (Black king)",
+        "lib.banner_tricky_yours": "Your Tricky Moves (!?): {n}",
+        "lib.no_tricky": "No tricky moves",
+        "slot.tricky": "Tricky (!?)",
     },
     "ru": {
         "btn.ok": "ОК",
@@ -693,6 +696,9 @@ EXTRA_TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "slot.abandon_black": "Брошена (чёрный король)",
         "slot.timeout_white": "Время (белый король)",
         "slot.timeout_black": "Время (чёрный король)",
+        "lib.banner_tricky_yours": "Ваши хитрые ходы (!?): {n}",
+        "lib.no_tricky": "Нет хитрых ходов",
+        "slot.tricky": "Хитрый (!?)",
     },
     "fr": {
         "btn.ok": "OK",
@@ -1039,6 +1045,9 @@ EXTRA_TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "slot.abandon_black": "Déconnexion (roi noir)",
         "slot.timeout_white": "Temps écoulé (roi blanc)",
         "slot.timeout_black": "Temps écoulé (roi noir)",
+        "lib.banner_tricky_yours": "Vos coups piégeux (!?) : {n}",
+        "lib.no_tricky": "Aucun coup piégeux",
+        "slot.tricky": "Piégeux (!?)",
     },
     "es": {
         "btn.ok": "Aceptar",
@@ -1385,6 +1394,9 @@ EXTRA_TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "slot.abandon_black": "Desconexión (rey negro)",
         "slot.timeout_white": "Tiempo (rey blanco)",
         "slot.timeout_black": "Tiempo (rey negro)",
+        "lib.banner_tricky_yours": "Tus jugadas engañosas (!?): {n}",
+        "lib.no_tricky": "Sin jugadas engañosas",
+        "slot.tricky": "Engañoso (!?)",
     },
 }
 
@@ -1537,6 +1549,9 @@ _EXTRA_PER_LANG: Dict[str, Dict[str, str]] = {
         "slot.checkmate_white": "Matt (Weiß)", "slot.checkmate_black": "Matt (Schwarz)", "slot.draw_white": "Remis (Weiß)", "slot.draw_black": "Remis (Schwarz)",
         "slot.resign_white": "Aufgabe (Weiß)", "slot.resign_black": "Aufgabe (Schwarz)", "slot.abandon_white": "Abbruch (Weiß)", "slot.abandon_black": "Abbruch (Schwarz)",
         "slot.timeout_white": "Zeit (Weiß)", "slot.timeout_black": "Zeit (Schwarz)",
+        "lib.banner_tricky_yours": "Deine kniffligen Züge (!?): {n}",
+        "lib.no_tricky": "Keine kniffligen Züge",
+        "slot.tricky": "Knifflig (!?)",
     },
     "pt": {
         "btn.ok": "OK", "btn.cancel": "Cancelar", "btn.apply": "Aplicar", "btn.close": "Fechar",
@@ -1695,6 +1710,9 @@ _EXTRA_PER_LANG: Dict[str, Dict[str, str]] = {
         "slot.resign_white": "Abandono (Rei branco)", "slot.resign_black": "Abandono (Rei preto)",
         "slot.abandon_white": "Desistência (Rei branco)", "slot.abandon_black": "Desistência (Rei preto)",
         "slot.timeout_white": "Tempo esgotado (Rei branco)", "slot.timeout_black": "Tempo esgotado (Rei preto)",
+        "lib.banner_tricky_yours": "Seus lances complicados (!?): {n}",
+        "lib.no_tricky": "Sem lances complicados",
+        "slot.tricky": "Complicado (!?)",
     },
     "it": {
         "btn.ok": "OK", "btn.cancel": "Annulla", "btn.apply": "Applica", "btn.close": "Chiudi",
@@ -1853,6 +1871,9 @@ _EXTRA_PER_LANG: Dict[str, Dict[str, str]] = {
         "slot.resign_white": "Abbandono (Re bianco)", "slot.resign_black": "Abbandono (Re nero)",
         "slot.abandon_white": "Partita abbandonata (Re bianco)", "slot.abandon_black": "Partita abbandonata (Re nero)",
         "slot.timeout_white": "Tempo scaduto (Re bianco)", "slot.timeout_black": "Tempo scaduto (Re nero)",
+        "lib.banner_tricky_yours": "Le tue mosse insidiose (!?): {n}",
+        "lib.no_tricky": "Nessuna mossa insidiosa",
+        "slot.tricky": "Insidiosa (!?)",
     },
     "pl": {
         "btn.ok": "OK", "btn.cancel": "Anuluj", "btn.apply": "Zastosuj", "btn.close": "Zamknij",
@@ -2011,6 +2032,9 @@ _EXTRA_PER_LANG: Dict[str, Dict[str, str]] = {
         "slot.resign_white": "Rezygnacja (Biały król)", "slot.resign_black": "Rezygnacja (Czarny król)",
         "slot.abandon_white": "Porzucenie (Biały król)", "slot.abandon_black": "Porzucenie (Czarny król)",
         "slot.timeout_white": "Czas minął (Biały król)", "slot.timeout_black": "Czas minął (Czarny król)",
+        "lib.banner_tricky_yours": "Twoje podchwytliwe ruchy (!?): {n}",
+        "lib.no_tricky": "Brak podchwytliwych ruchów",
+        "slot.tricky": "Podchwytliwy (!?)",
     },
     "nl": {
         "btn.ok": "OK", "btn.cancel": "Annuleren", "btn.apply": "Toepassen", "btn.close": "Sluiten",
@@ -2169,6 +2193,9 @@ _EXTRA_PER_LANG: Dict[str, Dict[str, str]] = {
         "slot.resign_white": "Opgegeven (Witte koning)", "slot.resign_black": "Opgegeven (Zwarte koning)",
         "slot.abandon_white": "Afgebroken (Witte koning)", "slot.abandon_black": "Afgebroken (Zwarte koning)",
         "slot.timeout_white": "Tijd om (Witte koning)", "slot.timeout_black": "Tijd om (Zwarte koning)",
+        "lib.banner_tricky_yours": "Jouw listige zetten (!?): {n}",
+        "lib.no_tricky": "Geen listige zetten",
+        "slot.tricky": "Listig (!?)",
     },
     "tr": {
         "btn.ok": "Tamam", "btn.cancel": "İptal", "btn.apply": "Uygula", "btn.close": "Kapat",
@@ -2327,6 +2354,9 @@ _EXTRA_PER_LANG: Dict[str, Dict[str, str]] = {
         "slot.resign_white": "Terk (Beyaz şah)", "slot.resign_black": "Terk (Siyah şah)",
         "slot.abandon_white": "Yarıda Bırakma (Beyaz şah)", "slot.abandon_black": "Yarıda Bırakma (Siyah şah)",
         "slot.timeout_white": "Süre Doldu (Beyaz şah)", "slot.timeout_black": "Süre Doldu (Siyah şah)",
+        "lib.banner_tricky_yours": "Aldatıcı Hamlelerin (!?): {n}",
+        "lib.no_tricky": "Aldatıcı hamle yok",
+        "slot.tricky": "Aldatıcı (!?)",
     },
     "uk": {
         "btn.ok": "ОК", "btn.cancel": "Скасувати", "btn.apply": "Застосувати", "btn.close": "Закрити",
@@ -2485,6 +2515,9 @@ _EXTRA_PER_LANG: Dict[str, Dict[str, str]] = {
         "slot.resign_white": "Здача (Білий король)", "slot.resign_black": "Здача (Чорний король)",
         "slot.abandon_white": "Перервано (Білий король)", "slot.abandon_black": "Перервано (Чорний король)",
         "slot.timeout_white": "Час вичерпано (Білий король)", "slot.timeout_black": "Час вичерпано (Чорний король)",
+        "lib.banner_tricky_yours": "Ваші хитрі ходи (!?): {n}",
+        "lib.no_tricky": "Немає хитрих ходів",
+        "slot.tricky": "Хитрий (!?)",
     },
     "zh": {
         "btn.ok": "确定", "btn.cancel": "取消", "btn.apply": "应用", "btn.close": "关闭",
@@ -2643,6 +2676,9 @@ _EXTRA_PER_LANG: Dict[str, Dict[str, str]] = {
         "slot.resign_white": "认输（白王）", "slot.resign_black": "认输（黑王）",
         "slot.abandon_white": "弃赛（白王）", "slot.abandon_black": "弃赛（黑王）",
         "slot.timeout_white": "超时（白王）", "slot.timeout_black": "超时（黑王）",
+        "lib.banner_tricky_yours": "你的刁钻着法 (!?)：{n}",
+        "lib.no_tricky": "暂无刁钻着法",
+        "slot.tricky": "刁钻 (!?)",
     },
     "ja": {
         "btn.ok": "OK", "btn.cancel": "キャンセル", "btn.apply": "適用", "btn.close": "閉じる",
@@ -2801,6 +2837,9 @@ _EXTRA_PER_LANG: Dict[str, Dict[str, str]] = {
         "slot.resign_white": "投了（白キング）", "slot.resign_black": "投了（黒キング）",
         "slot.abandon_white": "放棄（白キング）", "slot.abandon_black": "放棄（黒キング）",
         "slot.timeout_white": "時間切れ（白キング）", "slot.timeout_black": "時間切れ（黒キング）",
+        "lib.banner_tricky_yours": "自分のトリッキーな手 (!?): {n}",
+        "lib.no_tricky": "トリッキーな手はありません",
+        "slot.tricky": "トリッキー (!?)",
     },
     "ko": {
         "btn.ok": "확인", "btn.cancel": "취소", "btn.apply": "적용", "btn.close": "닫기",
@@ -2959,6 +2998,9 @@ _EXTRA_PER_LANG: Dict[str, Dict[str, str]] = {
         "slot.resign_white": "기권 (백 킹)", "slot.resign_black": "기권 (흑 킹)",
         "slot.abandon_white": "대국 포기 (백 킹)", "slot.abandon_black": "대국 포기 (흑 킹)",
         "slot.timeout_white": "시간 초과 (백 킹)", "slot.timeout_black": "시간 초과 (흑 킹)",
+        "lib.banner_tricky_yours": "내 까다로운 수 (!?): {n}",
+        "lib.no_tricky": "까다로운 수 없음",
+        "slot.tricky": "까다로운 수 (!?)",
     },
     "hi": {
         "btn.ok": "ठीक है", "btn.cancel": "रद्द करें", "btn.apply": "लागू करें", "btn.close": "बंद करें",
@@ -3117,6 +3159,9 @@ _EXTRA_PER_LANG: Dict[str, Dict[str, str]] = {
         "slot.resign_white": "त्याग (सफ़ेद बादशाह)", "slot.resign_black": "त्याग (काला बादशाह)",
         "slot.abandon_white": "परित्याग (सफ़ेद बादशाह)", "slot.abandon_black": "परित्याग (काला बादशाह)",
         "slot.timeout_white": "समय समाप्त (सफ़ेद बादशाह)", "slot.timeout_black": "समय समाप्त (काला बादशाह)",
+        "lib.banner_tricky_yours": "आपकी पेचीदा चालें (!?): {n}",
+        "lib.no_tricky": "कोई पेचीदा चाल नहीं",
+        "slot.tricky": "पेचीदा (!?)",
     },
     "ar": {
         "btn.ok": "موافق", "btn.cancel": "إلغاء", "btn.apply": "تطبيق", "btn.close": "إغلاق",
@@ -3275,6 +3320,9 @@ _EXTRA_PER_LANG: Dict[str, Dict[str, str]] = {
         "slot.resign_white": "استسلام (الملك الأبيض)", "slot.resign_black": "استسلام (الملك الأسود)",
         "slot.abandon_white": "انسحاب (الملك الأبيض)", "slot.abandon_black": "انسحاب (الملك الأسود)",
         "slot.timeout_white": "انتهاء الوقت (الملك الأبيض)", "slot.timeout_black": "انتهاء الوقت (الملك الأسود)",
+        "lib.banner_tricky_yours": "نقلاتك المخادعة (!?): {n}",
+        "lib.no_tricky": "لا توجد نقلات مخادعة",
+        "slot.tricky": "مخادعة (!?)",
     },
 }
 

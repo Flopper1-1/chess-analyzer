@@ -208,3 +208,43 @@ def test_single_move_live_analysis_and_chain(tmp_path):
         assert isinstance(old_exp, str)
     finally:
         eng.quit()
+
+
+def test_tricky_explanations_and_pgn_export():
+    b = chess.Board("3r1r1k/1p1bNp1p/p5p1/2p5/4P1Q1/4R3/P1q2PPP/R5K1 w - - 0 25")
+    for tt, threat in (
+        ("mate_threat", "Qf6#"),
+        ("sacrifice", "Bxf7"),
+        ("fork", "Nc7+"),
+        ("trap", "c4"),
+    ):
+        txt = EX.explain_move(
+            b.fen(),
+            "g4h4",
+            "!?",
+            eval_before=15,
+            eval_after=-40,
+            best_san="Qg5",
+            best_uci="g4g5",
+            tricky_type=tt,
+            tricky_threat=threat,
+        )
+        assert "Qh4" in txt and "Qg5" in txt and threat in txt
+        res_obj = A.MoveResult(
+            ply=49,
+            color=True,
+            san="Qh4",
+            uci="g4h4",
+            fen_before=b.fen(),
+            fen_after="",
+            symbol="!?",
+            tricky_type=tt,
+            tricky_threat=threat,
+            best_san="Qg5",
+            pv=["Qg5"],
+            pv_uci=["g4g5"],
+            eval_before=15,
+            eval_after=-40,
+            analysed=True,
+        )
+        assert EX.explain_result(res_obj) == txt

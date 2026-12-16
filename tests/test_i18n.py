@@ -45,15 +45,17 @@ def test_i18n_catalog_completeness_and_fallback():
                 )
 
         # Verify localized annotation names and brilliant archetypes
-        for lang_code, expected_bril, expected_q in (
-            ("en", "Brilliant", "Queen Sacrifice"),
-            ("ru", "Блестяще", "Жертва ферзя"),
-            ("fr", "Brillant", "Sacrifice de dame"),
-            ("es", "Brillante", "Sacrificio de dama"),
+        for lang_code, expected_bril, expected_q, expected_tricky, expected_mt in (
+            ("en", "Brilliant", "Queen Sacrifice", "Tricky", "Checkmate Threat"),
+            ("ru", "Блестяще", "Жертва ферзя", "Хитрый", "Угроза мата"),
+            ("fr", "Brillant", "Sacrifice de dame", "Piégeux", "Menace de mat"),
+            ("es", "Brillante", "Sacrificio de dama", "Engañoso", "Amenaza de mate"),
         ):
             i18n.set_language(lang_code)
             assert styles.name("!!") == expected_bril
             assert i18n.brilliant_type_label("queen") == expected_q
+            assert styles.name("!?") == expected_tricky
+            assert i18n.tricky_type_label("mate_threat") == expected_mt
     finally:
         i18n.set_language("en")
 
@@ -174,6 +176,8 @@ def test_dialogs_localized_in_non_english(tmp_path):
         lib_dlg.setAttribute(Qt.WA_DontShowOnScreen, True)
         assert lib_dlg.windowTitle() == ru["lib.title"].format(title=M.APP_TITLE)
         assert lib_dlg.btn_open.text() == ru["lib.btn_open"]
+        assert lib_dlg.table.horizontalHeaderItem(9).text() == ru["lib.col_tricky"]
+        assert lib_dlg.bril_sort.itemText(lib_dlg.bril_sort.findData("tricky_yours_to_opp")) == ru["lib.sort_tricky_you_opp"]
         lib_dlg.close()
     finally:
         i18n.set_language(prev_lang or "en")

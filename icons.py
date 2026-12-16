@@ -11,13 +11,13 @@ from openings import resource_path
 
 # annotation key -> icon file stem
 KEY_TO_STEM = {
-    "!!": "brilliant", "!": "great_find", "+++": "best", "++": "excellent", "+": "good",
+    "!!": "brilliant", "!": "great_find", "!?": "tricky", "+++": "best", "++": "excellent", "+": "good",
     "/": "book", "miss": "incorrect", "?!": "inaccuracy", "?": "mistake", "??": "blunder",
     "forced": "forced", "alt": "alternative",
 }
 # (stem, label) in display order for the Settings dialog
 ICON_LIST = [
-    ("brilliant", "Brilliant  !!"), ("great_find", "Great  !"), ("best", "Best"),
+    ("brilliant", "Brilliant  !!"), ("great_find", "Great  !"), ("tricky", "Tricky  !?"), ("best", "Best"),
     ("excellent", "Excellent"), ("good", "Good"), ("book", "Book"),
     ("incorrect", "Miss (missed win)"), ("inaccuracy", "Inaccuracy  ?!"), ("mistake", "Mistake  ?"), ("blunder", "Blunder  ??"),
     ("forced", "Forced move"), ("alternative", "Best alternative"),

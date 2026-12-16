@@ -618,3 +618,121 @@ def test_sound_board_background_and_piece_templates(tmp_path, monkeypatch):
     assert themes.set_piece_slot(pt["id"], "wK", str(png))
     assert "wK" in themes.get_piece_template(pt["id"])["pieces"]
     assert themes.delete_piece_template(pt["id"])
+
+
+def test_tricky_icons_library_migration_sorting_and_dialog(tmp_path):
+    import json
+    import sqlite3
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QApplication
+    import analysis as A
+    import icons
+    import main as M
+    import styles
+    import themes
+
+    QApplication.instance() or QApplication([])
+
+    # 1. Tricky (!?) assets, style defaults, and theme slots
+    assert "!?" in styles.DEFAULTS
+    assert styles.DEFAULTS["!?"][2].lower() == "#7a66f4"
+    pm = icons.pixmap_for_key("!?", 24)
+    assert pm is not None and not pm.isNull()
+    assert any(k == "!?" for k, _lbl in themes.ANNOTATION_SLOTS)
+    repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+    for pack in ("aero", "christmas", "halloween", "inkwell", "midnight_gold", "new_year", "sakura", "space"):
+        assert os.path.exists(os.path.join(repo_root, "assets", "annotations", pack, "tricky.png")), pack
+
+    # 2. Legacy DB schema migration backfills tricky_white / tricky_black from analysis JSON
+    db_mig = str(tmp_path / "legacy_mig.db")
+    with sqlite3.connect(db_mig) as conn:
+        conn.execute(
+            """CREATE TABLE games (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT UNIQUE, saved_at TEXT,
+                title TEXT DEFAULT '', white TEXT, black TEXT, result TEXT, date TEXT,
+                event TEXT, eco TEXT, opening TEXT, moves INTEGER, white_acc REAL,
+                black_acc REAL, white_rating INTEGER, black_rating INTEGER,
+                brilliant_white INTEGER DEFAULT 0, brilliant_black INTEGER DEFAULT 0,
+                user_color TEXT DEFAULT 'white', favorite INTEGER DEFAULT 0,
+                new_years_colors TEXT DEFAULT '', pgn TEXT, analysis TEXT, engine TEXT
+            )"""
+        )
+        legacy_payload = json.dumps({
+            "version": 1,
+            "results": [
+                {"ply": 1, "color": True, "symbol": "!?", "tricky_type": "mate_threat"},
+                {"ply": 2, "color": False, "symbol": "!?", "tricky_type": "trap"},
+                {"ply": 3, "color": True, "symbol": "!?", "tricky_type": "fork"},
+            ],
+        })
+        conn.execute(
+            "INSERT INTO games (key, saved_at, title, white, black, pgn, analysis) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            ("k_mig", "2026-12-16 10:00", "Legacy Tricky", "Alice", "Bob", '[White "Alice"]\n[Black "Bob"]\n\n1. e4 e5 *\n', legacy_payload),
+        )
+    lib_mig = LIB.GameLibrary(db_mig)
+    rows_mig = lib_mig.list(player_name="Alice")
+    assert len(rows_mig) == 1
+    assert rows_mig[0]["tricky_white"] == 2
+    assert rows_mig[0]["tricky_black"] == 1
+    assert rows_mig[0]["tricky_yours"] == 2
+    assert rows_mig[0]["tricky_opponent"] == 1
+
+    # 3. Tricky sorting: yours top -> 0 middle -> opponent bottom
+    lib = LIB.GameLibrary(str(tmp_path / "tricky_sort.db"))
+
+    def make_game(w_name, b_name, n_white_tricky, n_black_tricky, tricky_kind="trap"):
+        g = chess.pgn.read_game(io.StringIO(f'[White "{w_name}"]\n[Black "{b_name}"]\n\n1. e4 e5 2. Nf3 Nc6 *\n'))
+        res = []
+        b = chess.Board()
+        for idx, san in enumerate(("e4", "e5", "Nf3", "Nc6"), start=1):
+            fb = b.fen()
+            mv = b.parse_san(san)
+            b.push(mv)
+            sym = "+"
+            tt = ""
+            if b.turn == chess.BLACK and idx == 1 and n_white_tricky > 0:
+                sym, tt = "!?", tricky_kind
+            elif b.turn == chess.WHITE and idx == 2 and n_black_tricky > 0:
+                sym, tt = "!?", tricky_kind
+            res.append(A.MoveResult(ply=idx, color=(idx % 2 == 1), san=san, uci=mv.uci(), fen_before=fb, fen_after=b.fen(), symbol=sym, tricky_type=tt, analysed=True))
+        # Add extra synthetic tricky entries if > 1 requested
+        for k in range(max(0, n_white_tricky - 1)):
+            res.append(A.MoveResult(ply=10 + k * 2, color=True, san="Bc4", uci="f1c4", fen_before=b.fen(), fen_after=b.fen(), symbol="!?", tricky_type="sacrifice", analysed=True))
+        for k in range(max(0, n_black_tricky - 1)):
+            res.append(A.MoveResult(ply=11 + k * 2, color=False, san="Bc5", uci="f8c5", fen_before=b.fen(), fen_after=b.fen(), symbol="!?", tricky_type="fork", analysed=True))
+        return g, res
+
+    id_opp_only = lib.save(*make_game("Hero", "OppOnly", 0, 2), title="OppOnlyGame", user_color="white")
+    id_zero = lib.save(*make_game("Hero", "ZeroGuy", 0, 0), title="ZeroGame", user_color="white")
+    id_one_you = lib.save(*make_game("Hero", "OneYou", 1, 0, "mate_threat"), title="OneYouGame", user_color="white")
+    id_two_you = lib.save(*make_game("TwoYou", "Hero", 0, 3, "fork"), title="TwoYouBlackGame", user_color="black")
+
+    ordered = lib.list(player_name="Hero", sort_by="tricky_yours_to_opp")
+    ordered_titles = [r["title"] for r in ordered]
+    # Both "you" games first (3 yours before 1 yours), then 0 tricky, then opponent-only at the bottom
+    assert ordered_titles == ["TwoYouBlackGame", "OneYouGame", "ZeroGame", "OppOnlyGame"], ordered_titles
+    assert lib.list(player_name="Hero", sort_by="opponent_tricky")[0]["id"] == id_opp_only
+    assert lib.list(player_name="Hero", sort_by="most_tricky")[0]["id"] == id_two_you
+    _g, loaded_two = lib.load(id_two_you)
+    assert sum(1 for r in loaded_two if r.symbol == "!?" and r.tricky_type) == 3
+
+    # 4. LibraryDialog UI tracker panel + Tricky icon column + sort dropdown
+    dlg = M.LibraryDialog(lib)
+    dlg.setAttribute(Qt.WA_DontShowOnScreen, True)
+    assert hasattr(dlg, "tricky_panel") and dlg.tricky_panel is not None
+    assert set(dlg.tricky_cat_labels.keys()) == {"mate_threat", "sacrifice", "fork", "trap"}
+    tricky_col = 9
+    assert dlg.table.columnCount() == len(M.LibraryDialog.COLS)
+    # Default sort has all 4 rows; check icon presence strictly matches tricky_total > 0
+    for row_idx, rdata in enumerate(dlg.rows):
+        item = dlg.table.item(row_idx, tricky_col)
+        assert item is not None
+        if rdata["tricky_total"] > 0:
+            assert not item.icon().isNull()
+        else:
+            assert item.icon().isNull()
+    idx_sort = dlg.bril_sort.findData("tricky_yours_to_opp")
+    assert idx_sort >= 0
+    dlg.bril_sort.setCurrentIndex(idx_sort)
+    assert [r["title"] for r in dlg.rows] == ["TwoYouBlackGame", "OneYouGame", "ZeroGame", "OppOnlyGame"]
+    dlg.close()

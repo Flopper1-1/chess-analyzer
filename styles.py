@@ -7,6 +7,7 @@ import i18n
 DEFAULTS = {
     "!!": ("Brilliant", "!!", "#1baca6"),
     "!": ("Great", "!", "#5c8bb0"),
+    "!?": ("Tricky", "!?", "#7a66f4"),
     "+++": ("Best", "★", "#4caf50"),
     "++": ("Excellent", "👍", "#6fa84d"),
     "+": ("Good", "✓", "#8fa86a"),

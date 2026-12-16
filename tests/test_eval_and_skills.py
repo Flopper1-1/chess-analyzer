@@ -106,3 +106,51 @@ def test_improved_sacrifice_annotation():
         system="modern", cp_before=-70, cp_after=-50, best_cp=-50,
     )
     assert sym_hold == "!"
+
+
+def test_tricky_classification_and_overhaul_guards():
+    # 1. Tricky (!?) applies to Good/Inaccuracy moves flagged as is_tricky, never best/blunders/retreats/recaptures
+    assert C.classify(3.5, False, 52.0, 55.5, 51.0, False, 55.5, system="modern", is_tricky=True, tricky_type="trap") == "!?"
+    assert C.classify(0.0, True, 55.0, 55.0, 51.0, False, 55.0, system="modern", is_tricky=True, tricky_type="trap") != "!?"
+    assert C.classify(25.0, False, 30.0, 55.0, 51.0, False, 55.0, system="modern", is_tricky=True, tricky_type="trap") == "??"
+    assert C.classify(4.0, False, 51.0, 55.0, 51.0, False, 55.0, system="modern", is_recapture=True, is_tricky=True) == "+"
+
+    # 2. Retreat exclusion in detect_tricky_geometry & fork/mate_threat/sacrifice detection
+    # Simple backward retreat (Re1 -> Rc1/Re1 etc.) without mate threat is excluded
+    b_retreat = chess.Board("4k3/8/8/8/8/3R4/8/6K1 w - - 0 1")
+    mv_back = chess.Move.from_uci("d3d1")
+    assert C.is_retreat(b_retreat, mv_back) is True
+    ba_back = b_retreat.copy(); ba_back.push(mv_back)
+    assert C.detect_tricky_geometry(b_retreat, mv_back, ba_back, null_cp=350, null_san="Rxe7", after_cp=20, opp_second_drop_wp=8.0, elo=1500) == ""
+
+    # Mate threat archetype & best-move duplicate threat exclusion
+    b_queen = chess.Board("3r1r1k/1p1bNp1p/p5p1/2p5/4P1Q1/4R3/P1q2PPP/R5K1 w - - 0 25")
+    mv_qh4 = chess.Move.from_uci("g4h4")
+    ba_qh4 = b_queen.copy(); ba_qh4.push(mv_qh4)
+    assert C.detect_tricky_geometry(
+        b_queen, mv_qh4, ba_qh4,
+        null_cp=9999, null_san="Qf6#", after_cp=-40, best_null_cp=20, opp_second_drop_wp=6.0, elo=1500,
+    ) == "mate_threat"
+
+    # Simple capture onto a defended square where opponent recaptures on destination is NOT Tricky
+    b_cap = chess.Board("r2qkb1r/ppp2ppp/2n5/3p4/3P2b1/3B1N2/PPP2PPP/RNBQ1RK1 b kq - 0 6")
+    mv_cap = chess.Move.from_uci("g4f3")
+    ba_cap = b_cap.copy(); ba_cap.push(mv_cap)
+    assert C.detect_tricky_geometry(
+        b_cap, mv_cap, ba_cap,
+        null_cp=550, null_san="Bxd1", after_cp=-40, best_null_cp=10,
+        opp_second_drop_wp=8.0, opp_captures_moved=True, elo=1500,
+    ) == ""
+
+    # 3. Overhaul checks: no false miss near equality, high-eval Brilliant allowed when alternatives drop
+    assert C.classify(4.0, False, 52.0, 56.0, 52.0, False, 56.0, system="modern", cp_before=25, cp_after=10, best_cp=25) == "+"
+    assert C.classify(0.5, True, 92.5, 92.5, 76.0, True, 92.0, system="modern", cp_before=450, cp_after=445, best_cp=445, second_cp=300) == "!!"
+    assert C.classify(0.0, True, 95.8, 95.8, 50.0, False, 87.0, system="modern", cp_before=380, cp_after=550, best_cp=550) == "!"
+
+    # 4. Opening book recognizes transposed/intermediate prefixes like 1. Nf3 g6 2. e4 Bg7
+    from openings import OpeningBook
+    bk = OpeningBook()
+    b_open = chess.Board()
+    for san in ("Nf3", "g6", "e4", "Bg7"):
+        b_open.push_san(san)
+    assert bk.lookup(b_open) is not None

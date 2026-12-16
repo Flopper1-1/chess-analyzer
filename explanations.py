@@ -872,6 +872,8 @@ def explain_move(
     brilliant_type: str = "",
     eval_after_text: str = "",
     second_cp: Optional[int] = None,
+    tricky_type: str = "",
+    tricky_threat: str = "",
 ) -> str:
     """Build a concise, coach-grade chess explanation for a single move."""
     best_u = best_uci or (pv_uci[0] if pv_uci else "")
@@ -955,6 +957,19 @@ def explain_move(
         if cp_b is not None and cp_b <= -80 and cp_a is not None and cp_a >= -35:
             return i18n.tr("ex.great.save", san=san, motif=motif)
         return i18n.tr("ex.great.crit", san=san, motif=motif)
+
+    # 4b. Tricky (!?)
+    if sym == "!?":
+        tt = (tricky_type or "").strip().lower() or C.tricky_category(b_before, mv)
+        bc = _best_move_clause(b_before, best_s, best_u) if differs_from_best else ""
+        threat = f" ({tricky_threat})" if tricky_threat else ""
+        key_map = {
+            "mate_threat": "ex.tricky.mate",
+            "sacrifice": "ex.tricky.sac",
+            "fork": "ex.tricky.fork",
+            "trap": "ex.tricky.trap",
+        }
+        return i18n.tr(key_map.get(tt, "ex.tricky.gen"), san=san, motif=motif, threat=threat, best=bc)
 
     # 5. Best (+++)
     if sym == "+++":
@@ -1071,4 +1086,6 @@ def explain_result(r) -> str:
         brilliant_type=getattr(r, "brilliant_type", "") or "",
         eval_after_text=getattr(r, "eval_after_text", "") or "",
         second_cp=getattr(r, "second_cp", None),
+        tricky_type=getattr(r, "tricky_type", "") or "",
+        tricky_threat=getattr(r, "tricky_threat", "") or "",
     )
