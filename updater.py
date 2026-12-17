@@ -8,10 +8,18 @@ import tempfile
 import urllib.request
 from typing import Callable, Optional, Tuple
 
-APP_VERSION = "v1.16.0-beta.5"
+APP_VERSION = "v1.16.0-beta.6"
 GITHUB_REPO = "Flopper1-1/chess-analyzer"
 RELEASES_LATEST_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 RELEASES_LIST_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases"
+
+CURRENT_CHANGELOG = (
+    "Holly's Chess Analyzer v1.16.0-beta.6 (Pre-Release)\n\n"
+    "• Default Board & Inkwell Dark Slate: Added Inkwell Dark Slate (#8b93a6 / #363d4d) and set Black & White as the new default board.\n"
+    "• Updates Tab Changelogs: View release notes for the current version immediately and browse past updates directly inside Settings → Updates.\n"
+    "• Final Accuracy / Moves Tabs: Switch the bottom summary area between Final Accuracy and a per-game Moves annotation table comparing You vs Opponent across all 12 classifications.\n"
+    "• Companion Web App (Desktop & Mobile): Linked on the website with 16-language support, identical annotation detection, Inkwell Dark Slate + Black & White default, and localStorage Library notice."
+)
 
 
 def parse_version(tag: str) -> Tuple[int, ...]:
@@ -188,15 +196,35 @@ def check_for_updates(
 
 
 def check_release_channels(current_version: str = APP_VERSION, timeout: float = 8.0) -> dict:
-    """Return the newest stable release and newest pre-release (if any) from GitHub."""
+    """Return the newest stable release, newest pre-release, and sorted release changelog list."""
     all_data = _fetch_json(RELEASES_LIST_URL, timeout=timeout)
     stable_rel = select_latest_stable_release(all_data)
     pre_rel = select_latest_prerelease(all_data)
+    cur_norm = current_version.strip().lstrip("vV")
+    releases = []
+    if isinstance(all_data, list):
+        sorted_rels = sorted(
+            [r for r in all_data if isinstance(r, dict) and not r.get("draft")],
+            key=lambda r: _version_sort_key(r.get("tag_name") or ""),
+            reverse=True,
+        )
+        for r in sorted_rels:
+            tag = (r.get("tag_name") or "").strip()
+            releases.append({
+                "tag": tag,
+                "name": (r.get("name") or tag).strip(),
+                "prerelease": bool(r.get("prerelease", False)),
+                "published_at": (r.get("published_at") or "")[:10],
+                "body": (r.get("body") or "").strip(),
+                "html_url": (r.get("html_url") or f"https://github.com/{GITHUB_REPO}/releases").strip(),
+                "is_current": tag.lstrip("vV") == cur_norm,
+            })
     return {
         "current_version": current_version,
         "current_is_prerelease": is_prerelease_version(current_version),
         "stable": extract_release_info(stable_rel, current_version=current_version) if stable_rel else None,
         "prerelease": extract_release_info(pre_rel, current_version=current_version) if pre_rel else None,
+        "releases": releases,
     }
 
 

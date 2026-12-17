@@ -20,13 +20,14 @@
           <img src="./web/icon.png" alt="Holly's Chess Analyzer" class="brand-icon" />
           <span class="brand-title">Holly's Chess Analyzer</span>
         </a>
-        <span class="wasm-pill" id="engineStatus">Loading Stockfish 19...</span>
+        <span class="wasm-pill" id="engineStatus" data-i18n="app.engine_loading">Loading Stockfish 19...</span>
       </div>
       <nav class="topbar-actions" aria-label="Primary actions">
-        <button class="tb-btn" id="btnFile" type="button">File</button>
-        <button class="tb-btn" id="btnLibrary" type="button">Library</button>
-        <button class="tb-btn" id="btnSave" type="button" title="Save to Library (Shift-click skips rename prompt)">Save Game</button>
-        <button class="tb-btn" id="btnSettings" type="button">Settings</button>
+        <button class="tb-btn" id="btnFile" type="button" data-i18n="tb.file">File</button>
+        <button class="tb-btn" id="btnLibrary" type="button" data-i18n="tb.library">Library</button>
+        <button class="tb-btn" id="btnSave" type="button" title="Save to Library (Shift-click skips rename prompt)" data-i18n="tb.save">Save Game</button>
+        <button class="tb-btn" id="btnSettings" type="button" data-i18n="tb.settings">Settings</button>
+        <select id="langSelect" class="lang-select" aria-label="Language"></select>
       </nav>
     </header>
 
@@ -68,9 +69,9 @@
             <button class="icon-btn" id="btnPrev" type="button" title="Previous move (Left Arrow)">&lt;</button>
             <button class="icon-btn" id="btnNext" type="button" title="Next move (Right Arrow)">&gt;</button>
             <button class="icon-btn" id="btnLast" type="button" title="Last move (End)">&gt;|</button>
-            <button class="icon-btn" id="btnFlip" type="button" title="Flip board (F)">Flip</button>
+            <button class="icon-btn" id="btnFlip" type="button" title="Flip board (F)" data-i18n="btn.flip">Flip</button>
           </div>
-          <button class="primary-btn analyze-btn" id="btnAnalyze" type="button">Analyze Game</button>
+          <button class="primary-btn analyze-btn" id="btnAnalyze" type="button" data-i18n="btn.analyze">Analyze Game</button>
         </div>
 
         <div class="progress-wrap hidden" id="progressWrap">
@@ -110,8 +111,8 @@
 
         <!-- Panel Tabs -->
         <div class="panel-tabs">
-          <button class="ptab active" id="tabMovesBtn" type="button">Moves</button>
-          <button class="ptab" id="tabSummaryBtn" type="button">Summary &amp; Graph</button>
+          <button class="ptab active" id="tabMovesBtn" type="button" data-i18n="tab.moves">Moves</button>
+          <button class="ptab" id="tabSummaryBtn" type="button" data-i18n="tab.summary">Summary &amp; Graph</button>
         </div>
 
         <div class="panel-pane" id="paneMoves">
@@ -132,19 +133,19 @@
         <div class="panel-pane hidden" id="paneSummary">
           <div class="summary-grid">
             <div class="sum-card">
-              <div class="sum-side">White Accuracy</div>
+              <div class="sum-side" data-i18n="sum.w_acc">White Accuracy</div>
               <div class="sum-acc" id="sumWhiteAcc">—</div>
               <div class="sum-rat" id="sumWhiteRat">Est. Rating: —</div>
             </div>
             <div class="sum-card">
-              <div class="sum-side">Black Accuracy</div>
+              <div class="sum-side" data-i18n="sum.b_acc">Black Accuracy</div>
               <div class="sum-acc" id="sumBlackAcc">—</div>
               <div class="sum-rat" id="sumBlackRat">Est. Rating: —</div>
             </div>
           </div>
 
           <div class="graph-card">
-            <div class="graph-title">Evaluation Graph (tap any point to jump)</div>
+            <div class="graph-title" data-i18n="sum.graph_title">Evaluation Graph (tap any point to jump)</div>
             <svg id="evalGraph" class="eval-graph" viewBox="0 0 600 150" preserveAspectRatio="none"></svg>
           </div>
 
@@ -158,28 +159,28 @@
   <div class="modal-backdrop hidden" id="modalFile" role="dialog" aria-modal="true" aria-labelledby="modalFileTitle">
     <div class="modal">
       <div class="modal-header">
-        <h2 id="modalFileTitle">File &amp; Load Game</h2>
+        <h2 id="modalFileTitle" data-i18n="file.title">File &amp; Load Game</h2>
         <button class="modal-close" data-close="modalFile" type="button" aria-label="Close">×</button>
       </div>
       <div class="modal-body">
         <div class="file-quick-row">
           <label class="mini-btn file-upload-label">
-            Open .PGN File
+            <span data-i18n="file.open_pgn">Open .PGN File</span>
             <input type="file" id="inputPgnFile" accept=".pgn,.txt" hidden />
           </label>
-          <button class="mini-btn" id="btnLoadSample" type="button">Load Tricky Move Example</button>
-          <button class="mini-btn" id="btnBlankBoard" type="button">New Blank Board</button>
+          <button class="mini-btn" id="btnLoadSample" type="button" data-i18n="file.load_sample">Load Tricky Move Example</button>
+          <button class="mini-btn" id="btnBlankBoard" type="button" data-i18n="file.blank_board">New Blank Board</button>
         </div>
         <textarea id="inputPgnText" class="pgn-textarea" rows="8" placeholder="Paste PGN movetext or a FEN position string here..."></textarea>
         <div class="export-row">
-          <button class="mini-btn" id="btnCopyPgn" type="button">Copy PGN</button>
-          <button class="mini-btn" id="btnCopyFen" type="button">Copy FEN</button>
-          <button class="mini-btn" id="btnDownloadPgn" type="button">Download Annotated PGN</button>
+          <button class="mini-btn" id="btnCopyPgn" type="button" data-i18n="file.copy_pgn">Copy PGN</button>
+          <button class="mini-btn" id="btnCopyFen" type="button" data-i18n="file.copy_fen">Copy FEN</button>
+          <button class="mini-btn" id="btnDownloadPgn" type="button" data-i18n="file.download_pgn">Download Annotated PGN</button>
         </div>
       </div>
       <div class="modal-footer">
-        <button class="tb-btn" data-close="modalFile" type="button">Cancel</button>
-        <button class="primary-btn" id="btnConfirmLoad" type="button">Load Game / FEN</button>
+        <button class="tb-btn" data-close="modalFile" type="button" data-i18n="file.cancel">Cancel</button>
+        <button class="primary-btn" id="btnConfirmLoad" type="button" data-i18n="file.load_btn">Load Game / FEN</button>
       </div>
     </div>
   </div>
@@ -188,13 +189,17 @@
   <div class="modal-backdrop hidden" id="modalLibrary" role="dialog" aria-modal="true" aria-labelledby="modalLibTitle">
     <div class="modal modal-wide">
       <div class="modal-header">
-        <h2 id="modalLibTitle">Saved Games Library</h2>
+        <h2 id="modalLibTitle" data-i18n="lib.title">Saved Games Library</h2>
         <button class="modal-close" data-close="modalLibrary" type="button" aria-label="Close">×</button>
       </div>
       <div class="modal-body">
+        <div class="ls-disclaimer">
+          <strong data-i18n="web.ls_title">Browser Library Storage Notice:</strong>
+          <span data-i18n="web.ls_body">Games you save in the Web App are stored locally in your browser's localStorage on this device only. Clearing browser data, using Private/Incognito mode, or switching devices will erase or isolate saved games. Use Export / Download PGN to keep backups, or download the Windows .EXE for persistent local SQLite storage.</span>
+        </div>
         <div class="lib-controls">
-          <input type="search" id="libSearch" class="lib-input" placeholder="Search player, opening, or title..." />
-          <label class="chk-inline"><input type="checkbox" id="libFavOnly" /> Favorites ★</label>
+          <input type="search" id="libSearch" class="lib-input" data-i18n-ph="lib.search_ph" placeholder="Search player, opening, or title..." />
+          <label class="chk-inline"><input type="checkbox" id="libFavOnly" /> <span data-i18n="lib.fav_only">Favorites ★</span></label>
           <select id="libSort" class="lib-select">
             <option value="recent">Recent</option>
             <option value="tricky_yours_to_opp">Tricky (Yours → Opponent)</option>
@@ -205,8 +210,8 @@
         </div>
 
         <div class="panel-tabs">
-          <button class="ptab active" id="libTabGamesBtn" type="button">Games</button>
-          <button class="ptab" id="libTabStatsBtn" type="button">Statistics</button>
+          <button class="ptab active" id="libTabGamesBtn" type="button" data-i18n="tab.games">Games</button>
+          <button class="ptab" id="libTabStatsBtn" type="button" data-i18n="tab.stats">Statistics</button>
         </div>
 
         <div id="libPaneGames">
@@ -218,14 +223,14 @@
         </div>
 
         <div id="libPaneStats" class="hidden">
-          <h3 class="stats-heading">Moves You've Played</h3>
+          <h3 class="stats-heading" data-i18n="lib.moves_title">Moves You've Played</h3>
           <div class="stats-cards-grid" id="libStatsMoves"></div>
-          <h3 class="stats-heading">Game Outcomes</h3>
+          <h3 class="stats-heading" data-i18n="lib.outcomes_title">Game Outcomes</h3>
           <div class="stats-cards-grid outcomes" id="libStatsOutcomes"></div>
         </div>
       </div>
       <div class="modal-footer">
-        <button class="tb-btn" data-close="modalLibrary" type="button">Close</button>
+        <button class="tb-btn" data-close="modalLibrary" type="button" data-i18n="lib.close">Close</button>
       </div>
     </div>
   </div>
@@ -234,53 +239,54 @@
   <div class="modal-backdrop hidden" id="modalSettings" role="dialog" aria-modal="true" aria-labelledby="modalSetTitle">
     <div class="modal">
       <div class="modal-header">
-        <h2 id="modalSetTitle">Settings</h2>
+        <h2 id="modalSetTitle" data-i18n="set.title">Settings</h2>
         <button class="modal-close" data-close="modalSettings" type="button" aria-label="Close">×</button>
       </div>
       <div class="modal-body settings-form">
         <label class="set-row">
-          <span>Your Player Name (matches White/Black headers)</span>
+          <span data-i18n="set.player_name">Your Player Name (matches White/Black headers)</span>
           <input type="text" id="setPlayerName" class="lib-input" placeholder="e.g. Flopper1" />
         </label>
         <label class="set-row">
-          <span>Engine Search Depth (<strong id="setDepthVal">12</strong>)</span>
+          <span><span data-i18n="set.depth">Engine Search Depth</span> (<strong id="setDepthVal">12</strong>)</span>
           <input type="range" id="setDepth" min="6" max="18" value="12" />
         </label>
         <label class="set-row">
-          <span>Board Theme</span>
+          <span data-i18n="set.theme">Board Theme</span>
           <select id="setTheme" class="lib-select">
-            <option value="green">Classic Tournament Green</option>
-            <option value="dark">Inkwell Dark Slate</option>
-            <option value="blue">Ocean Ice Blue</option>
-            <option value="wood">Warm Walnut Wood</option>
+            <option value="black_white" data-i18n="theme.black_white">Black &amp; White (Default)</option>
+            <option value="inkwell_dark" data-i18n="theme.inkwell_dark">Inkwell Dark Slate</option>
+            <option value="green" data-i18n="theme.green">Classic Tournament Green</option>
+            <option value="blue" data-i18n="theme.blue">Ocean Ice Blue</option>
+            <option value="wood" data-i18n="theme.wood">Warm Walnut Wood</option>
           </select>
         </label>
         <label class="set-row">
-          <span>Evaluation Bar Formula</span>
+          <span data-i18n="set.eval_formula">Evaluation Bar Formula</span>
           <select id="setEvalFormula" class="lib-select">
             <option value="improved">Improved Calibrated Eval</option>
             <option value="win_prob">Classic Win Probability</option>
           </select>
         </label>
         <label class="set-row">
-          <span>Classification System</span>
+          <span data-i18n="set.anno_system">Classification System</span>
           <select id="setAnnoSystem" class="lib-select">
             <option value="modern">Modern Context-Aware</option>
             <option value="legacy">Legacy Thresholds</option>
           </select>
         </label>
         <label class="chk-inline">
-          <input type="checkbox" id="setLenient" /> Lenient Brilliant (!!) criteria
+          <input type="checkbox" id="setLenient" /> <span data-i18n="set.lenient">Lenient Brilliant (!!) criteria</span>
         </label>
         <label class="chk-inline">
-          <input type="checkbox" id="setRatingAdjusted" /> Rating-adjusted annotations (scales thresholds by PGN ratings)
+          <input type="checkbox" id="setRatingAdjusted" /> <span data-i18n="set.rating_adj">Rating-adjusted annotations (scales thresholds by PGN ratings)</span>
         </label>
         <label class="chk-inline">
-          <input type="checkbox" id="setSound" checked /> Enable move &amp; evaluation sound effects
+          <input type="checkbox" id="setSound" checked /> <span data-i18n="set.sound">Enable move &amp; evaluation sound effects</span>
         </label>
       </div>
       <div class="modal-footer">
-        <button class="primary-btn" id="btnSaveSettings" type="button">Apply Settings</button>
+        <button class="primary-btn" id="btnSaveSettings" type="button" data-i18n="set.apply">Apply Settings</button>
       </div>
     </div>
   </div>

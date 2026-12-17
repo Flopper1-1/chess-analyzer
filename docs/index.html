@@ -41,7 +41,7 @@
         "alternateName": ["Chess Analyzer", "Holly Chess Analyzer"],
         "operatingSystem": "Windows 10, Windows 11",
         "applicationCategory": "GameApplication",
-        "softwareVersion": "v1.16.0-beta.5",
+        "softwareVersion": "v1.16.0-beta.6",
         "description": "Free, open-source offline chess analysis workstation and PGN game review desktop app for Windows powered by Stockfish 19.",
         "url": "https://flopper1-1.github.io/chess-analyzer/",
         "downloadUrl": "https://github.com/Flopper1-1/chess-analyzer/releases",
@@ -286,6 +286,37 @@
     summary { font-weight: 700; color: #fff; cursor: pointer; }
     details p { margin: 10px 0 0; color: var(--muted); font-size: 0.95rem; }
 
+    /* Web App Card & localStorage Disclaimer */
+    .webapp-box {
+      background: linear-gradient(135deg, rgba(122, 102, 244, 0.14), rgba(38, 198, 218, 0.10));
+      border: 1px solid rgba(122, 102, 244, 0.42);
+      border-radius: 16px;
+      padding: 26px;
+      display: grid;
+      gap: 16px;
+    }
+    .webapp-box h2 { margin: 0; font-size: 1.55rem; color: #fff; }
+    .webapp-box p { margin: 0; color: var(--text); font-size: 1rem; }
+    .ls-notice {
+      background: rgba(245, 158, 11, 0.11);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      border-left: 4px solid #f59e0b;
+      border-radius: 10px;
+      padding: 12px 16px;
+      color: #fde68a;
+      font-size: 0.92rem;
+    }
+    .lang-picker {
+      background: var(--bg-card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 8px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
     /* Footer */
     footer {
       border-top: 1px solid var(--border);
@@ -307,12 +338,13 @@
         <span>Holly's Chess Analyzer</span>
       </a>
       <div class="nav-links">
-        <a href="./app.html" style="color: #26c6da; font-weight: 700;">Launch Web App</a>
-        <a href="#features">Features</a>
-        <a href="#classifications">Classifications</a>
-        <a href="#faq">FAQ</a>
-        <a href="https://github.com/Flopper1-1/chess-analyzer/releases">Downloads</a>
-        <a href="https://github.com/Flopper1-1/chess-analyzer">GitHub</a>
+        <a href="./app.html" style="color: #26c6da; font-weight: 700;" data-i18n="nav.web_app">Launch Web App</a>
+        <a href="#features" data-i18n="nav.features">Features</a>
+        <a href="#classifications" data-i18n="nav.classifications">Classifications</a>
+        <a href="#faq" data-i18n="nav.faq">FAQ</a>
+        <a href="https://github.com/Flopper1-1/chess-analyzer/releases" data-i18n="nav.downloads">Downloads</a>
+        <a href="https://github.com/Flopper1-1/chess-analyzer" data-i18n="nav.github">GitHub</a>
+        <select id="langSelect" class="lang-picker" aria-label="Language"></select>
       </div>
     </div>
   </nav>
@@ -324,16 +356,16 @@
         <span class="pill">New: Tricky (!?) Move Classification</span>
         <span class="pill">16 Languages · Free &amp; Open Source</span>
       </div>
-      <h1>Free Offline Stockfish 19 Chess Game Review &amp; PGN Analyzer</h1>
-      <p>
+      <h1 data-i18n="hero.h1">Free Offline Stockfish 19 Chess Game Review &amp; PGN Analyzer</h1>
+      <p data-i18n="hero.desc">
         Analyze every move locally on Windows with rating-aware expected-points accuracy,
         <strong>Brilliant (!!)</strong>, <strong>Great (!)</strong>, and <strong>Tricky (!?)</strong> move detection,
         natural-language tactical explanations, interactive alternate routes, and a built-in Saved Games Library.
       </p>
       <div class="cta-group">
-        <a class="btn btn-primary" href="./app.html">Launch Web App (Mobile &amp; Desktop)</a>
-        <a class="btn btn-secondary" href="https://github.com/Flopper1-1/chess-analyzer/releases">Download for Windows (.EXE)</a>
-        <a class="btn btn-secondary" href="https://github.com/Flopper1-1/chess-analyzer">View Source on GitHub</a>
+        <a class="btn btn-primary" href="https://flopper1-1.github.io/chess-analyzer/app.html" data-i18n="hero.btn_web">Launch Web App (Mobile &amp; Desktop)</a>
+        <a class="btn btn-secondary" href="https://github.com/Flopper1-1/chess-analyzer/releases" data-i18n="hero.btn_exe">Download for Windows (.EXE)</a>
+        <a class="btn btn-secondary" href="https://github.com/Flopper1-1/chess-analyzer" data-i18n="hero.btn_github">View Source on GitHub</a>
       </div>
       <img
         class="showcase"
@@ -345,8 +377,24 @@
       />
     </header>
 
+    <section id="web-app">
+      <div class="webapp-box">
+        <h2 data-i18n="web.heading">Play &amp; Analyze Directly in Your Browser</h2>
+        <p data-i18n="web.sub">
+          No installation needed — runs Stockfish 19 Lite WASM locally on iPhone, Android, and Desktop with full move classifications and tactical arrows.
+        </p>
+        <div class="cta-group" style="justify-content: flex-start; margin: 0;">
+          <a class="btn btn-primary" href="https://flopper1-1.github.io/chess-analyzer/app.html" data-i18n="web.btn_open">Open Holly's Chess Analyzer Web App</a>
+        </div>
+        <div class="ls-notice">
+          <strong data-i18n="web.ls_title">Browser Library Storage Notice:</strong>
+          <span data-i18n="web.ls_body">Games you save in the Web App are stored locally in your browser's localStorage on this device only. Clearing browser data, using Private/Incognito mode, or switching devices will erase or isolate saved games. Use Export / Download PGN to keep backups, or download the Windows .EXE for persistent local SQLite storage.</span>
+        </div>
+      </div>
+    </section>
+
     <section id="features">
-      <h2>Why Use Holly's Chess Analyzer?</h2>
+      <h2 data-i18n="feat.heading">Why Use Holly's Chess Analyzer?</h2>
       <p class="section-lead">Built for fast, unlimited post-game review on Windows with zero cloud queues or paywalls.</p>
       <div class="grid">
         <article class="card">
@@ -377,7 +425,7 @@
     </section>
 
     <section id="classifications">
-      <h2>Move Classification System</h2>
+      <h2 data-i18n="cls.heading">Move Classification System</h2>
       <p class="section-lead">All 12 move classifications supported across evaluation graphs, move lists, PGN exports, and themed icon packs.</p>
       <div class="table-wrap">
         <table>
@@ -468,7 +516,7 @@
     </section>
 
     <section id="faq">
-      <h2>Frequently Asked Questions</h2>
+      <h2 data-i18n="faq.heading">Frequently Asked Questions</h2>
       <div class="faq-list">
         <details open>
           <summary>Is Holly's Chess Analyzer completely free and offline?</summary>
@@ -503,5 +551,11 @@
       </div>
     </footer>
   </main>
+  <script type="module">
+    import { applyDomTranslations, getStoredLanguage, populateLanguageSelect } from './web/js/web_i18n.js';
+    const sel = document.getElementById('langSelect');
+    populateLanguageSelect(sel);
+    applyDomTranslations(getStoredLanguage());
+  </script>
 </body>
 </html>

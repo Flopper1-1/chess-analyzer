@@ -227,7 +227,7 @@ class Settings:
     auto_install_prereleases: bool = True  # auto-install newer pre-releases when running a pre-release build
     app_icon: str = "fluent"
     sound_template: str = "original"
-    board_template: str = "brown_tan"
+    board_template: str = "black_white"
     background_template: str = "dark"
     piece_template: str = "inkwell"
     annotation_template: str = "inkwell"
@@ -237,7 +237,7 @@ class Settings:
     disable_holiday_events: bool = False
     last_holiday_event: str = ""
     pre_event_app_icon: str = "fluent"
-    pre_event_board_template: str = "brown_tan"
+    pre_event_board_template: str = "black_white"
     pre_event_background_template: str = "dark"
     pre_event_piece_template: str = "inkwell"
     pre_event_annotation_template: str = "inkwell"

@@ -567,7 +567,7 @@ def test_sound_board_background_and_piece_templates(tmp_path, monkeypatch):
     assert themes.resolve_active_board_template("brown_tan", False, datetime(2026, 12, 31))["id"] == "brown_tan"
     ny_board = themes.resolve_active_board_template("new_year", False, datetime(2026, 12, 31))
     assert ny_board["id"] == "new_year" and ny_board.get("random_light")
-    assert themes.resolve_active_board_template("new_year", False, datetime(2026, 11, 12))["id"] == "brown_tan"
+    assert themes.resolve_active_board_template("new_year", False, datetime(2026, 11, 12))["id"] == "black_white"
 
     # Event auto-select on start & auto-restore on end
     import analysis as A
@@ -962,3 +962,84 @@ def test_great_animation_library_stats_and_clean_tricky_label(tmp_path):
             assert dlg.outcome_stat_labels[okey].text() == "1", f"Mismatch for {okey}"
     finally:
         dlg.close()
+
+
+def test_black_white_default_inkwell_dark_slate_changelogs_and_summary_tabs():
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QApplication
+    import analysis as A
+    import main as M
+    import themes
+    import updater
+
+    QApplication.instance() or QApplication([])
+
+    # 1. Black & White is default board theme, Inkwell Dark Slate is included
+    assert themes.BUILTIN_BOARDS[0]["id"] == "black_white"
+    assert A.Settings().board_template == "black_white"
+    slate = next((b for b in themes.BUILTIN_BOARDS if b["id"] == "inkwell_dark_slate"), None)
+    assert slate is not None
+    assert slate["light_hex"] == "#8b93a6"
+    assert slate["dark_hex"] == "#363d4d"
+
+    # 2. SettingsDialog Updates tab displays current changelog and populates release selector
+    sdlg = M.SettingsDialog(A.Settings())
+    sdlg.setAttribute(Qt.WA_DontShowOnScreen, True)
+    try:
+        assert hasattr(sdlg, "changelog_combo")
+        assert hasattr(sdlg, "changelog_view")
+        assert updater.APP_VERSION in sdlg.changelog_view.toPlainText()
+        sdlg._on_channels_loaded({
+            "prerelease": {"latest_version": updater.APP_VERSION},
+            "releases": [
+                {
+                    "tag": updater.APP_VERSION,
+                    "name": f"Holly's Chess Analyzer {updater.APP_VERSION}",
+                    "prerelease": True,
+                    "published_at": "2026-12-17",
+                    "body": "Current release notes body",
+                    "html_url": "https://example.com",
+                    "is_current": True,
+                },
+                {
+                    "tag": "v1.16.0-beta.5",
+                    "name": "v1.16.0-beta.5",
+                    "prerelease": True,
+                    "published_at": "2026-12-17",
+                    "body": "Previous release notes body",
+                    "html_url": "https://example.com",
+                    "is_current": False,
+                },
+            ],
+        })
+        assert sdlg.changelog_combo.count() == 2
+        assert "Current release notes body" in sdlg.changelog_view.toPlainText()
+        sdlg.changelog_combo.setCurrentIndex(1)
+        assert "Previous release notes body" in sdlg.changelog_view.toPlainText()
+    finally:
+        sdlg.close()
+
+    # 3. MainWindow summary_tabs switches between Final Accuracy and Moves You vs Opponent table
+    win = M.MainWindow()
+    win.setAttribute(Qt.WA_DontShowOnScreen, True)
+    try:
+        assert win.summary_tabs.count() == 2
+        g = chess.pgn.read_game(io.StringIO('[White "Me"]\n[Black "Opp"]\n\n1. e4 e5 *\n'))
+        win.game = g
+        win.settings.player_name = "Me"
+        b0 = chess.Board()
+        b1 = b0.copy(); b1.push_uci("e2e4")
+        b2 = b1.copy(); b2.push_uci("e7e5")
+        win.results = [
+            A.MoveResult(ply=1, color=True, san="e4", uci="e2e4", fen_before=b0.fen(), fen_after=b1.fen(), symbol="!!", analysed=True, eval_before=0, eval_after=50, loss=0.0),
+            A.MoveResult(ply=2, color=False, san="e5", uci="e7e5", fen_before=b1.fen(), fen_after=b2.fen(), symbol="??", analysed=True, eval_before=50, eval_after=-300, loss=25.0),
+        ]
+        win.update_accuracy(final=True)
+        assert win.game_moves_table.rowCount() == 12
+        # Row 0 is "!!" -> You=1, Opp=0; Row 10 is "??" -> You=0, Opp=1
+        assert win.game_moves_table.item(0, 1).text() == "1"
+        assert win.game_moves_table.item(0, 2).text() == "0"
+        assert win.game_moves_table.item(10, 1).text() == "0"
+        assert win.game_moves_table.item(10, 2).text() == "1"
+    finally:
+        win.close()

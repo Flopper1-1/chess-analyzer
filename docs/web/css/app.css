@@ -7,10 +7,10 @@
   --muted: #94a3b8;
   --accent: #26c6da;
   --purple: #7a66f4;
-  --sq-light: #eeeed2;
-  --sq-dark: #769656;
-  --sq-coord-light: #5c7a40;
-  --sq-coord-dark: #eeeed2;
+  --sq-light: #f0f0f0;
+  --sq-dark: #262626;
+  --sq-coord-light: #4a4a4a;
+  --sq-coord-dark: #d4d4d4;
 }
 
 * {
@@ -93,6 +93,28 @@ html, body {
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
+}
+
+.lang-select {
+  border: 1px solid var(--border);
+  background: var(--panel-alt);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 6px 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ls-disclaimer {
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  border-left: 3px solid #f59e0b;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 12px;
+  color: #fde68a;
+  line-height: 1.45;
 }
 
 .tb-btn, .mini-btn, .icon-btn, .primary-btn {
@@ -888,8 +910,12 @@ html, body {
   }
   .topbar-actions {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 6px;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .lang-select {
+    font-size: 11.5px;
+    padding: 6px 4px;
   }
   .tb-btn {
     text-align: center;

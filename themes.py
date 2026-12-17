@@ -62,6 +62,24 @@ PIECE_SLOTS = [
 
 BUILTIN_BOARDS = [
     {
+        "id": "black_white",
+        "name": "Black & White",
+        "light_hex": "#f0f0f0",
+        "dark_hex": "#262626",
+        "light_img": "",
+        "dark_img": "",
+        "locked": True,
+    },
+    {
+        "id": "inkwell_dark_slate",
+        "name": "Inkwell Dark Slate",
+        "light_hex": "#8b93a6",
+        "dark_hex": "#363d4d",
+        "light_img": "",
+        "dark_img": "",
+        "locked": True,
+    },
+    {
         "id": "brown_tan",
         "name": "Brown & Tan",
         "light_hex": "#f0d9b5",
@@ -77,15 +95,6 @@ BUILTIN_BOARDS = [
         "dark_hex": "#9c683e",
         "light_img": resource_path(os.path.join("assets", "backgrounds", "wood_board_light.png")),
         "dark_img": resource_path(os.path.join("assets", "backgrounds", "wood_board_dark.png")),
-        "locked": True,
-    },
-    {
-        "id": "black_white",
-        "name": "Black & White",
-        "light_hex": "#f0f0f0",
-        "dark_hex": "#262626",
-        "light_img": "",
-        "dark_img": "",
         "locked": True,
     },
     {
@@ -1120,7 +1129,7 @@ def list_selectable_board_templates(
 
 
 def resolve_active_board_template(
-    selected_id: str = "brown_tan",
+    selected_id: str = "black_white",
     disable_holidays: bool = False,
     now: Optional[datetime] = None,
 ) -> dict:
@@ -1551,7 +1560,7 @@ def save_custom_theme_preset(name: str, bundle: dict) -> dict:
         "description": "Custom saved template bundle.",
         "locked": False,
         "app_icon": bundle.get("app_icon", "fluent"),
-        "board_template": bundle.get("board_template", "brown_tan"),
+        "board_template": bundle.get("board_template", "black_white"),
         "background_template": bundle.get("background_template", "dark"),
         "piece_template": bundle.get("piece_template", "inkwell"),
         "annotation_template": bundle.get("annotation_template", "inkwell"),
@@ -3106,7 +3115,7 @@ def sync_holiday_event_state(settings, now: Optional[datetime] = None) -> bool:
             return False
         if last != cur:
             cur_icon = getattr(settings, "app_icon", "fluent") or "fluent"
-            cur_board = getattr(settings, "board_template", "brown_tan") or "brown_tan"
+            cur_board = getattr(settings, "board_template", "black_white") or "black_white"
             cur_bg = getattr(settings, "background_template", "dark") or "dark"
             cur_piece = getattr(settings, "piece_template", "inkwell") or "inkwell"
             cur_anno = getattr(settings, "annotation_template", "inkwell") or "inkwell"
@@ -3156,7 +3165,7 @@ def sync_holiday_event_state(settings, now: Optional[datetime] = None) -> bool:
         )
         if last or any_holiday:
             pre_icon = getattr(settings, "pre_event_app_icon", "fluent") or "fluent"
-            pre_board = getattr(settings, "pre_event_board_template", "brown_tan") or "brown_tan"
+            pre_board = getattr(settings, "pre_event_board_template", "black_white") or "black_white"
             pre_bg = getattr(settings, "pre_event_background_template", "dark") or "dark"
             pre_piece = getattr(settings, "pre_event_piece_template", "inkwell") or "inkwell"
             pre_anno = getattr(settings, "pre_event_annotation_template", "inkwell") or "inkwell"
@@ -3165,7 +3174,7 @@ def sync_holiday_event_state(settings, now: Optional[datetime] = None) -> bool:
                 settings.app_icon = pre_icon if pre_icon not in HOLIDAY_IDS else "fluent"
                 changed = True
             if cur_board in HOLIDAY_IDS or last:
-                settings.board_template = pre_board if pre_board not in HOLIDAY_IDS else "brown_tan"
+                settings.board_template = pre_board if pre_board not in HOLIDAY_IDS else "black_white"
                 changed = True
             if cur_bg in HOLIDAY_IDS or last:
                 settings.background_template = pre_bg if pre_bg not in HOLIDAY_IDS else "dark"

@@ -2003,7 +2003,7 @@ class ProfileDialog(QDialog):
 
         self._sel_app_icon = getattr(settings, "app_icon", "fluent")
         self._sel_sound = getattr(settings, "sound_template", "original")
-        self._sel_board = getattr(settings, "board_template", "brown_tan")
+        self._sel_board = getattr(settings, "board_template", "black_white")
         self._sel_bg = getattr(settings, "background_template", "dark")
         self._ui_color = themes.normalize_hex(getattr(settings, "ui_color", ""))
         self._accent_color = themes.normalize_hex(getattr(settings, "accent_color", ""))
@@ -2155,7 +2155,7 @@ class ProfileDialog(QDialog):
         if not pr:
             return
         self._sel_app_icon = pr.get("app_icon", "fluent")
-        self._sel_board = pr.get("board_template", "brown_tan")
+        self._sel_board = pr.get("board_template", "black_white")
         self._sel_bg = pr.get("background_template", "dark")
         self._sel_pieces = pr.get("piece_template", "inkwell")
         self._sel_annotations = pr.get("annotation_template", "inkwell")
@@ -4032,6 +4032,27 @@ class SettingsDialog(QDialog):
         self.update_status_lbl.setStyleSheet("font-size:12px;")
         l3.addWidget(self.update_status_lbl)
 
+        self.changelog_box = QGroupBox(i18n.tr("upd.changelog_box"))
+        chg_lay = QVBoxLayout(self.changelog_box)
+        chg_lay.setContentsMargins(8, 8, 8, 8)
+        chg_lay.setSpacing(6)
+        self.changelog_combo = QComboBox()
+        self.changelog_combo.addItem(
+            f"{APP_VERSION} ({i18n.tr('upd.current_tag')})",
+            getattr(updater, "CURRENT_CHANGELOG", "") or i18n.tr("upd.no_notes"),
+        )
+        self.changelog_combo.currentIndexChanged.connect(self._on_changelog_selected)
+        chg_lay.addWidget(self.changelog_combo)
+        self.changelog_view = QPlainTextEdit()
+        self.changelog_view.setReadOnly(True)
+        self.changelog_view.setMinimumHeight(115)
+        self.changelog_view.setMaximumHeight(165)
+        self.changelog_view.setPlainText(
+            getattr(updater, "CURRENT_CHANGELOG", "") or i18n.tr("upd.no_notes")
+        )
+        chg_lay.addWidget(self.changelog_view)
+        l3.addWidget(self.changelog_box)
+
         self.events_box = QGroupBox(i18n.tr("settings.events_box"))
         ev_lay = QVBoxLayout(self.events_box)
         self.disable_holidays = QCheckBox(i18n.tr("settings.disable_holidays"))
@@ -4104,10 +4125,44 @@ class SettingsDialog(QDialog):
             self._restart_requested = True
             self.accept()
 
+    def _on_changelog_selected(self, idx: int):
+        txt = self.changelog_combo.itemData(idx) if hasattr(self, "changelog_combo") else ""
+        if hasattr(self, "changelog_view"):
+            self.changelog_view.setPlainText(txt or i18n.tr("upd.no_notes"))
+
     def _on_channels_loaded(self, data: dict, err: str = ""):
         if err:
             self.update_status_lbl.setText(i18n.tr("upd.err_channels", err=err))
             return
+        releases = data.get("releases") or []
+        if releases and hasattr(self, "changelog_combo"):
+            self.changelog_combo.blockSignals(True)
+            self.changelog_combo.clear()
+            cur_idx = -1
+            has_current = any(r.get("is_current") for r in releases)
+            if not has_current:
+                self.changelog_combo.addItem(
+                    f"{APP_VERSION} ({i18n.tr('upd.current_tag')})",
+                    getattr(updater, "CURRENT_CHANGELOG", "") or i18n.tr("upd.no_notes"),
+                )
+                cur_idx = 0
+            for r in releases:
+                tag = r.get("tag") or r.get("name") or ""
+                is_cur = bool(r.get("is_current"))
+                label = f"{tag} ({i18n.tr('upd.current_tag')})" if is_cur else tag
+                if r.get("published_at"):
+                    label = f"{label} — {r['published_at']}"
+                body = (r.get("body") or "").strip()
+                if not body and is_cur:
+                    body = getattr(updater, "CURRENT_CHANGELOG", "")
+                self.changelog_combo.addItem(label, body or i18n.tr("upd.no_notes"))
+                if is_cur and cur_idx < 0:
+                    cur_idx = self.changelog_combo.count() - 1
+            if cur_idx < 0:
+                cur_idx = 0
+            self.changelog_combo.setCurrentIndex(cur_idx)
+            self.changelog_combo.blockSignals(False)
+            self._on_changelog_selected(cur_idx)
         if self._is_prerelease:
             target = data.get("stable")
             if target and target.get("latest_version"):
@@ -4225,7 +4280,7 @@ class SettingsDialog(QDialog):
             auto_install_prereleases=self.auto_install_prereleases.isChecked(),
             app_icon=getattr(cur_s, "app_icon", "fluent"),
             sound_template=getattr(cur_s, "sound_template", "original"),
-            board_template=getattr(cur_s, "board_template", "brown_tan"),
+            board_template=getattr(cur_s, "board_template", "black_white"),
             background_template=getattr(cur_s, "background_template", "dark"),
             piece_template=getattr(cur_s, "piece_template", "inkwell"),
             annotation_template=getattr(cur_s, "annotation_template", "inkwell"),
@@ -4235,7 +4290,7 @@ class SettingsDialog(QDialog):
             disable_holiday_events=self.disable_holidays.isChecked(),
             last_holiday_event=getattr(cur_s, "last_holiday_event", ""),
             pre_event_app_icon=getattr(cur_s, "pre_event_app_icon", "fluent"),
-            pre_event_board_template=getattr(cur_s, "pre_event_board_template", "brown_tan"),
+            pre_event_board_template=getattr(cur_s, "pre_event_board_template", "black_white"),
             pre_event_background_template=getattr(cur_s, "pre_event_background_template", "dark"),
             pre_event_piece_template=getattr(cur_s, "pre_event_piece_template", "inkwell"),
             pre_event_annotation_template=getattr(cur_s, "pre_event_annotation_template", "inkwell"),
@@ -5001,7 +5056,7 @@ class MainWindow(QMainWindow):
             auto_install_prereleases=qs.value("auto_install_prereleases", True, type=bool),
             app_icon=qs.value("app_icon", "fluent"),
             sound_template=qs.value("sound_template", "original"),
-            board_template=qs.value("board_template", "brown_tan"),
+            board_template=qs.value("board_template", "black_white"),
             background_template=qs.value("background_template", "dark"),
             piece_template=qs.value("piece_template", "inkwell"),
             annotation_template=qs.value("annotation_template", "inkwell"),
@@ -5011,7 +5066,7 @@ class MainWindow(QMainWindow):
             disable_holiday_events=qs.value("disable_holiday_events", False, type=bool),
             last_holiday_event=qs.value("last_holiday_event", ""),
             pre_event_app_icon=qs.value("pre_event_app_icon", "fluent"),
-            pre_event_board_template=qs.value("pre_event_board_template", "brown_tan"),
+            pre_event_board_template=qs.value("pre_event_board_template", "black_white"),
             pre_event_background_template=qs.value("pre_event_background_template", "dark"),
             pre_event_piece_template=qs.value("pre_event_piece_template", "inkwell"),
             pre_event_annotation_template=qs.value("pre_event_annotation_template", "inkwell"),
@@ -5294,9 +5349,36 @@ class MainWindow(QMainWindow):
         pv_lay.addWidget(self.btn_pv_exit)
         self.pv_bar.setVisible(False)
         right.addWidget(self.pv_bar)
+        self.summary_tabs = QTabWidget()
+        self.summary_tabs.setMaximumHeight(185)
+        acc_page = QWidget()
+        acc_lay = QVBoxLayout(acc_page)
+        acc_lay.setContentsMargins(6, 6, 6, 6)
         self.acc_label = QLabel("")
         self.acc_label.setTextFormat(Qt.RichText)
-        right.addWidget(self.acc_label)
+        acc_lay.addWidget(self.acc_label)
+        acc_lay.addStretch(1)
+        self.summary_tabs.addTab(acc_page, i18n.tr("acc.tab_accuracy"))
+
+        moves_page = QWidget()
+        mv_lay = QVBoxLayout(moves_page)
+        mv_lay.setContentsMargins(4, 4, 4, 4)
+        self.game_moves_table = QTableWidget(0, 3)
+        self.game_moves_table.setHorizontalHeaderLabels([
+            i18n.tr("acc.col_annotation"), i18n.tr("acc.col_you"), i18n.tr("acc.col_opponent")
+        ])
+        self.game_moves_table.setIconSize(QSize(16, 16))
+        self.game_moves_table.verticalHeader().setVisible(False)
+        self.game_moves_table.verticalHeader().setDefaultSectionSize(22)
+        self.game_moves_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.game_moves_table.setSelectionMode(QAbstractItemView.NoSelection)
+        gm_hh = self.game_moves_table.horizontalHeader()
+        gm_hh.setSectionResizeMode(0, QHeaderView.Stretch)
+        gm_hh.setSectionResizeMode(1, QHeaderView.ResizeToContents)
+        gm_hh.setSectionResizeMode(2, QHeaderView.ResizeToContents)
+        mv_lay.addWidget(self.game_moves_table)
+        self.summary_tabs.addTab(moves_page, i18n.tr("acc.tab_moves"))
+        right.addWidget(self.summary_tabs)
         self.progress = QProgressBar(); self.progress.setVisible(False)
         right.addWidget(self.progress)
         self.status = QLabel(i18n.tr("status.welcome"))
@@ -5469,6 +5551,8 @@ class MainWindow(QMainWindow):
         self.graph.set_values([], [], [])
         self.acc_label.setText("")
         self.acc_label.setToolTip("")
+        if hasattr(self, "game_moves_table"):
+            self.game_moves_table.setRowCount(0)
         self.opening_label.setText(i18n.tr("lbl.opening", name="–"))
         self.update_players_header()
         self.update_player_bars()
@@ -5842,6 +5926,8 @@ class MainWindow(QMainWindow):
         if not self.results:
             self.acc_label.setText("")
             self.acc_label.setToolTip("")
+            if hasattr(self, "game_moves_table"):
+                self.game_moves_table.setRowCount(0)
             return
         h = self.game.headers if self.game else {}
         elo = A.extract_average_elo(h)
@@ -5878,6 +5964,49 @@ class MainWindow(QMainWindow):
             )
         )
         self.acc_label.setToolTip("\n".join(tip_lines))
+
+        if hasattr(self, "game_moves_table"):
+            uc, _matched = LIB.resolve_user_color(
+                h.get("White", ""),
+                h.get("Black", ""),
+                getattr(self.settings, "player_name", ""),
+                getattr(self.job, "user_color", "white") or "white",
+            )
+            you_is_white = (uc != "black")
+            you_side = i18n.tr("side.white") if you_is_white else i18n.tr("side.black")
+            opp_side = i18n.tr("side.black") if you_is_white else i18n.tr("side.white")
+            self.game_moves_table.setHorizontalHeaderLabels([
+                i18n.tr("acc.col_annotation"),
+                f"{i18n.tr('acc.col_you')} ({you_side})",
+                f"{i18n.tr('acc.col_opponent')} ({opp_side})",
+            ])
+            sym_order = ("!!", "!", "!?", "+++", "++", "+", "/", "miss", "?!", "?", "??", "forced")
+            w_cnt = {k: 0 for k in sym_order}
+            b_cnt = {k: 0 for k in sym_order}
+            for r in self.results:
+                sym = (getattr(r, "symbol", "") or "").strip()
+                if sym in w_cnt:
+                    if r.color == chess.WHITE:
+                        w_cnt[sym] += 1
+                    else:
+                        b_cnt[sym] += 1
+            you_cnt = w_cnt if you_is_white else b_cnt
+            opp_cnt = b_cnt if you_is_white else w_cnt
+            self.game_moves_table.setRowCount(len(sym_order))
+            for row_i, sym in enumerate(sym_order):
+                lbl_key = f"anno.{sym}"
+                lbl_txt = i18n.tr(lbl_key) if lbl_key in i18n.TRANSLATIONS[i18n.DEFAULT_LANGUAGE] else styles.label(sym)
+                it_name = QTableWidgetItem(lbl_txt)
+                pm = icons.pixmap_for_key(sym, 16)
+                if pm is not None:
+                    it_name.setIcon(QIcon(pm))
+                it_you = QTableWidgetItem(str(you_cnt[sym]))
+                it_opp = QTableWidgetItem(str(opp_cnt[sym]))
+                it_you.setTextAlignment(Qt.AlignCenter)
+                it_opp.setTextAlignment(Qt.AlignCenter)
+                self.game_moves_table.setItem(row_i, 0, it_name)
+                self.game_moves_table.setItem(row_i, 1, it_you)
+                self.game_moves_table.setItem(row_i, 2, it_opp)
 
     def fill_table(self):
         rows = self.basic
@@ -6417,6 +6546,9 @@ class MainWindow(QMainWindow):
         self.btn_pv_exit.setText(i18n.tr("btn.pv_exit"))
         if not self.line_list.isVisible():
             self.line_title.setText(i18n.tr("lbl.best_line_hint"))
+        if hasattr(self, "summary_tabs"):
+            self.summary_tabs.setTabText(0, i18n.tr("acc.tab_accuracy"))
+            self.summary_tabs.setTabText(1, i18n.tr("acc.tab_moves"))
         self._sync_alt_route_ui()
         if self.game:
             if self.table.rowCount() > 0:

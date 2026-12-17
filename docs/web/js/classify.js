@@ -1,13 +1,12 @@
 import { Chess } from '../vendor/chess.js';
 
 export const PIECE_VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
-export const PIECE_NAME = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
 export const BRILLIANT_CATEGORIES = ['queen', 'rook', 'bishop', 'knight', 'underpromotion'];
 export const TRICKY_CATEGORIES = ['mate_threat', 'sacrifice', 'fork', 'trap'];
 export const MOVE_STAT_KEYS = ['!!', '!', '!?', '+++', '++', '+', 'miss', '?!', '?', '??', 'forced'];
 
 export const SYMBOL_INFO = {
-  '!!': { name: 'Brilliant', color: '#1baca6', stem: 'brilliant', aero: 'aero_tricky' },
+  '!!': { name: 'Brilliant', color: '#1baca6', stem: 'brilliant' },
   '!': { name: 'Great', color: '#5c8bb0', stem: 'great_find' },
   '!?': { name: 'Tricky', color: '#7a66f4', stem: 'tricky' },
   '+++': { name: 'Best', color: '#4caf50', stem: 'best' },
@@ -21,7 +20,6 @@ export const SYMBOL_INFO = {
   forced: { name: 'Forced', color: '#78909c', stem: 'forced' },
 };
 
-// Compact offline ECO opening book mapped by UCI move prefixes
 export const ECO_BOOK = {
   'e2e4': ['B00', "King's Pawn Opening"],
   'e2e4 e7e5': ['C20', "King's Pawn Game"],
@@ -125,10 +123,9 @@ export function evalBarPct(cp, mode = 'improved', isStart = false) {
   if (isStart || cp == null || cp === 0) return 50.0;
   if (mode === 'win_prob') return winPct(cp);
   if (Math.abs(cp) >= 9000) return cp > 0 ? 100.0 : 0.0;
-  const cal = calibrateCp(cp);
-  const a = Math.abs(cal);
+  const a = Math.abs(Number(cp));
   if (a <= 15) return 50.0;
-  const effPawns = (Math.sign(cal) * (a - 15)) / 100.0;
+  const effPawns = (Math.sign(Number(cp)) * (a - 15)) / 100.0;
   if (Math.abs(effPawns) <= 4.0) return 50.0 + (effPawns / 4.0) * 40.0;
   const excess = Math.abs(effPawns) - 4.0;
   const bonus = 5.0 * (1.0 - Math.exp(-excess / 4.5));
@@ -136,27 +133,17 @@ export function evalBarPct(cp, mode = 'improved', isStart = false) {
 }
 
 export function formatEvalText(cp, mate = null) {
-  if (mate != null && mate !== 0) {
-    return mate > 0 ? `M${mate}` : `-M${Math.abs(mate)}`;
-  }
+  if (mate != null && mate !== 0) return mate > 0 ? `M${mate}` : `-M${Math.abs(mate)}`;
   if (cp == null) return '0.0';
   if (Math.abs(cp) >= 9000) return cp > 0 ? 'M' : '-M';
-  const cal = calibrateCp(cp);
-  if (Math.abs(cal) <= 12) return '0.0';
-  const val = cal / 100.0;
+  if (Math.abs(cp) <= 12) return '0.0';
+  const val = cp / 100.0;
   return val >= 0 ? `+${val.toFixed(1)}` : val.toFixed(1);
 }
 
 const RAW_ACC_ANCHORS = [
-  [0.0, 100.0],
-  [2.0, 94.3],
-  [5.0, 84.5],
-  [10.0, 63.0],
-  [15.0, 41.0],
-  [20.0, 18.0],
-  [30.0, -15.0],
-  [45.0, -60.0],
-  [100.0, -150.0],
+  [0.0, 100.0], [2.0, 94.3], [5.0, 84.5], [10.0, 63.0],
+  [15.0, 41.0], [20.0, 18.0], [30.0, -15.0], [45.0, -60.0], [100.0, -150.0],
 ];
 
 export function rawMoveAccuracy(lossPct, epBefore = null, epAfter = null, isBook = false) {
@@ -200,8 +187,7 @@ export function summarizeAccuracy(results) {
   const buckets = { w: [], b: [] };
   for (const r of results) {
     if (!r || (!r.analysed && !r.book)) continue;
-    const raw = rawMoveAccuracy(r.loss || 0, r.epBefore, r.epAfter, !!r.book);
-    buckets[r.color === 'w' ? 'w' : 'b'].push(raw);
+    buckets[r.color === 'w' ? 'w' : 'b'].push(rawMoveAccuracy(r.loss || 0, r.epBefore, r.epAfter, !!r.book));
   }
   const meanClamped = (arr) =>
     arr.length ? Math.max(0.0, Math.min(100.0, arr.reduce((a, b) => a + b, 0) / arr.length)) : null;
@@ -213,82 +199,171 @@ export function summarizeAccuracy(results) {
   };
 }
 
-export function materialBalance(fen) {
-  const c = new Chess(fen);
-  let total = 0;
-  for (const row of c.board()) {
-    for (const cell of row) {
-      if (!cell) continue;
-      const v = PIECE_VAL[cell.type] || 0;
-      total += cell.color === 'w' ? v : -v;
+export function materialFor(board, color) {
+  let tot = 0;
+  for (const row of board.board()) {
+    for (const pc of row) {
+      if (pc && pc.color === color) tot += PIECE_VAL[pc.type] || 0;
     }
   }
-  return total;
+  return tot;
 }
 
-export function isSacrifice(fenBefore, moveUci, threshold = 2) {
-  const bBefore = new Chess(fenBefore);
-  const fromSq = moveUci.slice(0, 2);
-  const toSq = moveUci.slice(2, 4);
-  const promo = moveUci.length > 4 ? moveUci[4] : undefined;
-  const mover = bBefore.turn();
-  const opp = mover === 'w' ? 'b' : 'w';
-  const movedPc = bBefore.get(fromSq);
-  if (!movedPc || movedPc.type === 'k') return false;
-  const capturedPc = bBefore.get(toSq);
-  const capturedVal = capturedPc ? PIECE_VAL[capturedPc.type] || 0 : 0;
-  const movedVal = PIECE_VAL[movedPc.type] || 0;
+function nonPawnMaterialFor(board, color) {
+  let tot = 0;
+  for (const row of board.board()) {
+    for (const pc of row) {
+      if (pc && pc.color === color && pc.type !== 'p' && pc.type !== 'k') {
+        tot += PIECE_VAL[pc.type] || 0;
+      }
+    }
+  }
+  return tot;
+}
 
-  const bAfter = new Chess(fenBefore);
+function recaptureAdjustedNet(boardAfterReply, color) {
+  const opp = color === 'w' ? 'b' : 'w';
+  let bestTot = materialFor(boardAfterReply, color) - materialFor(boardAfterReply, opp);
+  let bestPc = nonPawnMaterialFor(boardAfterReply, color) - nonPawnMaterialFor(boardAfterReply, opp);
+  for (const rec of boardAfterReply.moves({ verbose: true })) {
+    if (!rec.captured) continue;
+    const b3 = new Chess(boardAfterReply.fen());
+    b3.move({ from: rec.from, to: rec.to, promotion: rec.promotion });
+    let recNet = materialFor(b3, color) - materialFor(b3, opp);
+    let recPcNet = nonPawnMaterialFor(b3, color) - nonPawnMaterialFor(b3, opp);
+    if (!b3.isCheckmate()) {
+      const oppRecaps = b3.moves({ verbose: true }).filter((m4) => m4.to === rec.to && m4.captured);
+      if (oppRecaps.length) {
+        const pt = b3.get(rec.to)?.type;
+        const val = PIECE_VAL[pt] || 0;
+        recNet -= val;
+        if (pt && pt !== 'p' && pt !== 'k') recPcNet -= val;
+      }
+    }
+    if (recNet > bestTot || (recNet === bestTot && recPcNet > bestPc)) {
+      bestTot = recNet;
+      bestPc = recPcNet;
+    }
+  }
+  return [bestTot, bestPc];
+}
+
+// 1:1 SEE-aware port of classify.py:is_sacrifice
+export function isSacrifice(fenBefore, moveUci, threshold = 2) {
+  const b = new Chess(fenBefore);
+  const color = b.turn();
+  const opp = color === 'w' ? 'b' : 'w';
+  const start = materialFor(b, color) - materialFor(b, opp);
+  const pieceStart = nonPawnMaterialFor(b, color) - nonPawnMaterialFor(b, opp);
   try {
-    bAfter.move({ from: fromSq, to: toSq, promotion: promo });
+    b.move({ from: moveUci.slice(0, 2), to: moveUci.slice(2, 4), promotion: moveUci.length > 4 ? moveUci[4] : undefined });
+  } catch {
+    return false;
+  }
+  if (b.isCheckmate()) return false;
+
+  let worst = start;
+  let worstPieceLoss = 0;
+  let pieceInvolved = false;
+
+  const replies = b.moves({ verbose: true });
+  let anyCapture = false;
+  for (const reply of replies) {
+    if (!reply.captured) continue;
+    anyCapture = true;
+    const victim = b.get(reply.to);
+    const b2 = new Chess(b.fen());
+    b2.move({ from: reply.from, to: reply.to, promotion: reply.promotion });
+    const [best, bestPc] = recaptureAdjustedNet(b2, color);
+    if (best < worst) worst = best;
+    const pcLoss = pieceStart - bestPc;
+    if (best <= start - 1 && pcLoss > worstPieceLoss) worstPieceLoss = pcLoss;
+    if (
+      (start - best >= threshold || (start - best >= 1 && pcLoss >= 3)) &&
+      victim &&
+      victim.color === color &&
+      victim.type !== 'p'
+    ) {
+      pieceInvolved = true;
+    }
+  }
+  if (!anyCapture) {
+    worst = Math.min(worst, materialFor(b, color) - materialFor(b, opp));
+  }
+  if (start - worst < threshold) {
+    if (!(threshold === 2 && (start - worst) >= 1 && worstPieceLoss >= 3 && pieceInvolved)) {
+      return false;
+    }
+  }
+  return threshold < 2 ? true : pieceInvolved;
+}
+
+export function isBrilliantUnderpromotion(fenBefore, moveUci, isBest = true, loss = 0, maxLoss = 2.5, secondWp = null, bestWp = null) {
+  const promo = moveUci.length > 4 ? moveUci[4] : '';
+  if (!['n', 'b', 'r'].includes(promo) || loss > maxLoss) return false;
+  const bAfter = new Chess(fenBefore);
+  const from = moveUci.slice(0, 2);
+  const to = moveUci.slice(2, 4);
+  const color = bAfter.turn();
+  try {
+    bAfter.move({ from, to, promotion: promo });
   } catch {
     return false;
   }
 
-  let pieceInvolved = false;
-  const destAttackers = bAfter.attackers(toSq, opp);
-  const destDefended = bAfter.isAttacked(toSq, mover);
-  if (destAttackers.length > 0 && movedPc.type !== 'p') {
-    if (movedVal - capturedVal >= threshold || (!destDefended && movedVal > capturedVal)) {
-      pieceInvolved = true;
-    }
+  let queenDraws = false, queenGivesCheck = false, queenMates = false;
+  try {
+    const bq = new Chess(fenBefore);
+    bq.move({ from, to, promotion: 'q' });
+    queenDraws = bq.isStalemate() || bq.isInsufficientMaterial();
+    queenGivesCheck = bq.inCheck();
+    queenMates = bq.isCheckmate();
+  } catch { /* ignore */ }
+
+  if (queenDraws) return true;
+  if (promo === 'n') {
+    if (bAfter.isCheckmate() && !queenMates) return true;
+    if (bAfter.inCheck() && !queenGivesCheck) return true;
+    const forks = findForkTargets(bAfter, to, color);
+    if (forks.length >= 2) return true;
+    if (isBest && (secondWp == null || bestWp == null || (bestWp - secondWp) >= 2.0)) return true;
+    return false;
   }
-  // Also allow leaving another friendly non-pawn piece en prise profitably to opponent
-  if (!pieceInvolved) {
-    const capSqGain = capturedVal;
-    const files = 'abcdefgh';
-    for (let r = 1; r <= 8; r++) {
-      for (const f of files) {
-        const sq = `${f}${r}`;
-        const pc = bAfter.get(sq);
-        if (!pc || pc.color !== mover || pc.type === 'p' || pc.type === 'k') continue;
-        if (sq === toSq) continue;
-        const pVal = PIECE_VAL[pc.type] || 0;
-        const oppAtk = bAfter.attackers(sq, opp);
-        if (!oppAtk.length) continue;
-        const def = bAfter.isAttacked(sq, mover);
-        if (!def && pVal - capSqGain >= threshold) {
-          pieceInvolved = true;
-          break;
-        }
-      }
-      if (pieceInvolved) break;
-    }
-  }
-  return pieceInvolved;
+  if (secondWp != null && bestWp != null) return Boolean(isBest && (bestWp - secondWp) >= 3.0);
+  return Boolean(isBest || bAfter.inCheck());
 }
 
 export function brilliantCategory(fenBefore, moveUci) {
+  const promo = moveUci.length > 4 ? moveUci[4] : '';
+  if (['n', 'b', 'r'].includes(promo)) return 'underpromotion';
   const b = new Chess(fenBefore);
-  const fromSq = moveUci.slice(0, 2);
-  const promo = moveUci.length > 4 ? moveUci[4] : undefined;
-  if (promo && promo !== 'q') return 'underpromotion';
-  const pc = b.get(fromSq);
-  if (pc && pc.type !== 'p') {
-    const map = { q: 'queen', r: 'rook', b: 'bishop', n: 'knight' };
-    if (map[pc.type]) return map[pc.type];
+  const color = b.turn();
+  const opp = color === 'w' ? 'b' : 'w';
+  const start = materialFor(b, color) - materialFor(b, opp);
+  try {
+    b.move({ from: moveUci.slice(0, 2), to: moveUci.slice(2, 4), promotion: promo || undefined });
+  } catch {
+    return 'knight';
   }
+  const catMap = { q: 'queen', r: 'rook', b: 'bishop', n: 'knight' };
+  let worstNet = start;
+  let sacPt = null;
+  for (const reply of b.moves({ verbose: true })) {
+    if (!reply.captured) continue;
+    const victim = b.get(reply.to);
+    const b2 = new Chess(b.fen());
+    b2.move({ from: reply.from, to: reply.to, promotion: reply.promotion });
+    const [best] = recaptureAdjustedNet(b2, color);
+    if (victim && victim.color === color && catMap[victim.type]) {
+      if (best < worstNet || (best === worstNet && (!sacPt || PIECE_VAL[victim.type] > PIECE_VAL[sacPt]))) {
+        worstNet = best;
+        sacPt = victim.type;
+      }
+    }
+  }
+  if (sacPt && catMap[sacPt]) return catMap[sacPt];
+  const movedBefore = new Chess(fenBefore).get(moveUci.slice(0, 2));
+  if (movedBefore && catMap[movedBefore.type]) return catMap[movedBefore.type];
   return 'knight';
 }
 
@@ -297,65 +372,119 @@ export function findForkTargets(board, sq, mover) {
   const pc = board.get(sq);
   if (!pc || pc.color !== mover) return [];
   const attVal = PIECE_VAL[pc.type] || 0;
-  const bCopy = new Chess(board.fen());
-  // Temporarily look at pseudo-attacks by testing legal moves of `mover` from `sq`
-  const parts = bCopy.fen().split(' ');
+  const parts = board.fen().split(' ');
   parts[1] = mover;
   parts[3] = '-';
   let testB;
   try {
     testB = new Chess(parts.join(' '));
   } catch {
-    testB = bCopy;
+    testB = new Chess(board.fen());
   }
   const targets = [];
   const seen = new Set();
   for (const mv of testB.moves({ square: sq, verbose: true })) {
-    const targetSq = mv.to;
-    if (seen.has(targetSq)) continue;
-    const tpc = board.get(targetSq);
+    if (seen.has(mv.to)) continue;
+    const tpc = board.get(mv.to);
     if (!tpc || tpc.color !== opp || tpc.type === 'p') continue;
     const tVal = PIECE_VAL[tpc.type] || 0;
-    const undef = !board.isAttacked(targetSq, opp);
+    const undef = !board.isAttacked(mv.to, opp);
     if (tpc.type === 'k' || tVal > attVal || (tVal >= 3 && undef)) {
-      seen.add(targetSq);
-      targets.push(targetSq);
+      seen.add(mv.to);
+      targets.push(mv.to);
     }
   }
   return targets;
 }
 
 export function detectTrickyGeometry(fenBefore, moveUci, {
-  loss = 0,
-  playedWpAfter = 50,
-  isBest = false,
-  isRecapture = false,
+  nullCp = null,
+  nullSan = '',
+  afterCp = null,
+  bestNullCp = null,
+  oppSecondDropWp = 0.0,
+  oppThirdDropWp = 0.0,
+  oppCapturesMoved = false,
   elo = 2000,
 } = {}) {
-  if (isBest || isRecapture) return '';
-  const trickyMaxLoss = playedWpAfter >= 22.0 ? 11.0 : 9.0;
-  if (loss < 1.2 || loss > trickyMaxLoss || playedWpAfter < 20.0 || playedWpAfter > 84.0) return '';
-
   const bBefore = new Chess(fenBefore);
   const bAfter = new Chess(fenBefore);
-  const fromSq = moveUci.slice(0, 2);
-  const toSq = moveUci.slice(2, 4);
-  const promo = moveUci.length > 4 ? moveUci[4] : undefined;
   const mover = bBefore.turn();
+  const toSq = moveUci.slice(2, 4);
   try {
-    bAfter.move({ from: fromSq, to: toSq, promotion: promo });
+    bAfter.move({ from: moveUci.slice(0, 2), to: toSq, promotion: moveUci.length > 4 ? moveUci[4] : undefined });
   } catch {
     return '';
   }
 
-  const sac = isSacrifice(fenBefore, moveUci, 2);
-  if (sac && (loss >= 1.2 || bAfter.inCheck())) return 'sacrifice';
+  const sacPiece = isSacrifice(fenBefore, moveUci, 2);
+  let pawnGambit = false;
+  if (!sacPiece) {
+    const mp = bBefore.get(moveUci.slice(0, 2));
+    if (mp && mp.type === 'p' && isSacrifice(fenBefore, moveUci, 1)) pawnGambit = true;
+    else {
+      // Check if an uncaptured non-pawn piece is left attacked on a high-value square
+      for (const reply of bAfter.moves({ verbose: true })) {
+        if (reply.captured) {
+          const v = bAfter.get(reply.to);
+          if (v && v.color === mover && v.type !== 'p' && (isSacrifice(fenBefore, moveUci, 1) || oppCapturesMoved)) {
+            pawnGambit = true;
+            break;
+          }
+        }
+      }
+    }
+  }
+  const sacHere = sacPiece || pawnGambit;
+  const isMateThreat = nullCp != null && nullCp >= 9000;
+  if (!sacHere && !isMateThreat && (nullCp == null || afterCp == null || nullCp - afterCp < 120)) return '';
+  if (!sacHere && !isMateThreat && nullCp < 40) return '';
 
-  const forks = findForkTargets(bAfter, toSq, mover);
-  if (forks.length >= 2 && loss >= (elo <= 1600 ? 1.5 : 2.2)) return 'fork';
+  const eloVal = Math.trunc(elo ?? 2000);
+  const minDelta = eloVal <= 1500 ? 180 : eloVal <= 2000 ? 230 : 320;
+  const minOppDrop = eloVal <= 1600 ? 3.0 : eloVal <= 2000 ? 5.2 : 8.5;
+  const threatDelta = nullCp != null && afterCp != null ? nullCp - afterCp : 0;
+  const oppPressure = Math.max(Number(oppSecondDropWp || 0), 0.75 * Number(oppThirdDropWp || 0));
 
-  // Tactical trap: pushes mover piece forward toward enemy camp attacking high-value targets
-  if (forks.length === 1 && bAfter.inCheck()) return 'mate_threat';
+  if (bestNullCp != null && nullCp != null && !sacHere) {
+    if (isMateThreat && bestNullCp >= 9000) {
+      const narrows = oppPressure >= Math.max(minOppDrop, 4.0) && (afterCp == null || afterCp <= 100);
+      if (!narrows) return '';
+    } else if (!isMateThreat && bestNullCp >= nullCp - 45) {
+      return '';
+    }
+  }
+
+  if (eloVal >= 2200 && !isMateThreat && !sacHere) {
+    if (oppPressure < 8.5 || threatDelta < 340) return '';
+  }
+
+  if (isMateThreat) {
+    if (eloVal >= 2200 && oppPressure < 6.0 && afterCp != null && afterCp > 250) return '';
+    if (oppPressure >= Math.max(2.5, minOppDrop * 0.85)) return 'mate_threat';
+  }
+
+  if (sacPiece && (threatDelta >= minDelta * 0.8 || oppPressure >= minOppDrop || bAfter.inCheck())) return 'sacrifice';
+  if (pawnGambit && oppPressure >= minOppDrop && threatDelta >= minDelta) return 'sacrifice';
+
+  const crushing = threatDelta >= 420 && (bestNullCp == null || (nullCp != null && nullCp - bestNullCp >= 250));
+  const effMinOppDrop = crushing ? (eloVal <= 1600 ? 1.8 : eloVal <= 2000 ? 3.5 : 7.0) : minOppDrop;
+  if (oppPressure < effMinOppDrop) return '';
+
+  let directForks = findForkTargets(bAfter, toSq, mover).length >= 2;
+  let followupForks = false;
+  if (nullSan && !directForks) {
+    try {
+      const bnParts = bAfter.fen().split(' ');
+      bnParts[1] = mover;
+      bnParts[3] = '-';
+      const bn = new Chess(bnParts.join(' '));
+      const nmv = bn.move(nullSan);
+      if (nmv) followupForks = findForkTargets(bn, nmv.to, mover).length >= 2;
+    } catch { /* ignore */ }
+  }
+  if ((directForks || followupForks) && threatDelta >= minDelta && (nullCp == null || nullCp >= 60)) return 'fork';
+  if (threatDelta >= minDelta && ((nullCp != null && nullCp >= 150) || threatDelta >= minDelta + 120)) return 'trap';
   return '';
 }
 
@@ -365,9 +494,12 @@ export function classifyModern({
   cpBefore = null, cpAfter = null, bestCp = null,
   isRecapture = false, inCheck = false, givesCheck = false,
   phase = 'middlegame', repeatsPosition = false,
-  preAttackedFreePiece = false,
-  trickyType = '', isTricky = false,
-  isCheckmate = false,
+  isCapture = false, preAttackedFreePiece = false,
+  pendulumReturn = false, attacksPiece = false,
+  prevCritical = false, alreadyOverwhelming = false,
+  isTricky = false, trickyType = '',
+  matDiffBefore = 0, elo = 2000, isCheckmate = false,
+  secondCp = null,
 }) {
   let effLoss = Math.max(0.0, Number(loss || 0));
 
@@ -380,44 +512,58 @@ export function classifyModern({
   if ((sacrifice || underpromoBrilliant) && effLoss <= maxBrilLoss) {
     const notWorse = playedWpAfter >= minBrilAfter && (cpAfter == null || cpAfter >= minBrilCp);
     const onlyWinningTry = secondWp != null && (bestWp - secondWp) >= 15.0 && secondWp < 65.0;
-    const notOverwhelming = (wpBefore < maxBrilBefore && (cpBefore == null || cpBefore < maxBrilCpBefore)) || onlyWinningTry;
-    const isCritical = wpBefore < 75.0 || secondWp == null || secondWp < 82.0 || (bestWp - secondWp) >= 5.0;
+    const bestClearSac = Boolean(isBest && matDiffBefore < 5 && secondCp != null && bestCp != null && (bestCp - secondCp) >= 40);
+    const notOverwhelming = (((wpBefore < maxBrilBefore || bestClearSac) && (cpBefore == null || cpBefore < maxBrilCpBefore) && !alreadyOverwhelming) || onlyWinningTry);
+    const isCritical = wpBefore < 75.0 || (cpBefore != null && cpBefore < 250) || secondWp == null || secondWp < 82.0 || (bestWp - secondWp) >= 5.0 || bestClearSac;
     if (notWorse && notOverwhelming && isCritical) return '!!';
   }
 
-  const missedMate = bestCp != null && bestCp >= 9000 && (cpAfter == null || cpAfter < 650);
-  if (!missedMate && playedWpAfter >= 82.0 && bestWp >= 86.0 && (cpAfter == null || cpAfter >= 400) && effLoss < 12.0) {
+  const missedForcedMate = bestCp != null && bestCp >= 9000 && (cpAfter == null || cpAfter < 650);
+  if (!missedForcedMate && playedWpAfter >= 82.0 && bestWp >= 86.0 && (cpAfter == null || cpAfter >= 400) && effLoss < 12.0) {
     effLoss = Math.min(effLoss, 3.5);
   }
 
-  if (cpAfter != null && cpAfter <= -9000 && bestWp >= 22.0 && (bestCp == null || bestCp > -8000)) {
-    return '??';
-  }
+  if (cpAfter != null && cpAfter <= -9000 && bestWp >= 22.0 && (bestCp == null || bestCp > -8000)) return '??';
 
-  if (missedMate && effLoss >= 3.5 && playedWpAfter >= 42.0) return 'miss';
-  if ((bestWp - wpBefore) >= 12.0 && bestWp >= 72.0 && effLoss >= 10.0) return 'miss';
-  if (effLoss > 8.0 && effLoss <= 22.0 && playedWpAfter >= 30.0 && playedWpAfter < 60.0 && bestWp >= 72.0) return 'miss';
+  if (missedForcedMate && effLoss >= 3.5 && playedWpAfter >= 42.0) return 'miss';
+  const oppGift = (bestWp - wpBefore) >= 12.0 && bestWp >= 72.0 && (bestCp == null || bestCp >= 175);
+  if (oppGift && effLoss >= 10.0 && (playedWpAfter >= wpBefore - 8.0 || playedWpAfter >= 32.0)) return 'miss';
+  if (effLoss > 8.0 && effLoss <= 22.0 && playedWpAfter >= 30.0 && playedWpAfter < 60.0 && bestWp >= 72.0 && (bestCp == null || bestCp >= 175)) return 'miss';
 
   if (effLoss > 20.0) {
-    if (playedWpAfter >= 50.8 && phase !== 'endgame' && effLoss <= 28.0) return '?';
-    if (inCheck && bestWp < 43.0 && effLoss <= 26.0) return '?';
-    if (effLoss <= 22.8 && playedWpAfter >= 20.0 && !sacrifice) return '?';
+    const stillAheadMid = playedWpAfter >= 50.8 && (cpAfter == null || cpAfter >= 10) && phase !== 'endgame' && effLoss <= 28.0;
+    const alreadyWorseEvasion = inCheck && bestWp < 43.0 && effLoss <= 26.0;
+    const moderateConcession = effLoss <= 22.8 && playedWpAfter >= 20.0 && !sacrifice;
+    if (stillAheadMid || alreadyWorseEvasion || moderateConcession) return '?';
     return '??';
   }
 
   const trickyMax = playedWpAfter >= 22.0 ? 11.0 : 9.0;
-  if (isTricky && !isBest && !isRecapture && !repeatsPosition && effLoss >= 1.2 && effLoss <= trickyMax && playedWpAfter >= 20.0 && playedWpAfter <= 84.0) {
+  if (isTricky && !isBest && !isRecapture && !repeatsPosition && !pendulumReturn && effLoss >= 1.0 && effLoss <= trickyMax && (effLoss >= 1.2 || sacrifice) && playedWpAfter >= 20.0 && playedWpAfter <= 84.0) {
     return '!?';
   }
 
   if (effLoss > 10.0) return '?';
   if (effLoss > 5.0 || ((bestWp - wpBefore) >= 7.0 && givesCheck && effLoss >= 1.45)) return '?!';
 
-  if (isBest && !isRecapture && !repeatsPosition && !preAttackedFreePiece && !isCheckmate && (bestCp == null || bestCp < 9000)) {
-    if (playedWpAfter >= 38.0 && playedWpAfter < 52.0 && wpBefore <= 46.0 && secondWp != null && secondWp <= 22.0 && (bestWp - secondWp) >= 16.0) return '!';
-    if (playedWpAfter >= 75.0 && secondWp != null && secondWp < 55.0 && (bestWp - secondWp) >= 20.0) return '!';
-    if (playedWpAfter >= 45.5 && playedWpAfter < 99.0 && secondWp != null && (bestWp - secondWp) >= 15.0 && bestWp <= 95.0 && wpBefore < 88.0) return '!';
-    if (wpBefore < 62.0 && ((bestWp - wpBefore) >= 11.0 || (wpBefore < 44.0 && playedWpAfter >= 51.0)) && secondWp != null && (bestWp - secondWp) >= 3.0) return '!';
+  if (isBest && !isRecapture && !repeatsPosition && !preAttackedFreePiece && !pendulumReturn && !isCheckmate && (bestCp == null || bestCp < 9000)) {
+    const onlyDrawingHold = playedWpAfter >= 38.0 && playedWpAfter < 52.0 && wpBefore <= 46.0 && secondWp != null && secondWp <= 22.0 && (bestWp - secondWp) >= 16.0;
+    if (onlyDrawingHold) return '!';
+    const onlyWinningMove = playedWpAfter >= 75.0 && secondWp != null && secondWp < 55.0 && (bestWp - secondWp) >= 20.0;
+    if (onlyWinningMove) return '!';
+    if (playedWpAfter >= 45.5 && playedWpAfter < 99.0) {
+      const onlyGoodMove = secondWp != null && (bestWp - secondWp) >= 15.0 && bestWp >= 45.5 && bestWp <= 95.0 && wpBefore < 88.0;
+      const sharpConv = secondWp != null && (bestWp - secondWp) >= 11.5 && secondWp < 56.0 && bestWp >= 50.0 && bestWp <= 92.0 && wpBefore < 76.0;
+      if (onlyGoodMove || sharpConv) return '!';
+      if (wpBefore < 62.0 && (secondWp == null || secondWp < 62.0 || (wpBefore <= 53.0 && !isCapture))) {
+        const punished = (bestWp - wpBefore) >= 11.0 && secondWp != null && (bestWp - secondWp) >= 3.0;
+        const savedLost = wpBefore < 32.0 && (bestWp - wpBefore) >= 20.0 && playedWpAfter >= 48.0;
+        const defKick = attacksPiece && (bestWp - wpBefore) >= 7.0 && playedWpAfter >= 56.0 && (secondWp == null || secondWp <= bestWp);
+        const critFollow = prevCritical && !isCapture && bestCp != null && bestCp >= 0 && secondWp != null && (bestWp - secondWp) >= 3.0 && secondWp < 47.5;
+        const escaped = wpBefore < 44.0 && playedWpAfter >= 51.0 && secondWp != null && (bestWp - secondWp) >= 3.0;
+        if (punished || savedLost || defKick || critFollow || escaped) return '!';
+      }
+    }
   }
 
   if (isBest && !repeatsPosition) return '+++';
@@ -431,7 +577,7 @@ export function classifyLegacy({ loss, isBest, playedWpAfter, bestWp, secondWp, 
   if (loss > 10) return '?';
   if (loss > 5) return '?!';
   const [maxL, minA, maxB] = lenient ? [5, 35, 95] : [2, 45, 90];
-  if ((sacrifice || underpromoBrilliant) && loss <= maxL && playedWpAfter >= minA && wpBefore < maxB) return '!!';
+  if ((sacrifice && loss <= maxL && playedWpAfter >= minA && wpBefore < maxB) || (underpromoBrilliant && loss <= maxL && playedWpAfter >= minA)) return '!!';
   if (isBest && secondWp != null && bestWp - secondWp >= 15 && wpBefore < 90) return '!';
   if (isBest) return '+++';
   if (loss <= 2) return '++';
@@ -448,9 +594,7 @@ function findHangingCaptures(boardAfter, victimSide) {
     const aVal = PIECE_VAL[mv.piece] || 0;
     if (vVal < 3) continue;
     const undef = !boardAfter.isAttacked(mv.to, victimSide);
-    if (undef || aVal < vVal) {
-      out.push({ from: mv.from, to: mv.to, val: vVal * 10 + (undef ? 5 : 0) });
-    }
+    if (undef || aVal < vVal) out.push({ from: mv.from, to: mv.to, val: vVal * 10 + (undef ? 5 : 0) });
   }
   out.sort((a, b) => b.val - a.val);
   return out;
@@ -468,7 +612,6 @@ export function computeTacticalArrows(fenBefore, moveUci, symbol, bestUci = '', 
       arrows.push({ from, to, kind });
     }
   };
-
   let bBefore, bAfter;
   try {
     bBefore = new Chess(fenBefore);
@@ -477,15 +620,12 @@ export function computeTacticalArrows(fenBefore, moveUci, symbol, bestUci = '', 
   } catch {
     return [];
   }
-
   const mover = bBefore.turn();
   const opp = mover === 'w' ? 'b' : 'w';
   const toSq = moveUci.slice(2, 4);
 
-  // 1. Red threat arrows: what the mover allowed to happen to them
   if (['?!', '?', '??', 'miss', '!?'].includes(symbol)) {
-    const hanging = findHangingCaptures(bAfter, mover);
-    for (const hc of hanging.slice(0, 2)) {
+    for (const hc of findHangingCaptures(bAfter, mover).slice(0, 2)) {
       addArrow(hc.from, hc.to, 'threat');
     }
     if (afterPvUci && afterPvUci.length > 0 && afterPvUci[0].length >= 4) {
@@ -501,18 +641,12 @@ export function computeTacticalArrows(fenBefore, moveUci, symbol, bestUci = '', 
       } catch { /* ignore */ }
     }
   }
-
-  // 2. Amber/Orange idea arrows: active forks created by the move
   if (['!!', '!', '!?', '+++', '++', '+'].includes(symbol)) {
     const forks = findForkTargets(bAfter, toSq, mover);
     if (forks.length >= 2 || (symbol === '!?' && forks.length >= 1)) {
-      for (const fsq of forks.slice(0, 2)) {
-        addArrow(toSq, fsq, 'idea');
-      }
+      for (const fsq of forks.slice(0, 2)) addArrow(toSq, fsq, 'idea');
     }
   }
-
-  // Filter out green alt arrow overlap if identical
   if (bestUci && bestUci.length >= 4 && bestUci !== moveUci) {
     const bf = bestUci.slice(0, 2);
     const bt = bestUci.slice(2, 4);
@@ -527,9 +661,7 @@ function pickVariant(seedStr, list) {
   return list[h % list.length];
 }
 
-export function explainMove({
-  fenBefore, uci, san, symbol, bestSan, bestUci, afterPvSan = [], trickyType = '', ply = 1, openingName = '',
-}) {
+export function explainMove({ fenBefore, uci, san, symbol, bestSan, afterPvSan = [], trickyType = '', trickyThreat = '', ply = 1, openingName = '' }) {
   let bAfter;
   try {
     bAfter = new Chess(fenBefore);
@@ -537,7 +669,6 @@ export function explainMove({
   } catch {
     return `${san} played.`;
   }
-
   if (bAfter.isCheckmate()) return `${san} delivers checkmate! Game over.`;
   if (bAfter.isStalemate()) return `${san} ends the game in stalemate — half a point saved by a draw.`;
   if (bAfter.isThreefoldRepetition()) return `${san} forces a threefold repetition draw.`;
@@ -565,20 +696,17 @@ export function explainMove({
   }
   if (symbol === '!?') {
     const why =
-      trickyType === 'sacrifice'
-        ? 'offers risky bait that is tough for a human opponent to refute cleanly'
-        : trickyType === 'fork'
-          ? 'sets a sneaky double-attack trap if your opponent gets greedy'
-          : 'creates immediate practical danger that demands exact defense';
+      trickyType === 'mate_threat'
+        ? `creates an immediate mating threat${trickyThreat ? ` (${trickyThreat})` : ''}`
+        : trickyType === 'sacrifice'
+          ? 'offers risky bait that is tough for a human opponent to refute cleanly'
+          : trickyType === 'fork'
+            ? 'sets a sneaky double-attack trap if your opponent gets greedy'
+            : 'creates immediate practical danger that demands exact defense';
     return `${san} is a Tricky move (!?) — not the engine's top pick, yet it ${why}.${bestSan && bestSan !== san ? ` Engine top line: ${bestSan}.` : ''}`;
   }
   if (symbol === '+++' || symbol === '++' || symbol === '+') {
-    const motif =
-      forks.length >= 2
-        ? ` Notice how it forks ${forks.join(' and ')}!`
-        : bAfter.inCheck()
-          ? ' It lands with check, keeping the initiative.'
-          : '';
+    const motif = forks.length >= 2 ? ` Notice how it forks ${forks.join(' and ')}!` : bAfter.inCheck() ? ' It lands with check, keeping the initiative.' : '';
     if (symbol === '+++') {
       return pickVariant(uci + ply, [
         `${san} is the top engine choice here.${motif}`,
@@ -602,20 +730,14 @@ export function explainMove({
   const hangStr = hanging.length ? ` Leaves a piece vulnerable on ${hanging[0].to}.` : '';
   const bestNote = bestSan && bestSan !== san ? ` Best was ${bestSan}.` : '';
 
-  if (symbol === 'miss') {
-    return `${san} misses a clear winning opportunity.${bestNote}${hangStr}`;
-  }
+  if (symbol === 'miss') return `${san} misses a clear winning opportunity.${bestNote}${hangStr}`;
   if (symbol === '?!') {
     return pickVariant(uci + ply, [
       `${san} is an inaccuracy that lets some advantage slip.${hangStr}${bestNote}`,
       `Careful — ${san} gives ${oppLabel} unnecessary counterplay.${bestNote}`,
     ]);
   }
-  if (symbol === '?') {
-    return `${san} is a mistake that worsens your position.${hangStr}${refStr}${bestNote}`;
-  }
-  if (symbol === '??') {
-    return `${san} is a blunder!${hangStr}${refStr}${bestNote}`;
-  }
+  if (symbol === '?') return `${san} is a mistake that worsens your position.${hangStr}${refStr}${bestNote}`;
+  if (symbol === '??') return `${san} is a blunder!${hangStr}${refStr}${bestNote}`;
   return `${san} was played.${bestNote}`;
 }
