@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://flopper1-1.github.io/chess-analyzer/sitemap.xml

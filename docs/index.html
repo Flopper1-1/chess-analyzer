@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Holly's Chess Analyzer — Free Offline Stockfish 19 Chess Game Review &amp; PGN Analyzer for Windows</title>
+  <meta name="description" content="Free, open-source offline chess game review and PGN analyzer for Windows powered by Stockfish 19. Detect Brilliant (!!), Great (!), and Tricky (!?) moves, accuracy scores, move explanations, and saved games across 16 languages." />
+  <meta name="keywords" content="chess analyzer, free chess game review, offline chess analysis, Stockfish 19, PGN analyzer, FEN viewer, brilliant move detector, tricky move chess, Windows chess GUI, open source chess software" />
+  <meta name="author" content="Flopper1-1" />
+  <meta name="robots" content="index, follow" />
+  <meta name="theme-color" content="#111319" />
+  <link rel="canonical" href="https://flopper1-1.github.io/chess-analyzer/" />
+  <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/Flopper1-1/chess-analyzer/master/icon.png" />
+
+  <!-- Open Graph / Social Sharing -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Holly's Chess Analyzer" />
+  <meta property="og:title" content="Holly's Chess Analyzer — Free Offline Stockfish 19 Chess Game Review" />
+  <meta property="og:description" content="Analyze chess games offline on Windows with Stockfish 19: Brilliant (!!), Great (!), and Tricky (!?) move classifications, interactive alternate lines, saved games library, and 16 languages." />
+  <meta property="og:url" content="https://flopper1-1.github.io/chess-analyzer/" />
+  <meta property="og:image" content="https://flopper1-1.github.io/chess-analyzer/og-preview.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Holly's Chess Analyzer free offline Stockfish 19 chess game review card" />
+
+  <!-- Twitter / X Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Holly's Chess Analyzer — Free Offline Stockfish 19 Chess Game Review" />
+  <meta name="twitter:description" content="Free offline Windows chess game review and PGN analyzer powered by Stockfish 19 with Brilliant, Great, and Tricky move detection." />
+  <meta name="twitter:image" content="https://flopper1-1.github.io/chess-analyzer/og-preview.png" />
+
+  <!-- Structured Data (SoftwareApplication + FAQPage) -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "SoftwareApplication",
+        "name": "Holly's Chess Analyzer",
+        "alternateName": ["Chess Analyzer", "Holly Chess Analyzer"],
+        "operatingSystem": "Windows 10, Windows 11",
+        "applicationCategory": "GameApplication",
+        "softwareVersion": "v1.16.0-beta.1",
+        "description": "Free, open-source offline chess analysis workstation and PGN game review desktop app for Windows powered by Stockfish 19.",
+        "url": "https://flopper1-1.github.io/chess-analyzer/",
+        "downloadUrl": "https://github.com/Flopper1-1/chess-analyzer/releases",
+        "codeRepository": "https://github.com/Flopper1-1/chess-analyzer",
+        "license": "https://www.gnu.org/licenses/gpl-3.0.en.html",
+        "image": "https://flopper1-1.github.io/chess-analyzer/og-preview.png",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        },
+        "featureList": [
+          "Bundled Stockfish 19 offline multi-PV chess engine analysis",
+          "Rating-aware expected-points move classification (Brilliant !!, Great !, Tricky !?, Best, Excellent, Good, Book, Inaccuracy, Mistake, Miss, Blunder, Forced)",
+          "In-app Saved Games Library with Brilliant and Tricky move trackers and Yours-to-Opponent sorting",
+          "Interactive board dragging for manual alternate routes with live evaluation and explanations",
+          "Custom themes, annotation icon packs, sound effects, and 16 interface languages"
+        ]
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Is Holly's Chess Analyzer completely free and offline?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Holly's Chess Analyzer is open source (GPLv3) with no subscriptions, paywalls, or move limits. Stockfish 19 is bundled inside the Windows executable so game reviews run 100% locally offline."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "What files and formats can I import and export?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "You can open .pgn files, paste PGN games or FEN positions directly from your clipboard, inspect ECO opening theory, and export fully annotated PGN files with standard NAGs, [%eval] tags, and best-alternative comments."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How do Brilliant (!!), Great (!), and Tricky (!?) move classifications work?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Holly's Chess Analyzer uses a rating-aware expected-points classification engine. Brilliant (!!) highlights sound piece sacrifices and tactical underpromotions; Great (!) highlights critical best moves or lone winning resources; Tricky (!?) highlights practical tactical threats (mate threats, sacrifices, forks, or traps) in Good or Inaccuracy ranges that put the opponent under pressure."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can I track my Brilliant and Tricky moves across saved games?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Games saved to the built-in SQLite Library reopen instantly without re-running Stockfish and include dedicated Brilliant Moves (!!) and Tricky Moves (!?) breakdown panels, icon badges, and sorting from Yours to Opponent."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Which languages are supported?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "The interface and natural-language move explanations are translated across 16 languages: English, Russian, French, Spanish, German, Portuguese, Italian, Polish, Dutch, Turkish, Ukrainian, Chinese, Japanese, Korean, Hindi, and Arabic."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+
+  <style>
+    :root {
+      --bg: #111319;
+      --bg-card: #181c26;
+      --bg-card-hover: #1f2431;
+      --border: #2a3142;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --cyan: #26c2a3;
+      --purple: #7a66f4;
+      --green: #81b64c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: radial-gradient(circle at 20% 0%, #1a1f2e 0%, var(--bg) 55%);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    a { color: var(--cyan); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .container { max-width: 1100px; margin: 0 auto; padding: 0 24px; }
+
+    /* Nav */
+    nav {
+      border-bottom: 1px solid var(--border);
+      background: rgba(17, 19, 25, 0.85);
+      backdrop-filter: blur(8px);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .nav-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 24px;
+      max-width: 1100px;
+      margin: 0 auto;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      color: #fff;
+      font-size: 1.05rem;
+    }
+    .brand img { border-radius: 8px; }
+    .nav-links { display: flex; gap: 20px; font-size: 0.94rem; flex-wrap: wrap; }
+    .nav-links a { color: var(--muted); }
+    .nav-links a:hover { color: #fff; }
+
+    /* Hero */
+    .hero { text-align: center; padding: 56px 0 40px; }
+    .pill-row {
+      display: inline-flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-bottom: 20px;
+    }
+    .pill {
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      background: rgba(122, 102, 244, 0.14);
+      border: 1px solid rgba(122, 102, 244, 0.4);
+      color: #c4b5fd;
+    }
+    .pill.cyan {
+      background: rgba(38, 194, 163, 0.14);
+      border-color: rgba(38, 194, 163, 0.4);
+      color: #5eead4;
+    }
+    h1 {
+      font-size: clamp(2rem, 4.5vw, 3.1rem);
+      line-height: 1.15;
+      margin: 0 0 16px;
+      color: #fff;
+    }
+    .hero p {
+      max-width: 760px;
+      margin: 0 auto 28px;
+      font-size: 1.12rem;
+      color: var(--muted);
+    }
+    .cta-group {
+      display: flex;
+      gap: 14px;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-bottom: 36px;
+    }
+    .btn {
+      display: inline-block;
+      padding: 13px 26px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 1rem;
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+    .btn:hover { transform: translateY(-1px); text-decoration: none; opacity: 0.94; }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--cyan), #1fa88d);
+      color: #06211c;
+    }
+    .btn-secondary {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: #fff;
+    }
+    .showcase {
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+      max-width: 100%;
+      height: auto;
+      display: block;
+      margin: 0 auto;
+    }
+
+    /* Sections */
+    section { padding: 44px 0; }
+    h2 {
+      font-size: 1.75rem;
+      margin: 0 0 10px;
+      color: #fff;
+    }
+    .section-lead { color: var(--muted); margin: 0 0 28px; max-width: 720px; }
+
+    /* Feature Grid */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 18px;
+    }
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .card:hover { background: var(--bg-card-hover); border-color: #3a445d; }
+    .card h3 { margin: 0 0 8px; font-size: 1.1rem; color: #fff; }
+    .card p { margin: 0; color: var(--muted); font-size: 0.95rem; }
+
+    /* Classification Table */
+    .table-wrap {
+      overflow-x: auto;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+    }
+    table { width: 100%; border-collapse: collapse; min-width: 620px; }
+    th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+    tr:last-child td { border-bottom: none; }
+    .badge-cell { display: flex; align-items: center; gap: 10px; font-weight: 700; color: #fff; }
+
+    /* FAQ */
+    .faq-list { display: grid; gap: 12px; }
+    details {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 20px;
+    }
+    summary { font-weight: 700; color: #fff; cursor: pointer; }
+    details p { margin: 10px 0 0; color: var(--muted); font-size: 0.95rem; }
+
+    /* Footer */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 32px 0 48px;
+      color: var(--muted);
+      font-size: 0.92rem;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+  </style>
+</head>
+<body>
+  <nav aria-label="Primary Navigation">
+    <div class="nav-inner">
+      <a class="brand" href="#top">
+        <img src="https://raw.githubusercontent.com/Flopper1-1/chess-analyzer/master/icon.png" alt="Holly's Chess Analyzer icon" width="28" height="28" />
+        <span>Holly's Chess Analyzer</span>
+      </a>
+      <div class="nav-links">
+        <a href="#features">Features</a>
+        <a href="#classifications">Classifications</a>
+        <a href="#faq">FAQ</a>
+        <a href="https://github.com/Flopper1-1/chess-analyzer/releases">Downloads</a>
+        <a href="https://github.com/Flopper1-1/chess-analyzer">GitHub</a>
+      </div>
+    </div>
+  </nav>
+
+  <main id="top" class="container">
+    <header class="hero">
+      <div class="pill-row">
+        <span class="pill cyan">Stockfish 19 Bundled Offline</span>
+        <span class="pill">New: Tricky (!?) Move Classification</span>
+        <span class="pill">16 Languages · Free &amp; Open Source</span>
+      </div>
+      <h1>Free Offline Stockfish 19 Chess Game Review &amp; PGN Analyzer</h1>
+      <p>
+        Analyze every move locally on Windows with rating-aware expected-points accuracy,
+        <strong>Brilliant (!!)</strong>, <strong>Great (!)</strong>, and <strong>Tricky (!?)</strong> move detection,
+        natural-language tactical explanations, interactive alternate routes, and a built-in Saved Games Library.
+      </p>
+      <div class="cta-group">
+        <a class="btn btn-primary" href="https://github.com/Flopper1-1/chess-analyzer/releases">Download for Windows (.EXE)</a>
+        <a class="btn btn-secondary" href="https://github.com/Flopper1-1/chess-analyzer">View Source on GitHub</a>
+      </div>
+      <img
+        class="showcase"
+        src="https://raw.githubusercontent.com/Flopper1-1/chess-analyzer/master/assets/showcase_preview.gif"
+        alt="Holly's Chess Analyzer desktop application preview showing Stockfish 19 evaluation bar, move list badges, and chessboard"
+        width="1050"
+        height="590"
+        loading="lazy"
+      />
+    </header>
+
+    <section id="features">
+      <h2>Why Use Holly's Chess Analyzer?</h2>
+      <p class="section-lead">Built for fast, unlimited post-game review on Windows with zero cloud queues or paywalls.</p>
+      <div class="grid">
+        <article class="card">
+          <h3>Precision Move Classification</h3>
+          <p>Calibrated Rating-Aware Expected-Points engine detects Brilliant (!!) sacrifices &amp; underpromotions, Great (!) critical moves, Tricky (!?) practical threats, Misses (✗), and ECO opening Book lines.</p>
+        </article>
+        <article class="card">
+          <h3>Saved Games Library &amp; Trackers</h3>
+          <p>Save analysed games to reopen instantly without re-running Stockfish. Track Brilliant (!!) and Tricky (!?) breakdowns across White &amp; Black and sort from Yours → Opponent.</p>
+        </article>
+        <article class="card">
+          <h3>Interactive Alternate Lines</h3>
+          <p>Drag pieces directly onto the board at any ply to test what-if variations and refutations with live multi-PV Stockfish 19 evaluation and move badges.</p>
+        </article>
+        <article class="card">
+          <h3>Coach-Style Explanations</h3>
+          <p>Every move explains concrete chess ideas—pins, forks, skewers, hanging pieces, discovered attacks, mate threats, and stronger engine alternatives.</p>
+        </article>
+        <article class="card">
+          <h3>Eval Bar, Graph &amp; Accuracy</h3>
+          <p>View a live evaluation curve with clickable markers alongside overall accuracy, Opening/Middlegame/Endgame splits, piece accuracy (P/N/B/R/Q/K), and game rating estimates.</p>
+        </article>
+        <article class="card">
+          <h3>16 Languages &amp; Theme Packs</h3>
+          <p>Switch live between 16 languages and customize annotation packs, piece sets, board textures, backgrounds, app icons, and move sound effects.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="classifications">
+      <h2>Move Classification System</h2>
+      <p class="section-lead">All 12 move classifications supported across evaluation graphs, move lists, PGN exports, and themed icon packs.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Classification</th>
+              <th>Symbol</th>
+              <th>Criteria</th>
+              <th>Description</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="badge-cell"><img src="https://raw.githubusercontent.com/Flopper1-1/chess-analyzer/master/assets/icons/brilliant.png" alt="Brilliant move badge (!!)" width="28" height="28" />Brilliant</td>
+              <td><code>!!</code></td>
+              <td>Sound sacrifice</td>
+              <td>Sound piece sacrifice or tactical underpromotion leading to a strong or decisive position.</td>
+            </tr>
+            <tr>
+              <td class="badge-cell"><img src="https://raw.githubusercontent.com/Flopper1-1/chess-analyzer/master/assets/icons/great_find.png" alt="Great move badge (!)" width="28" height="28" />Great</td>
+              <td><code>!</code></td>
+              <td>Critical best move</td>
+              <td>The only strong move in a sharp position or a game-turning defensive save.</td>
+            </tr>
+            <tr>
+              <td class="badge-cell"><img src="https://raw.githubusercontent.com/Flopper1-1/chess-analyzer/master/assets/icons/tricky.png" alt="Tricky move badge (!?)" width="28" height="28" />Tricky</td>
+              <td><code>!?</code></td>
+              <td>Practical threat</td>
+              <td>Good move or Inaccuracy that poses tough checkmate, sacrifice, fork, or trap problems for the opponent.</td>
+            </tr>
+            <tr>
+              <td class="badge-cell"><img src="https://raw.githubusercontent.com/Flopper1-1/chess-analyzer/master/assets/icons/book.png" alt="Book move badge (/)" width="28" height="28" />Book</td>
+              <td><code>/</code></td>
+              <td>Opening theory</td>
+              <td>Established opening sequence matched in the Lichess ECO opening encyclopedia (including transpositions).</td>
+            </tr>
+            <tr>
+              <td class="badge-cell"><img src="https://raw.githubusercontent.com/Flopper1-1/chess-analyzer/master/assets/icons/best.png" alt="Best move badge" width="28" height="28" />Best</td>
+              <td><code>★</code></td>
+              <td>Top engine choice</td>
+              <td>Strongest move calculated by Stockfish 19 MultiPV.</td>
+            </tr>
+            <tr>
+              <td class="badge-cell"><img src="https://raw.githubusercontent.com/Flopper1-1/chess-analyzer/master/assets/icons/excellent.png" alt="Excellent move badge" width="28" height="28" />Excellent</td>
+              <td><code>👍</code></td>
+              <td>Loss ≤ 2%</td>
+              <td>Highly accurate continuation keeping virtually full expected points.</td>
+            </tr>
+            <tr>
+              <td class="badge-cell"><img src="https://raw.githubusercontent.com/Flopper1-1/chess-analyzer/master/assets/icons/good.png" alt="Good move badge" width="28" height="28" />Good</td>
+              <td><code>✓</code></td>
+              <td>Loss 2–5%</td>
+              <td>Playable move that maintains a solid structure.</td>
+            </tr>
+            <tr>
+              <td class="badge-cell"><img src="https://raw.githubusercontent.com/Flopper1-1/chess-analyzer/master/assets/icons/inaccuracy.png" alt="Inaccuracy move badge (?!)" width="28" height="28" />Inaccuracy</td>
+              <td><code>?!</code></td>
+              <td>Loss 5–10%</td>
+              <td>Slightly loose move conceding part of an advantage.</td>
+            </tr>
+            <tr>
+              <td class="badge-cell"><img src="https://raw.githubusercontent.com/Flopper1-1/chess-analyzer/master/assets/icons/mistake.png" alt="Mistake move badge (?)" width="28" height="28" />Mistake</td>
+              <td><code>?</code></td>
+              <td>Loss 10–20%</td>
+              <td>Tactical or positional concession significantly hurting the evaluation.</td>
+            </tr>
+            <tr>
+              <td class="badge-cell"><img src="https://raw.githubusercontent.com/Flopper1-1/chess-analyzer/master/assets/icons/incorrect.png" alt="Miss move badge" width="28" height="28" />Miss</td>
+              <td><code>✗</code></td>
+              <td>Missed win/tactic</td>
+              <td>Overlooked a clear winning tactical shot or forced conversion after an opponent's error.</td>
+            </tr>
+            <tr>
+              <td class="badge-cell"><img src="https://raw.githubusercontent.com/Flopper1-1/chess-analyzer/master/assets/icons/blunder.png" alt="Blunder move badge (??)" width="28" height="28" />Blunder</td>
+              <td><code>??</code></td>
+              <td>Loss &gt; 20%</td>
+              <td>Severe mistake losing decisive material or allowing forced checkmate.</td>
+            </tr>
+            <tr>
+              <td class="badge-cell"><img src="https://raw.githubusercontent.com/Flopper1-1/chess-analyzer/master/assets/icons/forced.png" alt="Forced move badge" width="28" height="28" />Forced</td>
+              <td><code>→</code></td>
+              <td>1 legal move</td>
+              <td>Only legal reply available on the board.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="faq">
+      <h2>Frequently Asked Questions</h2>
+      <div class="faq-list">
+        <details open>
+          <summary>Is Holly's Chess Analyzer completely free and offline?</summary>
+          <p>Yes. Holly's Chess Analyzer is open source (GPLv3) with no subscriptions, paywalls, or move limits. Stockfish 19 is bundled inside the Windows executable so game reviews run 100% locally offline.</p>
+        </details>
+        <details>
+          <summary>What files and formats can I import and export?</summary>
+          <p>You can open <code>.pgn</code> files, paste PGN games or FEN positions directly from your clipboard, inspect ECO opening theory, and export fully annotated PGN files with standard NAGs, <code>[%eval]</code> tags, and best-alternative comments.</p>
+        </details>
+        <details>
+          <summary>How do Brilliant (!!), Great (!), and Tricky (!?) move classifications work?</summary>
+          <p>Holly's Chess Analyzer uses a rating-aware expected-points classification engine. <strong>Brilliant (!!)</strong> highlights sound piece sacrifices and tactical underpromotions; <strong>Great (!)</strong> highlights critical best moves or lone winning resources; <strong>Tricky (!?)</strong> highlights practical tactical threats (mate threats, sacrifices, forks, or traps) in Good or Inaccuracy ranges that put the opponent under pressure.</p>
+        </details>
+        <details>
+          <summary>Can I track my Brilliant and Tricky moves across saved games?</summary>
+          <p>Yes. Games saved to the built-in SQLite Library reopen instantly without re-running Stockfish and include dedicated <strong>Brilliant Moves (!!)</strong> and <strong>Tricky Moves (!?)</strong> breakdown panels, icon badges, and sorting from Yours → Opponent.</p>
+        </details>
+        <details>
+          <summary>Which languages are supported?</summary>
+          <p>The interface and natural-language move explanations are translated across 16 languages: English, Russian, French, Spanish, German, Portuguese, Italian, Polish, Dutch, Turkish, Ukrainian, Chinese, Japanese, Korean, Hindi, and Arabic.</p>
+        </details>
+      </div>
+    </section>
+
+    <footer>
+      <div>Holly's Chess Analyzer · Licensed under GPLv3</div>
+      <div>
+        <a href="https://github.com/Flopper1-1/chess-analyzer">GitHub Repository</a> ·
+        <a href="https://github.com/Flopper1-1/chess-analyzer/releases">Releases</a> ·
+        <a href="https://github.com/Flopper1-1/chess-analyzer/issues">Issues</a> ·
+        <a href="https://forms.gle/NyNHs2tAn8jYpRP76">Compatibility Form</a>
+      </div>
+    </footer>
+  </main>
+</body>
+</html>
