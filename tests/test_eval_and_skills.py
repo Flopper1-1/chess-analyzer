@@ -179,3 +179,50 @@ def test_tricky_classification_and_overhaul_guards():
     b_pawn_only = chess.Board("4k3/8/8/8/3p4/8/2P5/3RK3 w - - 0 1")
     mv_r = chess.Move.from_uci("d1e1")
     assert C.is_sacrifice(b_pawn_only, mv_r, threshold=2) is False
+
+
+def test_rating_adjusted_annotations_disabled_by_default():
+    s_default = A.Settings()
+    assert s_default.rating_adjusted_annotations is False
+
+    # Construct a 1-move game where eval_before=20, eval_after=-110 (borderline ? vs ?? depending on Elo scaling!)
+    pgn = '[White "PlayerA"]\n[Black "PlayerB"]\n[WhiteElo "400"]\n[BlackElo "400"]\n\n1. e4 *\n'
+    g_low = chess.pgn.read_game(io.StringIO(pgn))
+    g_high = chess.pgn.read_game(io.StringIO('[White "PlayerA"]\n[Black "PlayerB"]\n[WhiteElo "2600"]\n[BlackElo "2600"]\n\n1. e4 *\n'))
+
+    def make_mr():
+        b0 = chess.Board()
+        b1 = b0.copy()
+        b1.push_uci("e2e4")
+        return [
+            A.MoveResult(
+                ply=1,
+                color=True,
+                san="e4",
+                uci="e2e4",
+                fen_before=b0.fen(),
+                fen_after=b1.fen(),
+                best_san="d4",
+                pv=["d4"],
+                pv_uci=["d2d4"],
+                eval_before=50,
+                eval_after=-120,
+                analysed=True,
+            )
+        ]
+
+    # When rating_adjusted_annotations=False (default), PGN Elo headers must produce identical classifications
+    r_low_off = make_mr()
+    r_high_off = make_mr()
+    s_off = A.Settings(rating_adjusted_annotations=False)
+    A.reclassify_results(g_low, r_low_off, s_off)
+    A.reclassify_results(g_high, r_high_off, s_off)
+    assert r_low_off[0].symbol == r_high_off[0].symbol
+
+    # When enabled, 400 Elo is noticeably more forgiving than 2600 Elo for the same cp swing
+    r_low_on = make_mr()
+    r_high_on = make_mr()
+    s_on = A.Settings(rating_adjusted_annotations=True)
+    A.reclassify_results(g_low, r_low_on, s_on)
+    A.reclassify_results(g_high, r_high_on, s_on)
+    assert r_low_on[0].symbol != r_high_on[0].symbol

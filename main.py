@@ -365,6 +365,7 @@ class BoardWidget(QWidget):
         self.last_move = None
         self.badge = ""
         self.alt_move = None
+        self.tactical_arrows = []
         self.end_badges = []
         self.flipped = False
         self.interactive = True
@@ -572,10 +573,20 @@ class BoardWidget(QWidget):
             return
         self.update()
 
-    def set_position(self, board, last_move=None, badge="", alt_move=None, end_badges=None, animate=True):
+    def set_position(
+        self,
+        board,
+        last_move=None,
+        badge="",
+        alt_move=None,
+        end_badges=None,
+        animate=True,
+        tactical_arrows=None,
+    ):
         self.clear_selection(redraw=False)
         self.board, self.last_move, self.badge = board, last_move, badge
         self.alt_move, self.end_badges = alt_move, end_badges or []
+        self.tactical_arrows = list(tactical_arrows or [])
         if animate and last_move is not None and board is not None:
             pc = board.piece_at(last_move.to_square)
             if pc is not None:
@@ -994,15 +1005,28 @@ class BoardWidget(QWidget):
                 p_scale = 1.0 + 0.30 * math.sin(flight_raw * math.pi)
             self._draw_piece(p, anim_rect, self.anim_piece, scale=p_scale)
 
+    def _draw_arrow(self, p, rect_fn, s: float, from_sq: int, to_sq: int, color: QColor, width_scale: float = 0.14):
+        a, b = rect_fn(from_sq).center(), rect_fn(to_sq).center()
+        pen = QPen(color, max(2.0, s * width_scale), Qt.SolidLine, Qt.RoundCap)
+        p.setPen(pen)
+        p.drawLine(a, b)
+        ang = math.atan2(b.y() - a.y(), b.x() - a.x())
+        for da in (2.6, -2.6):
+            p.drawLine(b, QPointF(b.x() + math.cos(ang + da) * s * 0.3, b.y() + math.sin(ang + da) * s * 0.3))
+        # Tactical arrows: opponent captures on hanging pieces, refutations/forks, or active ideas
+        arrow_colors = {
+            "threat": QColor(239, 68, 68, 205),
+            "threat_sub": QColor(248, 113, 113, 175),
+            "idea": QColor(245, 158, 11, 200),
+        }
+        for f_sq, t_sq, kind in getattr(self, "tactical_arrows", []):
+            col = arrow_colors.get(kind, arrow_colors["threat"])
+            w_sc = 0.11 if kind == "threat_sub" else 0.13
+            self._draw_arrow(p, rect, s, f_sq, t_sq, col, width_scale=w_sc)
+
         # best alternative: arrow + icon on the destination square
         if self.alt_move:
-            a, b = rect(self.alt_move.from_square).center(), rect(self.alt_move.to_square).center()
-            pen = QPen(QColor(107, 163, 107, 190), s * 0.14, Qt.SolidLine, Qt.RoundCap)
-            p.setPen(pen)
-            p.drawLine(a, b)
-            ang = math.atan2(b.y() - a.y(), b.x() - a.x())
-            for da in (2.6, -2.6):
-                p.drawLine(b, QPointF(b.x() + math.cos(ang + da) * s * 0.3, b.y() + math.sin(ang + da) * s * 0.3))
+            self._draw_arrow(p, rect, s, self.alt_move.from_square, self.alt_move.to_square, QColor(107, 163, 107, 190), width_scale=0.14)
             self.draw_badge(p, rect(self.alt_move.to_square), "alt", "tl")
         if self.badge and self.last_move:
             slide_t = self.anim_progress if (animating and (self.anim_is_brilliant or self.anim_is_tricky)) else 1.0
@@ -3831,6 +3855,9 @@ class SettingsDialog(QDialog):
         )
         self.lenient = QCheckBox(i18n.tr("settings.lenient"))
         self.lenient.setChecked(s.lenient_brilliant)
+        self.rating_adjusted = QCheckBox(i18n.tr("settings.rating_adjusted"))
+        self.rating_adjusted.setChecked(bool(getattr(s, "rating_adjusted_annotations", False)))
+        self.rating_adjusted.setToolTip(i18n.tr("settings.rating_adjusted_tip"))
         self.preset = QComboBox()
         preset_labels = {
             "custom": i18n.tr("settings.preset_custom"),
@@ -3857,6 +3884,7 @@ class SettingsDialog(QDialog):
         f.addRow(i18n.tr("settings.eval_formula"), self.eval_formula)
         f.addRow(i18n.tr("settings.annotation_system"), self.annotation_system)
         f.addRow("", self.lenient)
+        f.addRow("", self.rating_adjusted)
         f.addRow(i18n.tr("settings.preset"), self.preset)
         f.addRow(i18n.tr("settings.depth"), srow)
         f.addRow(i18n.tr("settings.threads"), self.threads)
@@ -4170,6 +4198,7 @@ class SettingsDialog(QDialog):
             self.path.text(),
             self.preset.currentData(),
             self.lenient.isChecked(),
+            rating_adjusted_annotations=self.rating_adjusted.isChecked(),
             eval_formula=self.eval_formula.currentData(),
             annotation_system=self.annotation_system.currentData(),
             language=self.language.currentData() or "en",
@@ -4212,6 +4241,7 @@ class OpenOrPasteDialog(QDialog):
         self.setWindowTitle(i18n.tr("file_dlg.title"))
         self.resize(580, 470)
         self.file_path = ""
+        self.blank_board_requested = False
         l = QVBoxLayout(self)
 
         # Section 1: Open / Paste
@@ -4219,6 +4249,9 @@ class OpenOrPasteDialog(QDialog):
         ol = QVBoxLayout(open_box)
         top = QHBoxLayout()
         top.addWidget(QLabel(i18n.tr("file_dlg.open_hint")), 1)
+        self.btn_blank_board = QPushButton(i18n.tr("file_dlg.new_blank_board"))
+        self.btn_blank_board.clicked.connect(self._request_blank_board)
+        top.addWidget(self.btn_blank_board)
         self.btn_browse = QPushButton(i18n.tr("file_dlg.browse"))
         self.btn_browse.clicked.connect(self._browse_file)
         top.addWidget(self.btn_browse)
@@ -4265,6 +4298,10 @@ class OpenOrPasteDialog(QDialog):
         i18n.localize_button_box(bb)
         bb.rejected.connect(self.reject)
         l.addWidget(bb)
+
+    def _request_blank_board(self):
+        self.blank_board_requested = True
+        self.accept()
 
     def _browse_file(self):
         p, _ = QFileDialog.getOpenFileName(self, i18n.tr("file.open_pgn_title"), "", i18n.tr("file.pgn_filter"))
@@ -4849,6 +4886,7 @@ class MainWindow(QMainWindow):
             qs.value("engine", ""),
             qs.value("preset", "custom"),
             qs.value("lenient", False, type=bool),
+            rating_adjusted_annotations=qs.value("rating_adjusted_annotations", False, type=bool),
             eval_formula=qs.value("eval_formula", "improved"),
             annotation_system=qs.value("annotation_system", "modern"),
             language=qs.value("language", "en"),
@@ -5171,7 +5209,6 @@ class MainWindow(QMainWindow):
             ("reanalyze", "tb.reanalyze", self.restart_all),
             ("stop", "tb.stop", self.stop),
             ("save", "tb.save_game", self.save_to_library),
-            ("rename", "tb.rename_game", self.rename_current_game),
             ("library", "tb.library", self.open_library),
             ("settings", "tb.settings", self.open_settings),
         ):
@@ -5179,6 +5216,7 @@ class MainWindow(QMainWindow):
             self._tb_actions[aid] = (key, act)
             if aid == "save":
                 self.save_act = act
+                act.setToolTip(i18n.tr("tb.save_game_tip"))
         self.game_combo = QComboBox()
         self.game_combo.currentIndexChanged.connect(self.pick_game)
         self.game_combo_act = tb.addWidget(self.game_combo)
@@ -5208,11 +5246,15 @@ class MainWindow(QMainWindow):
 
         self.apply_customizations()
         self.refresh_profile_ui()
-        if "--selftest" not in sys.argv:
+        self._startup_update_timer = QTimer(self)
+        self._startup_update_timer.setSingleShot(True)
+        if "--selftest" not in sys.argv and "pytest" not in sys.modules:
             if updater.is_prerelease_version(APP_VERSION) and getattr(self.settings, "auto_install_prereleases", True):
-                QTimer.singleShot(1400, self.check_prerelease_auto_update)
+                self._startup_update_timer.timeout.connect(self.check_prerelease_auto_update)
+                self._startup_update_timer.start(1400)
             elif self.settings.auto_update:
-                QTimer.singleShot(1400, lambda: self.check_updates(silent=True))
+                self._startup_update_timer.timeout.connect(lambda: self.check_updates(silent=True))
+                self._startup_update_timer.start(1400)
 
     # ------------------------------------------------------------ loading
     def ensure_book(self):
@@ -5287,10 +5329,48 @@ class MainWindow(QMainWindow):
     def open_or_paste(self):
         d = OpenOrPasteDialog(self)
         if d.exec():
-            if d.file_path:
+            if getattr(d, "blank_board_requested", False):
+                self.reset_to_blank_board()
+            elif d.file_path:
                 self.load_path(d.file_path)
             else:
                 self.load_text(d.text.toPlainText())
+
+    def reset_to_blank_board(self):
+        """Clear the currently loaded game and reset the UI back to a fresh blank starting board."""
+        self.stop()
+        if self._alt_route is not None:
+            self._exit_alt_route(navigate=False)
+        self._alt_route_token += 1
+        self._alt_route = None
+        self._hide_best_lines_panel()
+        self.games = []
+        self.jobs = []
+        self.job = None
+        self.game = None
+        self.basic = []
+        self.results = []
+        self.cur = 0
+        self.clock_data = {"plies": [], "positions": [("--:--", "--:--")]}
+        self.game_combo.blockSignals(True)
+        self.game_combo.clear()
+        self.game_combo.blockSignals(False)
+        self.game_combo_act.setVisible(False)
+        self.table.setRowCount(0)
+        self.board.set_position(chess.Board(), animate=False, tactical_arrows=[])
+        self.evalbar.set_eval(0, "0.0", is_start=True)
+        self.graph.set_values([], [], [])
+        self.acc_label.setText("")
+        self.acc_label.setToolTip("")
+        self.opening_label.setText(i18n.tr("lbl.opening", name="–"))
+        self.update_players_header()
+        self.update_player_bars()
+        self.explain_title.setText(i18n.tr("explain.title"))
+        self.explain_eval.setVisible(False)
+        self.explain_body.setText(i18n.tr("explain.empty"))
+        self._apply_badge_to_label(self.explain_icon, "", 20)
+        self._sync_alt_route_ui()
+        self.status.setText(i18n.tr("status.blank_board"))
 
     def open_file(self):
         p, _ = QFileDialog.getOpenFileName(self, i18n.tr("file.open_pgn_title"), "", i18n.tr("file.pgn_filter"))
@@ -5843,7 +5923,7 @@ class MainWindow(QMainWindow):
             self.refresh_combo(self.job)
             self.status.setText(i18n.tr("msg.renamed_game", name=self.job.title))
 
-    def save_to_library(self):
+    def save_to_library(self, _checked: bool = False, *, skip_prompt: Optional[bool] = None):
         if not self.game or not self.job:
             QMessageBox.information(self, APP_TITLE, i18n.tr("msg.open_analyse_first")); return
         if not self.job.done:
@@ -5870,11 +5950,27 @@ class MainWindow(QMainWindow):
                 if row["id"] == gid:
                     self.job.title = row["title"]
                     break
+        default_name = self.job.title or f"{h.get('White', '?')} vs {h.get('Black', '?')}"
+        if skip_prompt is None:
+            shift_held = bool(QApplication.keyboardModifiers() & Qt.ShiftModifier)
+        else:
+            shift_held = bool(skip_prompt)
+        if not shift_held:
+            new_title, ok = QInputDialog.getText(
+                self,
+                i18n.tr("lib.save_rename_title"),
+                i18n.tr("lib.save_rename_prompt"),
+                QLineEdit.Normal,
+                default_name,
+            )
+            if ok and new_title.strip() and new_title.strip() != default_name:
+                self.job.title = new_title.strip()
+                self.library.rename(gid, self.job.title)
         self.update_players_header()
         self.update_save_button(flash=True)
         QTimer.singleShot(1800, lambda: self.update_save_button(flash=False))
         self.refresh_combo(self.job)
-        name = self.job.title or f"{h.get('White', '?')} vs {h.get('Black', '?')}"
+        name = self.job.title or default_name
         self.status.setText(i18n.tr("status.saved_game", name=name, gid=gid))
 
     def open_library(self):
@@ -6025,6 +6121,18 @@ class MainWindow(QMainWindow):
         self.explain_eval.adjustSize()
         self.explain_body.setText(explanation or i18n.tr("explain.no_explanation"))
 
+    def _tactical_arrows_for_result(self, r):
+        if r is None or r.book or not (r.analysed or r.symbol):
+            return []
+        return EX.compute_tactical_arrows(
+            r.fen_before,
+            r.uci,
+            r.symbol or "",
+            best_uci=(r.pv_uci[0] if r.pv_uci else ""),
+            after_pv_uci=r.after_pv_uci,
+            tricky_threat=getattr(r, "tricky_threat", ""),
+        )
+
     def goto(self, idx, animate=True, play_sound=True, _keep_best_panel=False):
         if self._alt_route is not None:
             self._exit_alt_route(navigate=False)
@@ -6039,8 +6147,9 @@ class MainWindow(QMainWindow):
         mv = self.basic[idx - 1][3] if idx else None
         r = self.results[idx - 1] if idx and idx - 1 < len(self.results) else None
         sym = r.symbol if r else ""
+        t_arrows = self._tactical_arrows_for_result(r)
         do_anim = bool(animate and mv is not None and (sym in ("!!", "!?") or idx != prev_idx))
-        self.board.set_position(b, mv, sym, self.alt_for(r), self.end_badges(b, idx), animate=do_anim)
+        self.board.set_position(b, mv, sym, self.alt_for(r), self.end_badges(b, idx), animate=do_anim, tactical_arrows=t_arrows)
         if play_sound and idx > 0 and mv is not None and idx != prev_idx:
             b_before = self.board_at(idx - 1)
             is_draw_end = (
@@ -6169,6 +6278,8 @@ class MainWindow(QMainWindow):
         """Apply the active i18n language live across the main window."""
         for key, act in getattr(self, "_tb_actions", {}).values():
             act.setText(i18n.tr(key))
+        if self.save_act is not None:
+            self.save_act.setToolTip(i18n.tr("tb.save_game_tip"))
         self.update_save_button(flash=False)
         self.refresh_profile_ui()
         self.table.setHorizontalHeaderLabels([
@@ -7786,7 +7897,8 @@ class MainWindow(QMainWindow):
             mv = route.get("anchor_last_move")
             sym = route.get("anchor_symbol", "")
             alt_mv = self.alt_for(ar) if ar else None
-            self.board.set_position(b, mv, sym, alt_mv, [], animate=False)
+            t_arrows = self._tactical_arrows_for_result(ar)
+            self.board.set_position(b, mv, sym, alt_mv, [], animate=False, tactical_arrows=t_arrows)
             cp = route.get("anchor_eval_cp")
             txt = route.get("anchor_eval_text", "")
             self.evalbar.set_eval(cp, txt, is_start=(ap == 0 and C.is_standard_start(b)))
@@ -7818,8 +7930,9 @@ class MainWindow(QMainWindow):
             r = st.get("result")
             sym = r.symbol if r else ""
             alt_mv = self.alt_for(r) if r else None
+            t_arrows = self._tactical_arrows_for_result(r)
             do_anim = bool(animate and (prev_step_index != idx or sym in ("!!", "!?")))
-            self.board.set_position(b_after, mv, sym, alt_mv, [], animate=do_anim)
+            self.board.set_position(b_after, mv, sym, alt_mv, [], animate=do_anim, tactical_arrows=t_arrows)
             if play_sound and prev_step_index != idx:
                 is_draw_end = (
                     b_after.is_stalemate()
@@ -8314,6 +8427,7 @@ class MainWindow(QMainWindow):
                 return
             self.apply_keybinds()
             self.qs.setValue("lenient", s.lenient_brilliant)
+            self.qs.setValue("rating_adjusted_annotations", s.rating_adjusted_annotations)
             self.evalbar.formula = s.eval_formula
             self.graph.formula = s.eval_formula
 
@@ -8329,6 +8443,7 @@ class MainWindow(QMainWindow):
                 or (old.player_name or "").strip().lower() != (s.player_name or "").strip().lower()
                 or old.annotation_system != s.annotation_system
                 or old.lenient_brilliant != s.lenient_brilliant
+                or getattr(old, "rating_adjusted_annotations", False) != getattr(s, "rating_adjusted_annotations", False)
             )
             if engine_changed:
                 self.stop()
@@ -8401,6 +8516,8 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, e):
         try:
+            if getattr(self, "_startup_update_timer", None) is not None:
+                self._startup_update_timer.stop()
             self._christmas_timer.stop()
             self._fireworks_timer.stop()
             self._bg_effect_timer.stop()

@@ -230,11 +230,11 @@ def _doubled_rooks_count(board: chess.Board, color: bool) -> int:
     return 0
 
 
-def _find_fork(board_after: chess.Board, sq: int, mover: bool) -> Optional[Tuple[str, str]]:
-    """Return top two enemy piece names forked from `sq`, or None."""
+def _fork_target_squares(board_after: chess.Board, sq: int, mover: bool) -> List[Tuple[int, int]]:
+    """Return prioritized [(tsq, piece_type), ...] for valuable/undefended enemy pieces attacked from `sq`."""
     attacker = board_after.piece_at(sq)
     if attacker is None or attacker.color != mover:
-        return None
+        return []
     opp = not mover
     att_val = C.PIECE_VAL.get(attacker.piece_type, 0)
     targets = []
@@ -249,15 +249,25 @@ def _find_fork(board_after: chess.Board, sq: int, mover: bool) -> Optional[Tuple
             tval >= 3 and (undefended or attacker.piece_type == chess.PAWN)
         ):
             prio = 100 if is_king else tval * 10 + (1 if undefended else 0)
-            targets.append((prio, pc.piece_type))
+            targets.append((prio, tsq, pc.piece_type))
+    if len(targets) < 2:
+        return []
+    targets.sort(reverse=True)
+    return [(tsq, pt) for _prio, tsq, pt in targets]
+
+
+def _find_fork(board_after: chess.Board, sq: int, mover: bool) -> Optional[Tuple[str, str]]:
+    """Return top two enemy piece names forked from `sq`, or None."""
+    targets = _fork_target_squares(board_after, sq, mover)
     if len(targets) < 2:
         return None
-    targets.sort(reverse=True)
     return _piece_name(targets[0][1]), _piece_name(targets[1][1])
 
 
-def _find_pin_or_skewer_detail(board_after: chess.Board, sq: int, mover: bool) -> Optional[Tuple[str, str]]:
-    """Inspect sliding rays from `sq`: return (kind, phrase) for absolute pin, relative pin, or skewer."""
+def _find_pin_or_skewer_info(
+    board_after: chess.Board, sq: int, mover: bool
+) -> Optional[Tuple[str, str, int, int]]:
+    """Inspect sliding rays from `sq`: return (kind, phrase, first_sq, second_sq) or None."""
     pc = board_after.piece_at(sq)
     if pc is None or pc.color != mover or pc.piece_type not in _SLIDER_DIRS:
         return None
@@ -308,13 +318,13 @@ def _find_pin_or_skewer_detail(board_after: chess.Board, sq: int, mover: bool) -
             prio = 90 + v1
             if prio > best_prio:
                 best_prio = prio
-                best_item = ("abs_pin", i18n.tr("ex.pin_abs", n1=n1, s1=s1))
+                best_item = ("abs_pin", i18n.tr("ex.pin_abs", n1=n1, s1=s1), first_sq, second_sq)
         # Relative pin (front piece >= 3 pinned to more valuable piece behind)
         elif first_pc.piece_type != chess.KING and v1 >= 3 and v2 > v1:
             prio = 70 + v2
             if prio > best_prio:
                 best_prio = prio
-                best_item = ("pin", i18n.tr("ex.pin_rel", n1=n1, s1=s1, n2=n2, s2=s2))
+                best_item = ("pin", i18n.tr("ex.pin_rel", n1=n1, s1=s1, n2=n2, s2=s2), first_sq, second_sq)
         # Skewer
         elif first_pc.piece_type == chess.KING and (
             v2 >= 5 or (v2 >= 3 and not board_after.is_attacked_by(opp, second_sq))
@@ -322,13 +332,19 @@ def _find_pin_or_skewer_detail(board_after: chess.Board, sq: int, mover: bool) -
             prio = 95 + v2
             if prio > best_prio:
                 best_prio = prio
-                best_item = ("skewer_king", i18n.tr("ex.skewer_king", s1=s1, n2=n2, s2=s2))
+                best_item = ("skewer_king", i18n.tr("ex.skewer_king", s1=s1, n2=n2, s2=s2), first_sq, second_sq)
         elif v1 >= 5 and v1 > v2 and v2 >= 3:
             prio = 75 + v1
             if prio > best_prio:
                 best_prio = prio
-                best_item = ("skewer", i18n.tr("ex.skewer_piece", n1=n1, s1=s1, n2=n2, s2=s2))
+                best_item = ("skewer", i18n.tr("ex.skewer_piece", n1=n1, s1=s1, n2=n2, s2=s2), first_sq, second_sq)
     return best_item
+
+
+def _find_pin_or_skewer_detail(board_after: chess.Board, sq: int, mover: bool) -> Optional[Tuple[str, str]]:
+    """Inspect sliding rays from `sq`: return (kind, phrase) for absolute pin, relative pin, or skewer."""
+    info = _find_pin_or_skewer_info(board_after, sq, mover)
+    return (info[0], info[1]) if info is not None else None
 
 
 def _find_discovered_attack(
@@ -856,6 +872,14 @@ def _refutation_clause(board_after: chess.Board, after_pv_uci: Optional[List[str
     return i18n.tr("ex.ref.init", san=ref_san)
 
 
+def _pick_key(seed_text: str, keys: Tuple[str, ...]) -> str:
+    """Deterministically rotate coach commentary templates while staying stable per position+move."""
+    if not keys:
+        return ""
+    acc = sum((idx + 1) * ord(ch) for idx, ch in enumerate(seed_text))
+    return keys[acc % len(keys)]
+
+
 def explain_move(
     fen_before: str,
     move_uci: str,
@@ -905,16 +929,38 @@ def explain_move(
     cp_b = _mover_cp(eval_before, mover)
     cp_a = _mover_cp(eval_after, mover)
     differs_from_best = bool(best_s and best_s != san)
+    seed = f"{fen_before}:{move_uci}:{sym}"
 
-    # 1. Terminal outcomes first
+    # 1. Terminal & forced-draw outcomes first
     if b_after.is_checkmate():
         return i18n.tr("ex.out.mate", san=san, motif=motif)
     if b_after.is_stalemate():
         if sym in ("?!", "?", "??", "miss") and cp_b is not None and cp_b >= 150:
             return i18n.tr("ex.out.stale_win", san=san, best=_best_move_clause(b_before, best_s, best_u))
+        if cp_b is not None and cp_b <= -150:
+            return i18n.tr("ex.out.stale_save", san=san)
         return i18n.tr("ex.out.stale", san=san)
     if b_after.is_insufficient_material():
         return i18n.tr("ex.out.insuff", san=san)
+    if b_after.is_repetition(3):
+        if cp_b is not None and cp_b >= 150 and sym in ("?!", "?", "??", "miss"):
+            return i18n.tr("ex.out.threefold_win", san=san, best=_best_move_clause(b_before, best_s, best_u))
+        if cp_b is not None and cp_b <= -150:
+            return i18n.tr("ex.out.threefold_save", san=san)
+        return i18n.tr("ex.out.threefold", san=san)
+    if b_after.is_fifty_moves():
+        return i18n.tr("ex.out.fifty", san=san)
+    if (
+        b_after.is_check()
+        and b_after.is_repetition(2)
+        and cp_b is not None
+        and cp_b <= -120
+        and cp_a is not None
+        and abs(cp_a) <= 45
+    ):
+        return i18n.tr("ex.out.perpetual", san=san, motif=motif)
+    if sym not in ("?!", "?", "??", "miss") and C.is_deadlocked_position(b_after, after_pv_uci):
+        return i18n.tr("ex.out.forced_draw", san=san, motif=motif)
 
     # 2. Book / Forced
     if sym == "/":
@@ -956,7 +1002,7 @@ def explain_move(
             return i18n.tr("ex.great.only", san=san, motif=motif)
         if cp_b is not None and cp_b <= -80 and cp_a is not None and cp_a >= -35:
             return i18n.tr("ex.great.save", san=san, motif=motif)
-        return i18n.tr("ex.great.crit", san=san, motif=motif)
+        return i18n.tr(_pick_key(seed, ("ex.great.crit", "ex.great.crit_v2")), san=san, motif=motif)
 
     # 4b. Tricky (!?)
     if sym == "!?":
@@ -975,13 +1021,13 @@ def explain_move(
     if sym == "+++":
         if cp_a is not None and cp_a >= 9000:
             return i18n.tr("ex.best.mate", san=san, motif=motif)
-        return i18n.tr("ex.best.ok", san=san, motif=motif)
+        return i18n.tr(_pick_key(seed, ("ex.best.ok", "ex.best.ok_v2", "ex.best.ok_v3")), san=san, motif=motif)
 
     # 6. Excellent (++)
     if sym == "++":
         if b_after.is_repetition(2):
             return i18n.tr("ex.exc.rep", san=san, motif=motif)
-        return i18n.tr("ex.exc.ok", san=san, motif=motif)
+        return i18n.tr(_pick_key(seed, ("ex.exc.ok", "ex.exc.ok_v2")), san=san, motif=motif)
 
     # 7. Good (+)
     if sym == "+":
@@ -995,7 +1041,7 @@ def explain_move(
                 extra = i18n.tr("ex.good.extra_detail", san=best_s, hint=bh)
             else:
                 extra = i18n.tr("ex.good.extra_short", san=best_s)
-        return i18n.tr("ex.good.ok", san=san, motif=motif, extra=extra)
+        return i18n.tr(_pick_key(seed, ("ex.good.ok", "ex.good.ok_v2")), san=san, motif=motif, extra=extra)
 
     # 8. Diagnose bad-move concrete reason (for ?!, ?, ??, miss)
     hanging = _find_hanging_pieces(b_after, mover)
@@ -1015,7 +1061,7 @@ def explain_move(
             issue = i18n.tr("ex.inacc.adv", swing=swing_tag)
         else:
             issue = i18n.tr("ex.inacc.prec", motif=motif)
-        return i18n.tr("ex.inacc.ok", san=san, issue=issue, ref=ref_clause, best=best_clause)
+        return i18n.tr(_pick_key(seed, ("ex.inacc.ok", "ex.inacc.ok_v2")), san=san, issue=issue, ref=ref_clause, best=best_clause)
 
     if sym == "miss":
         mv_best = _parse_move(b_before, best_u, best_s)
@@ -1055,7 +1101,7 @@ def explain_move(
                 return i18n.tr("ex.bad.throw_win", san=san, sev=severity, swing=swing_tag, best=best_clause)
             if sym == "??":
                 return i18n.tr("ex.bad.severe", san=san, swing=swing_tag, best=best_clause)
-        return i18n.tr("ex.bad.gen", san=san, sev=severity, best=best_clause)
+        return i18n.tr(_pick_key(seed, ("ex.bad.gen", "ex.bad.gen_v2")), san=san, sev=severity, best=best_clause)
 
     return i18n.tr("ex.fallback.generic", san=san, motif=motif)
 
@@ -1089,3 +1135,99 @@ def explain_result(r) -> str:
         tricky_type=getattr(r, "tricky_type", "") or "",
         tricky_threat=getattr(r, "tricky_threat", "") or "",
     )
+
+
+def compute_tactical_arrows(
+    fen_before: str,
+    move_uci: str,
+    symbol: str,
+    best_uci: str = "",
+    after_pv_uci: Optional[List[str]] = None,
+    tricky_threat: str = "",
+) -> List[Tuple[int, int, str]]:
+    """Return contextual board arrows [(from_sq, to_sq, kind), ...] for the analysed position.
+
+    `kind`:
+      - 'threat': immediate opponent capture on a hanging piece or primary refutation move
+      - 'threat_sub': follow-up fork/attack allowed by a mistake/blunder
+      - 'idea': active fork, pin/skewer, or Tricky threat posed by the mover
+    """
+    if not fen_before or not move_uci:
+        return []
+    try:
+        b_before = chess.Board(fen_before)
+        mv = chess.Move.from_uci(move_uci)
+        if mv not in b_before.legal_moves:
+            return []
+        b_after = b_before.copy()
+        b_after.push(mv)
+    except Exception:
+        return []
+
+    mover = b_before.turn
+    sym = symbol or ""
+    best_pair = None
+    if best_uci and best_uci != move_uci:
+        try:
+            bmv = chess.Move.from_uci(best_uci)
+            best_pair = (bmv.from_square, bmv.to_square)
+        except Exception:
+            best_pair = None
+
+    arrows: List[Tuple[int, int, str]] = []
+    seen = set()
+
+    def _add(f_sq: int, t_sq: int, kind: str) -> None:
+        if f_sq == t_sq or (f_sq, t_sq) == best_pair:
+            return
+        if (f_sq, t_sq) in seen or len(arrows) >= 4:
+            return
+        seen.add((f_sq, t_sq))
+        arrows.append((f_sq, t_sq, kind))
+
+    # 1. Mistakes / Blunders / Inaccuracies / Misses: show what the move lets the opponent do
+    if sym in ("?!", "?", "??", "miss"):
+        if after_pv_uci:
+            ref_mv = _parse_move(b_after, after_pv_uci[0])
+            if ref_mv is not None:
+                _add(ref_mv.from_square, ref_mv.to_square, "threat")
+                b_ref = b_after.copy()
+                b_ref.push(ref_mv)
+                for tgt_sq, _pt in _fork_target_squares(b_ref, ref_mv.to_square, not mover)[:2]:
+                    _add(ref_mv.to_square, tgt_sq, "threat_sub")
+        for _hpt, hsq in _find_hanging_pieces(b_after, mover)[:2]:
+            cap_mvs = [
+                cmv for cmv in b_after.legal_moves
+                if cmv.to_square == hsq and b_after.is_capture(cmv)
+            ]
+            if cap_mvs:
+                cap_mvs.sort(
+                    key=lambda cm: C.PIECE_VAL.get(
+                        getattr(b_after.piece_at(cm.from_square), "piece_type", chess.KING), 9
+                    )
+                )
+                _add(cap_mvs[0].from_square, hsq, "threat")
+
+    # 2. Tricky (!?): highlight concrete null-move threat posed by the move
+    if sym == "!?" and tricky_threat:
+        try:
+            bn = b_after.copy(stack=False)
+            bn.turn = mover
+            bn.ep_square = None
+            tmv = bn.parse_san(tricky_threat)
+            _add(tmv.from_square, tmv.to_square, "idea")
+        except Exception:
+            pass
+
+    # 3. Positive/tactical moves (or Tricky!): show active forks / pins / skewers created by the move
+    if sym in ("!!", "!", "!?", "+++", "++", "+"):
+        fork_tgts = _fork_target_squares(b_after, mv.to_square, mover)
+        if len(fork_tgts) >= 2:
+            for tgt_sq, _pt in fork_tgts[:3]:
+                _add(mv.to_square, tgt_sq, "idea")
+        else:
+            ps = _find_pin_or_skewer_info(b_after, mv.to_square, mover)
+            if ps is not None:
+                _add(mv.to_square, ps[2], "idea")
+
+    return arrows

@@ -736,3 +736,68 @@ def test_tricky_icons_library_migration_sorting_and_dialog(tmp_path):
     dlg.bril_sort.setCurrentIndex(idx_sort)
     assert [r["title"] for r in dlg.rows] == ["TwoYouBlackGame", "OneYouGame", "ZeroGame", "OppOnlyGame"]
     dlg.close()
+
+
+def test_merged_save_rename_blank_board_and_rating_setting(tmp_path):
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QApplication
+    import analysis as A
+    import main as M
+
+    QApplication.instance() or QApplication([])
+
+    # 1. File dialog exposes "New Blank Board" button that triggers blank_board_requested
+    fdlg = M.OpenOrPasteDialog()
+    fdlg.setAttribute(Qt.WA_DontShowOnScreen, True)
+    assert hasattr(fdlg, "btn_blank_board")
+    assert fdlg.blank_board_requested is False
+    fdlg._request_blank_board()
+    assert fdlg.blank_board_requested is True
+    fdlg.close()
+    fdlg.deleteLater()
+
+    # 2. SettingsDialog defaults rating_adjusted_annotations to False
+    sdlg = M.SettingsDialog(A.Settings())
+    sdlg.setAttribute(Qt.WA_DontShowOnScreen, True)
+    assert hasattr(sdlg, "rating_adjusted")
+    assert sdlg.rating_adjusted.isChecked() is False
+    assert sdlg.result_settings().rating_adjusted_annotations is False
+    sdlg.rating_adjusted.setChecked(True)
+    assert sdlg.result_settings().rating_adjusted_annotations is True
+    sdlg.close()
+    sdlg.deleteLater()
+
+    # 3. MainWindow merges Save/Rename toolbar actions, supports skip_prompt save, and resets to blank board
+    win = M.MainWindow()
+    win.setAttribute(Qt.WA_DontShowOnScreen, True)
+    win.library = LIB.GameLibrary(str(tmp_path / "merged_save.db"))
+    try:
+        assert "save" in win._tb_actions
+        assert "rename" not in win._tb_actions
+        g = chess.pgn.read_game(io.StringIO('[White "Alpha"]\n[Black "Beta"]\n\n1. e4 e5 *\n'))
+        b0 = chess.Board()
+        b1 = b0.copy(); b1.push_uci("e2e4")
+        b2 = b1.copy(); b2.push_uci("e7e5")
+        seed_res = [
+            A.MoveResult(ply=1, color=True, san="e4", uci="e2e4", fen_before=b0.fen(), fen_after=b1.fen(), symbol="/", book=True, analysed=True),
+            A.MoveResult(ply=2, color=False, san="e5", uci="e7e5", fen_before=b1.fen(), fen_after=b2.fen(), symbol="/", book=True, analysed=True),
+        ]
+        gid_seed = win.library.save(g, seed_res, win.settings, title="Alpha vs Beta")
+        win.load_from_library(gid_seed)
+
+        # Immediate auto-save without prompt (Shift-click behavior)
+        win.save_to_library(skip_prompt=True)
+        saved_rows = win.library.list()
+        assert len(saved_rows) == 1
+        assert win.job.lib_id == saved_rows[0]["id"]
+
+        # Reset back to blank board clears game, results, arrows, and restores starting FEN
+        win.reset_to_blank_board()
+        assert win.game is None
+        assert win.job is None
+        assert win.results == []
+        assert win.table.rowCount() == 0
+        assert win.board.tactical_arrows == []
+        assert win.board.board.fen() == chess.STARTING_FEN
+    finally:
+        win.close()

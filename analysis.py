@@ -219,6 +219,7 @@ class Settings:
     engine_path: str = ""
     preset: str = "custom"
     lenient_brilliant: bool = False
+    rating_adjusted_annotations: bool = False
     eval_formula: str = "improved"      # improved | win_prob
     annotation_system: str = "modern"   # modern | legacy
     language: str = "en"
@@ -503,7 +504,7 @@ def analyse_game(game, settings: Settings, engine, book: Optional[OpeningBook] =
         return all_scope or boards[i].turn in tracked
 
     full_cache = {}
-    game_elo = extract_average_elo(game.headers)
+    game_elo = extract_average_elo(game.headers) if getattr(settings, "rating_adjusted_annotations", False) else 2000
     prob_fn = (
         (lambda cp: C.expected_points_pct(cp, game_elo))
         if settings.annotation_system == "modern"
@@ -856,7 +857,7 @@ def reclassify_results(game, results: List[MoveResult], settings: Settings) -> N
     sac_threshold = 2
     max_loss = 5.0 if settings.lenient_brilliant else 2.5
     tracked = settings.tracked_colors(game.headers)
-    game_elo = extract_average_elo(game.headers)
+    game_elo = extract_average_elo(game.headers) if getattr(settings, "rating_adjusted_annotations", False) else 2000
     prob_fn = (
         (lambda cp: C.expected_points_pct(cp, game_elo))
         if settings.annotation_system == "modern"
@@ -912,7 +913,16 @@ def reclassify_results(game, results: List[MoveResult], settings: Settings) -> N
             if is_best:
                 after_cp = best_cp
             after_wp = prob_fn(after_cp)
-            best_wp = min(100.0, max(after_wp + r.loss, prob_fn(best_cp)))
+            recalc_loss = (
+                0.0
+                if is_best
+                else (
+                    max(0.0, prob_fn(best_cp) - after_wp)
+                    if (r.eval_before is not None and settings.annotation_system == "modern")
+                    else r.loss
+                )
+            )
+            best_wp = min(100.0, max(after_wp + recalc_loss, prob_fn(best_cp)))
             second_wp = prob_fn(r.second_cp) if r.second_cp is not None else None
             if i == 0 and C.is_standard_start(b):
                 before_cp = 0
@@ -968,7 +978,7 @@ def reclassify_results(game, results: List[MoveResult], settings: Settings) -> N
                 and 20.0 <= after_wp <= 84.0
             )
             sym = C.classify(
-                r.loss, is_best, after_wp, best_wp, second_wp, sac, wp_before,
+                recalc_loss, is_best, after_wp, best_wp, second_wp, sac, wp_before,
                 lenient=settings.lenient_brilliant,
                 underpromo_brilliant=underpromo,
                 system=settings.annotation_system,
@@ -1163,8 +1173,9 @@ def analyse_single_move(
             is_best = True
             after_cp = best_cp
 
+        class_elo = elo if getattr(settings, "rating_adjusted_annotations", False) else 2000
         prob_fn = (
-            (lambda cp: C.expected_points_pct(cp, elo))
+            (lambda cp: C.expected_points_pct(cp, class_elo))
             if settings.annotation_system == "modern"
             else C.win_pct
         )
@@ -1222,7 +1233,7 @@ def analyse_single_move(
                 b, move, board_after,
                 null_cp=null_cp, null_san=null_san, after_cp=after_cp,
                 best_null_cp=best_null_cp, opp_second_drop_wp=opp_d2,
-                opp_third_drop_wp=opp_d3, opp_captures_moved=opp_caps_moved, elo=elo,
+                opp_third_drop_wp=opp_d3, opp_captures_moved=opp_caps_moved, elo=class_elo,
             )
             if tricky_type:
                 tricky_threat = null_san
@@ -1249,7 +1260,7 @@ def analyse_single_move(
             is_tricky=bool(tricky_type),
             tricky_type=tricky_type,
             mat_diff_before=mat_diff_before,
-            elo=elo,
+            elo=class_elo,
             is_checkmate=board_after.is_checkmate(),
             second_cp=second_cp,
         )

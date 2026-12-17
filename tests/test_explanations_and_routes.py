@@ -248,3 +248,45 @@ def test_tricky_explanations_and_pgn_export():
             analysed=True,
         )
         assert EX.explain_result(res_obj) == txt
+
+
+def test_coach_draw_variety_and_tactical_arrows():
+    # 1. Stalemate saving a lost position vs. throwing away a win
+    # White Kh6/Qf6, Black Kh8 -> Qg7 is NOT stalemate? No: White Ka1, Qa6, Black Kb8 -> Qc6? Stalemate: Black Ka8, White Kb6, Qc7/Qb5?
+    b_stale_lose = chess.Board("k7/8/1K6/8/8/8/8/2Q5 w - - 0 1")  # Qc8+ is mate, Qa1+? Qa6 forces Kb8? Kb6 -> Qc7+?
+    # Clean stalemate: White Ka1, Qh5, Black Kh8 -> Qg6? No Kb8 -> Qc6? Let's use Kf6+Qh5 vs Kh8 -> Qg6!
+    b_stale = chess.Board("7k/8/5K2/7Q/8/8/8/8 w - - 0 1")
+    txt_stale_save = EX.explain_move(
+        b_stale.fen(), "h5g6", "++", eval_before=-400, eval_after=0
+    )
+    assert "stalemate" in txt_stale_save.lower() and "draw" in txt_stale_save.lower()
+
+    # 2. Fifty-move forced draw
+    b_50 = chess.Board("4k3/8/8/8/8/8/4R3/4K3 w - - 99 100")
+    txt_50 = EX.explain_move(b_50.fen(), "e2d2", "++", eval_before=500, eval_after=0)
+    assert "50-move" in txt_50.lower() and "draw" in txt_50.lower()
+
+    # 3. Deadlocked fortress forced draw
+    b_dead = chess.Board("8/8/8/p1p1p1p1/P1P1P1P1/8/4K3/4k3 w - - 0 1")
+    txt_dead = EX.explain_move(b_dead.fen(), "e2d3", "+++", eval_before=0, eval_after=0)
+    assert "draw" in txt_dead.lower()
+
+    # 4. Tactical arrows: hanging piece capture & opponent fork refutation
+    b_hang = chess.Board("4k3/8/8/8/4r3/8/8/3QK3 w - - 0 1")
+    arrows_bad = EX.compute_tactical_arrows(
+        b_hang.fen(), "d1e2", "??", best_uci="d1d5", after_pv_uci=["e4e2"]
+    )
+    assert (chess.E4, chess.E2, "threat") in arrows_bad
+
+    # Fork arrows for mover on positive move (Nd5-c7+ forking Ka8/e8 & Ra8)
+    b_fork = chess.Board("r3k3/8/8/3N4/8/8/8/4K3 w - - 0 1")
+    arrows_fork = EX.compute_tactical_arrows(b_fork.fen(), "d5c7", "!")
+    assert (chess.C7, chess.E8, "idea") in arrows_fork
+    assert (chess.C7, chess.A8, "idea") in arrows_fork
+
+    # Tricky threat arrow from tricky_threat SAN
+    b_qh4 = chess.Board("3r1r1k/1p1bNp1p/p5p1/2p5/4P1Q1/4R3/P1q2PPP/R5K1 w - - 0 25")
+    arrows_tricky = EX.compute_tactical_arrows(
+        b_qh4.fen(), "g4h4", "!?", best_uci="g4g5", tricky_threat="Qf6#"
+    )
+    assert (chess.H4, chess.F6, "idea") in arrows_tricky

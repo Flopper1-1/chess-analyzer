@@ -350,6 +350,8 @@ EXTRA_TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "lib.banner_tricky_yours": "Your Tricky Moves (!?): {n}",
         "lib.no_tricky": "No tricky moves",
         "slot.tricky": "Tricky (!?)",
+        "lib.save_rename_title": "Save & Name Game",
+        "lib.save_rename_prompt": "Saved to Library! Enter a custom name (or Cancel to keep current name).\nTip: Shift-click Save Game to skip this prompt.",
     },
     "ru": {
         "btn.ok": "ОК",
@@ -699,6 +701,8 @@ EXTRA_TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "lib.banner_tricky_yours": "Ваши хитрые ходы (!?): {n}",
         "lib.no_tricky": "Нет хитрых ходов",
         "slot.tricky": "Хитрый (!?)",
+        "lib.save_rename_title": "Сохранить и назвать партию",
+        "lib.save_rename_prompt": "Сохранено в библиотеку! Введите своё название (или Отмена, чтобы оставить текущее).\nСовет: Shift+клик пропускает это окно.",
     },
     "fr": {
         "btn.ok": "OK",
@@ -1048,6 +1052,8 @@ EXTRA_TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "lib.banner_tricky_yours": "Vos coups piégeux (!?) : {n}",
         "lib.no_tricky": "Aucun coup piégeux",
         "slot.tricky": "Piégeux (!?)",
+        "lib.save_rename_title": "Enregistrer et nommer la partie",
+        "lib.save_rename_prompt": "Enregistrée dans la bibliothèque ! Entrez un nom (ou Annuler pour garder le nom actuel).\nAstuce : Maj+clic ignore cette fenêtre.",
     },
     "es": {
         "btn.ok": "Aceptar",
@@ -1397,6 +1403,8 @@ EXTRA_TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "lib.banner_tricky_yours": "Tus jugadas engañosas (!?): {n}",
         "lib.no_tricky": "Sin jugadas engañosas",
         "slot.tricky": "Engañoso (!?)",
+        "lib.save_rename_title": "Guardar y nombrar partida",
+        "lib.save_rename_prompt": "¡Guardada en la biblioteca! Escribe un nombre (o Cancelar para conservar el actual).\nConsejo: Mayús+clic omite este aviso.",
     },
 }
 
@@ -1552,6 +1560,8 @@ _EXTRA_PER_LANG: Dict[str, Dict[str, str]] = {
         "lib.banner_tricky_yours": "Deine kniffligen Züge (!?): {n}",
         "lib.no_tricky": "Keine kniffligen Züge",
         "slot.tricky": "Knifflig (!?)",
+        "lib.save_rename_title": "Partie speichern & benennen",
+        "lib.save_rename_prompt": "In der Bibliothek gespeichert! Eigenen Namen eingeben (oder Abbrechen).\nTipp: Umschalt+Klick überspringt diese Abfrage.",
     },
     "pt": {
         "btn.ok": "OK", "btn.cancel": "Cancelar", "btn.apply": "Aplicar", "btn.close": "Fechar",
@@ -1713,6 +1723,8 @@ _EXTRA_PER_LANG: Dict[str, Dict[str, str]] = {
         "lib.banner_tricky_yours": "Seus lances complicados (!?): {n}",
         "lib.no_tricky": "Sem lances complicados",
         "slot.tricky": "Complicado (!?)",
+        "lib.save_rename_title": "Salvar e nomear partida",
+        "lib.save_rename_prompt": "Salva na biblioteca! Digite um nome personalizado (ou Cancelar para manter o atual).\nDica: Shift+clique pula este aviso.",
     },
     "it": {
         "btn.ok": "OK", "btn.cancel": "Annulla", "btn.apply": "Applica", "btn.close": "Chiudi",
@@ -1874,6 +1886,8 @@ _EXTRA_PER_LANG: Dict[str, Dict[str, str]] = {
         "lib.banner_tricky_yours": "Le tue mosse insidiose (!?): {n}",
         "lib.no_tricky": "Nessuna mossa insidiosa",
         "slot.tricky": "Insidiosa (!?)",
+        "lib.save_rename_title": "Salva e rinomina partita",
+        "lib.save_rename_prompt": "Salvata nella libreria! Inserisci un nome personalizzato (o Annulla).\nSuggerimento: Maiusc+clic salta questa richiesta.",
     },
     "pl": {
         "btn.ok": "OK", "btn.cancel": "Anuluj", "btn.apply": "Zastosuj", "btn.close": "Zamknij",
@@ -2035,6 +2049,8 @@ _EXTRA_PER_LANG: Dict[str, Dict[str, str]] = {
         "lib.banner_tricky_yours": "Twoje podchwytliwe ruchy (!?): {n}",
         "lib.no_tricky": "Brak podchwytliwych ruchów",
         "slot.tricky": "Podchwytliwy (!?)",
+        "lib.save_rename_title": "Zapisz i nazwij partię",
+        "lib.save_rename_prompt": "Zapisano w bibliotece! Wpisz własną nazwę (lub Anuluj, by zachować bieżącą).\nWskazówka: Shift+klik pomija to okno.",
     },
     "nl": {
         "btn.ok": "OK", "btn.cancel": "Annuleren", "btn.apply": "Toepassen", "btn.close": "Sluiten",
@@ -2196,6 +2212,8 @@ _EXTRA_PER_LANG: Dict[str, Dict[str, str]] = {
         "lib.banner_tricky_yours": "Jouw listige zetten (!?): {n}",
         "lib.no_tricky": "Geen listige zetten",
         "slot.tricky": "Listig (!?)",
+        "lib.save_rename_title": "Partij opslaan & benoemen",
+        "lib.save_rename_prompt": "Opgeslagen in bibliotheek! Voer een eigen naam in (of Annuleren).\nTip: Shift+klik slaat dit venster over.",
     },
     "tr": {
         "btn.ok": "Tamam", "btn.cancel": "İptal", "btn.apply": "Uygula", "btn.close": "Kapat",
@@ -2357,6 +2375,8 @@ _EXTRA_PER_LANG: Dict[str, Dict[str, str]] = {
         "lib.banner_tricky_yours": "Aldatıcı Hamlelerin (!?): {n}",
         "lib.no_tricky": "Aldatıcı hamle yok",
         "slot.tricky": "Aldatıcı (!?)",
+        "lib.save_rename_title": "Oyunu Kaydet ve Adlandır",
+        "lib.save_rename_prompt": "Kitaplığa kaydedildi! Özel bir ad girin (veya mevcut ad için İptal).\nİpucu: Bu pencereyi atlamak için Shift+tıklayın.",
     },
     "uk": {
         "btn.ok": "ОК", "btn.cancel": "Скасувати", "btn.apply": "Застосувати", "btn.close": "Закрити",
@@ -2518,6 +2538,8 @@ _EXTRA_PER_LANG: Dict[str, Dict[str, str]] = {
         "lib.banner_tricky_yours": "Ваші хитрі ходи (!?): {n}",
         "lib.no_tricky": "Немає хитрих ходів",
         "slot.tricky": "Хитрий (!?)",
+        "lib.save_rename_title": "Зберегти й назвати партію",
+        "lib.save_rename_prompt": "Збережено до бібліотеки! Введіть власну назву (або Скасувати).\nПорада: Shift+клік пропускає цей запит.",
     },
     "zh": {
         "btn.ok": "确定", "btn.cancel": "取消", "btn.apply": "应用", "btn.close": "关闭",
@@ -2679,6 +2701,8 @@ _EXTRA_PER_LANG: Dict[str, Dict[str, str]] = {
         "lib.banner_tricky_yours": "你的刁钻着法 (!?)：{n}",
         "lib.no_tricky": "暂无刁钻着法",
         "slot.tricky": "刁钻 (!?)",
+        "lib.save_rename_title": "保存并命名棋局",
+        "lib.save_rename_prompt": "已保存到棋局库！输入自定义名称（或取消以保留当前名称）。\n提示：按住 Shift 点击可跳过此提示。",
     },
     "ja": {
         "btn.ok": "OK", "btn.cancel": "キャンセル", "btn.apply": "適用", "btn.close": "閉じる",
@@ -2840,6 +2864,8 @@ _EXTRA_PER_LANG: Dict[str, Dict[str, str]] = {
         "lib.banner_tricky_yours": "自分のトリッキーな手 (!?): {n}",
         "lib.no_tricky": "トリッキーな手はありません",
         "slot.tricky": "トリッキー (!?)",
+        "lib.save_rename_title": "対局を保存して名前を付ける",
+        "lib.save_rename_prompt": "ライブラリに保存しました！任意の名前を入力してください（キャンセルで現在の名前を維持）。\nヒント：Shift+クリックでこの確認をスキップできます。",
     },
     "ko": {
         "btn.ok": "확인", "btn.cancel": "취소", "btn.apply": "적용", "btn.close": "닫기",
@@ -3001,6 +3027,8 @@ _EXTRA_PER_LANG: Dict[str, Dict[str, str]] = {
         "lib.banner_tricky_yours": "내 까다로운 수 (!?): {n}",
         "lib.no_tricky": "까다로운 수 없음",
         "slot.tricky": "까다로운 수 (!?)",
+        "lib.save_rename_title": "게임 저장 및 이름 지정",
+        "lib.save_rename_prompt": "라이브러리에 저장되었습니다! 사용자 지정 이름을 입력하세요(취소 시 현재 이름 유지).\n팁: Shift+클릭으로 이 창을 건너뛸 수 있습니다.",
     },
     "hi": {
         "btn.ok": "ठीक है", "btn.cancel": "रद्द करें", "btn.apply": "लागू करें", "btn.close": "बंद करें",
@@ -3162,6 +3190,8 @@ _EXTRA_PER_LANG: Dict[str, Dict[str, str]] = {
         "lib.banner_tricky_yours": "आपकी पेचीदा चालें (!?): {n}",
         "lib.no_tricky": "कोई पेचीदा चाल नहीं",
         "slot.tricky": "पेचीदा (!?)",
+        "lib.save_rename_title": "गेम सहेजें और नाम दें",
+        "lib.save_rename_prompt": "लाइब्रेरी में सहेजा गया! कस्टम नाम दर्ज करें (या वर्तमान नाम रखने के लिए रद्द करें)।\nसुझाव: इस प्रॉम्प्ट को छोड़ने के लिए Shift+क्लिक करें।",
     },
     "ar": {
         "btn.ok": "موافق", "btn.cancel": "إلغاء", "btn.apply": "تطبيق", "btn.close": "إغلاق",
@@ -3323,6 +3353,8 @@ _EXTRA_PER_LANG: Dict[str, Dict[str, str]] = {
         "lib.banner_tricky_yours": "نقلاتك المخادعة (!?): {n}",
         "lib.no_tricky": "لا توجد نقلات مخادعة",
         "slot.tricky": "مخادعة (!?)",
+        "lib.save_rename_title": "حفظ وتسمية المباراة",
+        "lib.save_rename_prompt": "تم الحفظ في المكتبة! أدخل اسماً مخصصاً (أو إلغاء للاحتفاظ بالاسم الحالي).\nتلميح: انقر مع Shift لتخطي هذا الطلب.",
     },
 }
 
