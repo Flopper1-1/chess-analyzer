@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#111319" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Holly's Chess Analyzer — Web App (Mobile &amp; Desktop)</title>
+  <meta name="description" content="Analyze chess games directly in your browser on mobile or desktop with Stockfish 19 WASM: Brilliant (!!), Great (!), and Tricky (!?) detection, tactical arrows, explanations, and saved library." />
+  <link rel="icon" type="image/png" href="./web/icon.png" />
+  <link rel="stylesheet" href="./web/css/app.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Toolbar -->
+    <header class="topbar">
+      <div class="topbar-brand">
+        <a href="./index.html" class="brand-link" title="Back to Holly's Chess Analyzer Home">
+          <img src="./web/icon.png" alt="Holly's Chess Analyzer" class="brand-icon" />
+          <span class="brand-title">Holly's Chess Analyzer</span>
+        </a>
+        <span class="wasm-pill" id="engineStatus">Loading Stockfish 19...</span>
+      </div>
+      <nav class="topbar-actions" aria-label="Primary actions">
+        <button class="tb-btn" id="btnFile" type="button">File</button>
+        <button class="tb-btn" id="btnLibrary" type="button">Library</button>
+        <button class="tb-btn" id="btnSave" type="button" title="Save to Library (Shift-click skips rename prompt)">Save Game</button>
+        <button class="tb-btn" id="btnSettings" type="button">Settings</button>
+      </nav>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="workspace">
+      <!-- Left: Eval Bar + Chessboard + Nav Controls -->
+      <section class="board-column" aria-label="Chessboard and controls">
+        <div class="player-bar" id="topPlayerBar">
+          <span class="player-dot black-dot"></span>
+          <span class="player-name" id="topPlayerName">Black</span>
+          <span class="player-elo" id="topPlayerElo"></span>
+          <span class="player-acc" id="topPlayerAcc"></span>
+        </div>
+
+        <div class="board-stage">
+          <div class="eval-bar" id="evalBar" aria-label="Position evaluation">
+            <div class="eval-fill-white" id="evalFillWhite" style="height: 50%"></div>
+            <span class="eval-text top" id="evalText">0.0</span>
+          </div>
+
+          <div class="board-wrap" id="boardWrap">
+            <div class="chess-board" id="chessBoard" role="grid" aria-label="Chessboard"></div>
+            <svg class="board-arrows" id="boardArrows" viewBox="0 0 800 800" aria-hidden="true"></svg>
+            <div class="board-badges" id="boardBadges"></div>
+          </div>
+        </div>
+
+        <div class="player-bar" id="bottomPlayerBar">
+          <span class="player-dot white-dot"></span>
+          <span class="player-name" id="bottomPlayerName">White</span>
+          <span class="player-elo" id="bottomPlayerElo"></span>
+          <span class="player-acc" id="bottomPlayerAcc"></span>
+        </div>
+
+        <!-- Navigation & Analyze Bar -->
+        <div class="nav-controls">
+          <div class="nav-btns">
+            <button class="icon-btn" id="btnFirst" type="button" title="First move (Home)">|&lt;</button>
+            <button class="icon-btn" id="btnPrev" type="button" title="Previous move (Left Arrow)">&lt;</button>
+            <button class="icon-btn" id="btnNext" type="button" title="Next move (Right Arrow)">&gt;</button>
+            <button class="icon-btn" id="btnLast" type="button" title="Last move (End)">&gt;|</button>
+            <button class="icon-btn" id="btnFlip" type="button" title="Flip board (F)">Flip</button>
+          </div>
+          <button class="primary-btn analyze-btn" id="btnAnalyze" type="button">Analyze Game</button>
+        </div>
+
+        <div class="progress-wrap hidden" id="progressWrap">
+          <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+          <span class="progress-label" id="progressLabel">Analyzing...</span>
+        </div>
+      </section>
+
+      <!-- Right: Alternate Line Banner, Coach Explanation, Moves, Summary & Graph -->
+      <aside class="side-column" aria-label="Analysis and move list">
+        <div class="alt-banner hidden" id="altBanner">
+          <span id="altBannerText">Exploring alternate move</span>
+          <div class="alt-banner-actions">
+            <button class="mini-btn" id="btnEvalAlt" type="button">Eval Position</button>
+            <button class="mini-btn" id="btnExitAlt" type="button">Back to Game</button>
+          </div>
+        </div>
+
+        <!-- Coach Move Feedback Card -->
+        <div class="coach-card" id="coachCard">
+          <div class="coach-head">
+            <img id="coachIcon" class="coach-icon hidden" alt="" />
+            <div class="coach-meta">
+              <div class="coach-title-row">
+                <span class="coach-san" id="coachSan">Start Position</span>
+                <span class="coach-class-pill" id="coachClassPill">Ready</span>
+                <span class="coach-eval-pill" id="coachEvalPill">0.0</span>
+              </div>
+              <div class="coach-opening" id="coachOpening">Load a PGN, paste FEN, or play moves on the board</div>
+            </div>
+          </div>
+          <p class="coach-body" id="coachBody">
+            Tap <strong>File</strong> to paste a PGN, load the built-in Tricky Move trap, or play moves directly by tapping or dragging pieces.
+          </p>
+          <div class="coach-best hidden" id="coachBest"></div>
+        </div>
+
+        <!-- Panel Tabs -->
+        <div class="panel-tabs">
+          <button class="ptab active" id="tabMovesBtn" type="button">Moves</button>
+          <button class="ptab" id="tabSummaryBtn" type="button">Summary &amp; Graph</button>
+        </div>
+
+        <div class="panel-pane" id="paneMoves">
+          <div class="moves-table-wrap">
+            <table class="moves-table" id="movesTable">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>White</th>
+                  <th>Black</th>
+                </tr>
+              </thead>
+              <tbody id="movesBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel-pane hidden" id="paneSummary">
+          <div class="summary-grid">
+            <div class="sum-card">
+              <div class="sum-side">White Accuracy</div>
+              <div class="sum-acc" id="sumWhiteAcc">—</div>
+              <div class="sum-rat" id="sumWhiteRat">Est. Rating: —</div>
+            </div>
+            <div class="sum-card">
+              <div class="sum-side">Black Accuracy</div>
+              <div class="sum-acc" id="sumBlackAcc">—</div>
+              <div class="sum-rat" id="sumBlackRat">Est. Rating: —</div>
+            </div>
+          </div>
+
+          <div class="graph-card">
+            <div class="graph-title">Evaluation Graph (tap any point to jump)</div>
+            <svg id="evalGraph" class="eval-graph" viewBox="0 0 600 150" preserveAspectRatio="none"></svg>
+          </div>
+
+          <div class="counts-card" id="summaryCounts"></div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Modal: File / Open / Paste / Export -->
+  <div class="modal-backdrop hidden" id="modalFile" role="dialog" aria-modal="true" aria-labelledby="modalFileTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="modalFileTitle">File &amp; Load Game</h2>
+        <button class="modal-close" data-close="modalFile" type="button" aria-label="Close">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="file-quick-row">
+          <label class="mini-btn file-upload-label">
+            Open .PGN File
+            <input type="file" id="inputPgnFile" accept=".pgn,.txt" hidden />
+          </label>
+          <button class="mini-btn" id="btnLoadSample" type="button">Load Tricky Move Example</button>
+          <button class="mini-btn" id="btnBlankBoard" type="button">New Blank Board</button>
+        </div>
+        <textarea id="inputPgnText" class="pgn-textarea" rows="8" placeholder="Paste PGN movetext or a FEN position string here..."></textarea>
+        <div class="export-row">
+          <button class="mini-btn" id="btnCopyPgn" type="button">Copy PGN</button>
+          <button class="mini-btn" id="btnCopyFen" type="button">Copy FEN</button>
+          <button class="mini-btn" id="btnDownloadPgn" type="button">Download Annotated PGN</button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="tb-btn" data-close="modalFile" type="button">Cancel</button>
+        <button class="primary-btn" id="btnConfirmLoad" type="button">Load Game / FEN</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Saved Games Library & Statistics -->
+  <div class="modal-backdrop hidden" id="modalLibrary" role="dialog" aria-modal="true" aria-labelledby="modalLibTitle">
+    <div class="modal modal-wide">
+      <div class="modal-header">
+        <h2 id="modalLibTitle">Saved Games Library</h2>
+        <button class="modal-close" data-close="modalLibrary" type="button" aria-label="Close">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="lib-controls">
+          <input type="search" id="libSearch" class="lib-input" placeholder="Search player, opening, or title..." />
+          <label class="chk-inline"><input type="checkbox" id="libFavOnly" /> Favorites ★</label>
+          <select id="libSort" class="lib-select">
+            <option value="recent">Recent</option>
+            <option value="tricky_yours_to_opp">Tricky (Yours → Opponent)</option>
+            <option value="most_tricky">Most Tricky</option>
+            <option value="most_brilliant">Most Brilliant (!!)</option>
+            <option value="opponent_brilliant">Opponent Brilliant (!!)</option>
+          </select>
+        </div>
+
+        <div class="panel-tabs">
+          <button class="ptab active" id="libTabGamesBtn" type="button">Games</button>
+          <button class="ptab" id="libTabStatsBtn" type="button">Statistics</button>
+        </div>
+
+        <div id="libPaneGames">
+          <div class="lib-trackers">
+            <div class="tracker-pill bril" id="libBrilSummary">Your Brilliants (!!): 0</div>
+            <div class="tracker-pill tricky" id="libTrickySummary">Your Tricky Moves (!?): 0</div>
+          </div>
+          <div class="lib-list" id="libList"></div>
+        </div>
+
+        <div id="libPaneStats" class="hidden">
+          <h3 class="stats-heading">Moves You've Played</h3>
+          <div class="stats-cards-grid" id="libStatsMoves"></div>
+          <h3 class="stats-heading">Game Outcomes</h3>
+          <div class="stats-cards-grid outcomes" id="libStatsOutcomes"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="tb-btn" data-close="modalLibrary" type="button">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Settings -->
+  <div class="modal-backdrop hidden" id="modalSettings" role="dialog" aria-modal="true" aria-labelledby="modalSetTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="modalSetTitle">Settings</h2>
+        <button class="modal-close" data-close="modalSettings" type="button" aria-label="Close">×</button>
+      </div>
+      <div class="modal-body settings-form">
+        <label class="set-row">
+          <span>Your Player Name (matches White/Black headers)</span>
+          <input type="text" id="setPlayerName" class="lib-input" placeholder="e.g. Flopper1" />
+        </label>
+        <label class="set-row">
+          <span>Engine Search Depth (<strong id="setDepthVal">12</strong>)</span>
+          <input type="range" id="setDepth" min="6" max="18" value="12" />
+        </label>
+        <label class="set-row">
+          <span>Board Theme</span>
+          <select id="setTheme" class="lib-select">
+            <option value="green">Classic Tournament Green</option>
+            <option value="dark">Inkwell Dark Slate</option>
+            <option value="blue">Ocean Ice Blue</option>
+            <option value="wood">Warm Walnut Wood</option>
+          </select>
+        </label>
+        <label class="set-row">
+          <span>Evaluation Bar Formula</span>
+          <select id="setEvalFormula" class="lib-select">
+            <option value="improved">Improved Calibrated Eval</option>
+            <option value="win_prob">Classic Win Probability</option>
+          </select>
+        </label>
+        <label class="set-row">
+          <span>Classification System</span>
+          <select id="setAnnoSystem" class="lib-select">
+            <option value="modern">Modern Context-Aware</option>
+            <option value="legacy">Legacy Thresholds</option>
+          </select>
+        </label>
+        <label class="chk-inline">
+          <input type="checkbox" id="setLenient" /> Lenient Brilliant (!!) criteria
+        </label>
+        <label class="chk-inline">
+          <input type="checkbox" id="setRatingAdjusted" /> Rating-adjusted annotations (scales thresholds by PGN ratings)
+        </label>
+        <label class="chk-inline">
+          <input type="checkbox" id="setSound" checked /> Enable move &amp; evaluation sound effects
+        </label>
+      </div>
+      <div class="modal-footer">
+        <button class="primary-btn" id="btnSaveSettings" type="button">Apply Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Promotion Picker Overlay -->
+  <div class="modal-backdrop hidden" id="modalPromo" role="dialog" aria-modal="true" aria-label="Promote pawn">
+    <div class="promo-box" id="promoChoices"></div>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+
+  <script type="module" src="./web/js/app.js"></script>
+</body>
+</html>
