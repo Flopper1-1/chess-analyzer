@@ -388,6 +388,7 @@ class BoardWidget(QWidget):
         self.anim_progress = 1.0
         self.anim_is_brilliant = False
         self.anim_is_tricky = False
+        self.anim_is_great = False
         self.anim_start_time = 0.0
         self.anim_duration = 0.56
         self.anim_timer = QTimer(self)
@@ -594,9 +595,10 @@ class BoardWidget(QWidget):
                 self.anim_piece = pc
                 self.anim_is_brilliant = (badge == "!!")
                 self.anim_is_tricky = (badge == "!?")
+                self.anim_is_great = (badge == "!")
                 self.anim_progress = 0.0
                 self.anim_start_time = time.perf_counter()
-                self.anim_duration = 0.56 if self.anim_is_brilliant else (0.32 if self.anim_is_tricky else 0.16)
+                self.anim_duration = 0.56 if self.anim_is_brilliant else (0.32 if (self.anim_is_tricky or self.anim_is_great) else 0.16)
                 if not self.anim_timer.isActive():
                     self.anim_timer.start()
             else:
@@ -613,6 +615,7 @@ class BoardWidget(QWidget):
         self.anim_progress = 1.0
         self.anim_is_brilliant = False
         self.anim_is_tricky = False
+        self.anim_is_great = False
 
     def _tick_anim(self):
         elapsed = time.perf_counter() - self.anim_start_time
@@ -656,13 +659,24 @@ class BoardWidget(QWidget):
                 p.drawEllipse(c.center(), halo_r, halo_r)
                 p.restore()
         elif key == "!?" and slide_t < 1.0:
-            # Subtle purple halo behind the Tricky (!?) badge
+            # Subtle purple halo behind the Tricky badge
             bt = max(0.0, min(1.0, (slide_t - 0.30) / 0.70))
             halo_r = d * (0.52 + 0.55 * bt)
             halo_alpha = int(190 * (1.0 - bt) ** 1.4)
             if halo_alpha > 0:
                 p.save()
                 p.setPen(QPen(QColor(122, 102, 244, halo_alpha), max(1.5, d * 0.09)))
+                p.setBrush(Qt.NoBrush)
+                p.drawEllipse(c.center(), halo_r, halo_r)
+                p.restore()
+        elif key == "!" and slide_t < 1.0:
+            # Subtle steel-blue halo behind the Great badge (same size/timing as Tricky)
+            bt = max(0.0, min(1.0, (slide_t - 0.30) / 0.70))
+            halo_r = d * (0.52 + 0.55 * bt)
+            halo_alpha = int(190 * (1.0 - bt) ** 1.4)
+            if halo_alpha > 0:
+                p.save()
+                p.setPen(QPen(QColor(92, 155, 209, halo_alpha), max(1.5, d * 0.09)))
                 p.setBrush(Qt.NoBrush)
                 p.drawEllipse(c.center(), halo_r, halo_r)
                 p.restore()
@@ -847,6 +861,8 @@ class BoardWidget(QWidget):
                     hl = QColor(92, 214, 229, 155) if light else QColor(38, 166, 184, 155)
                 elif self.badge == "!?":
                     hl = QColor(138, 118, 248, 155) if light else QColor(102, 82, 214, 155)
+                elif self.badge == "!":
+                    hl = QColor(120, 175, 218, 155) if light else QColor(82, 132, 172, 155)
                 else:
                     hl = QColor(205, 210, 106, 145) if light else QColor(170, 162, 58, 145)
                 p.fillRect(sq_rect, hl)
@@ -1021,7 +1037,7 @@ class BoardWidget(QWidget):
             self._draw_arrow(p, rect, s, self.alt_move.from_square, self.alt_move.to_square, QColor(107, 163, 107, 190), width_scale=0.14)
             self.draw_badge(p, rect(self.alt_move.to_square), "alt", "tl")
         if self.badge and self.last_move:
-            slide_t = self.anim_progress if (animating and (self.anim_is_brilliant or self.anim_is_tricky)) else 1.0
+            slide_t = self.anim_progress if (animating and (self.anim_is_brilliant or self.anim_is_tricky or self.anim_is_great)) else 1.0
             self.draw_badge(p, rect(self.last_move.to_square), self.badge, "tr", slide_t=slide_t)
         for sq, key in self.end_badges:
             self.draw_badge(p, rect(sq), key, "tr")
@@ -4402,6 +4418,12 @@ class LibraryDialog(QDialog):
         top.addWidget(self.bril_sort)
         lay.addLayout(top)
 
+        self.lib_tabs = QTabWidget()
+        games_tab = QWidget()
+        games_lay = QVBoxLayout(games_tab)
+        games_lay.setContentsMargins(6, 6, 6, 6)
+        games_lay.setSpacing(6)
+
         # ---- Brilliant Moves Breakdown Section ----
         self.bril_panel = QFrame()
         self.bril_panel.setStyleSheet(
@@ -4474,7 +4496,7 @@ class LibraryDialog(QDialog):
             cards_row.addWidget(card, 1)
             self.cat_labels[key] = v_lbl
         bp_lay.addLayout(cards_row)
-        lay.addWidget(self.bril_panel)
+        games_lay.addWidget(self.bril_panel)
 
         # ---- Tricky Moves Breakdown Section (directly beneath Brilliant Moves) ----
         self.tricky_panel = QFrame()
@@ -4536,7 +4558,7 @@ class LibraryDialog(QDialog):
             t_cards_row.addWidget(card, 1)
             self.tricky_cat_labels[key] = v_lbl
         tp_lay.addLayout(t_cards_row)
-        lay.addWidget(self.tricky_panel)
+        games_lay.addWidget(self.tricky_panel)
 
         self.table = QTableWidget(0, len(self.COLS))
         loc_cols = [
@@ -4568,7 +4590,82 @@ class LibraryDialog(QDialog):
         hh.setSectionResizeMode(10, QHeaderView.Stretch)
         self.table.cellClicked.connect(self._on_cell_clicked)
         self.table.cellDoubleClicked.connect(lambda _r, c: c != 0 and self.open_selected())
-        lay.addWidget(self.table, 1)
+        games_lay.addWidget(self.table, 1)
+        self.lib_tabs.addTab(games_tab, i18n.tr("lib.tab_games"))
+
+        # ---- Statistics Tab (Move Breakdown & Game Outcomes) ----
+        stats_scroll = QScrollArea()
+        stats_scroll.setWidgetResizable(True)
+        stats_scroll.setFrameShape(QFrame.NoFrame)
+        stats_inner = QWidget()
+        stats_lay = QVBoxLayout(stats_inner)
+        stats_lay.setContentsMargins(10, 10, 10, 10)
+        stats_lay.setSpacing(12)
+
+        def _make_stat_card(pm, title_text: str, accent: str) -> tuple:
+            card = QFrame()
+            card.setObjectName("LibStatCard")
+            card.setStyleSheet(
+                f"QFrame#LibStatCard {{ background:#262626; border:1px solid #3f3f3f; border-left:3px solid {accent}; border-radius:4px; padding:6px 10px; }}"
+            )
+            hl = QHBoxLayout(card)
+            hl.setContentsMargins(6, 4, 6, 4)
+            hl.setSpacing(8)
+            ic_lbl = QLabel()
+            ic_lbl.setFixedSize(24, 24)
+            ic_lbl.setAlignment(Qt.AlignCenter)
+            ic_lbl.setStyleSheet("border:none; background:transparent; padding:0px;")
+            if pm is not None:
+                ic_lbl.setPixmap(pm)
+            hl.addWidget(ic_lbl)
+            t_lbl = QLabel(title_text)
+            t_lbl.setStyleSheet("font-size:12px; color:#ddd; border:none; background:transparent; padding:0px;")
+            t_lbl.setWordWrap(True)
+            hl.addWidget(t_lbl, 1)
+            v_lbl = QLabel("0")
+            v_lbl.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+            v_lbl.setStyleSheet(f"font-size:16px; font-weight:bold; color:{accent}; border:none; background:transparent; padding:0px;")
+            hl.addWidget(v_lbl)
+            return card, v_lbl
+
+        moves_group = QGroupBox(i18n.tr("lib.stats_moves_title"))
+        moves_grid = QGridLayout(moves_group)
+        moves_grid.setSpacing(8)
+        self.move_stat_labels = {}
+        for idx, sym in enumerate(LIB.MOVE_STAT_KEYS):
+            accent = styles.color(sym)
+            lbl_text = i18n.tr(f"anno.{sym}")
+            pm = icons.pixmap_for_key(sym, 22)
+            card, v_lbl = _make_stat_card(pm, lbl_text, accent)
+            moves_grid.addWidget(card, idx // 4, idx % 4)
+            self.move_stat_labels[sym] = v_lbl
+        stats_lay.addWidget(moves_group)
+
+        outcomes_group = QGroupBox(i18n.tr("lib.stats_outcomes_title"))
+        outcomes_grid = QGridLayout(outcomes_group)
+        outcomes_grid.setSpacing(8)
+        self.outcome_stat_labels = {}
+        outcome_specs = [
+            ("checkmated_opp", "lib.stat_checkmated_opp", "checkmate_black", "#4caf50"),
+            ("checkmated_you", "lib.stat_checkmated_you", "checkmate_white", "#f44336"),
+            ("draws", "lib.stat_draws", "draw_white", "#94a3b8"),
+            ("resigned_opp", "lib.stat_resigned_opp", "resign_black", "#4caf50"),
+            ("resigned_you", "lib.stat_resigned_you", "resign_white", "#e57373"),
+            ("abandoned_opp", "lib.stat_abandoned_opp", "abandon_black", "#66bb6a"),
+            ("abandoned_you", "lib.stat_abandoned_you", "abandon_white", "#fb8c00"),
+            ("timeout_opp", "lib.stat_timeout_opp", "timeout_black", "#26c6da"),
+            ("timeout_you", "lib.stat_timeout_you", "timeout_white", "#ff9800"),
+        ]
+        for idx, (okey, i18n_k, icon_stem, accent) in enumerate(outcome_specs):
+            pm = icons.pixmap(icon_stem, 22)
+            card, v_lbl = _make_stat_card(pm, i18n.tr(i18n_k), accent)
+            outcomes_grid.addWidget(card, idx // 3, idx % 3)
+            self.outcome_stat_labels[okey] = v_lbl
+        stats_lay.addWidget(outcomes_group)
+        stats_lay.addStretch(1)
+        stats_scroll.setWidget(stats_inner)
+        self.lib_tabs.addTab(stats_scroll, i18n.tr("lib.tab_stats"))
+        lay.addWidget(self.lib_tabs, 1)
 
         btns = QHBoxLayout()
         self.btn_open = QPushButton(i18n.tr("lib.btn_open"))
@@ -4666,6 +4763,13 @@ class LibraryDialog(QDialog):
             lbl = self.tricky_cat_labels.get(key)
             if lbl is not None:
                 lbl.setText(f"{mine_n}" if mine_n == all_n else i18n.tr("lib.all_count", mine=mine_n, all=all_n))
+
+        stats = LIB.GameLibrary.aggregate_stats(self.rows)
+        moves_yours = stats.get("moves_yours", {})
+        for sym, lbl in getattr(self, "move_stat_labels", {}).items():
+            lbl.setText(str(int(moves_yours.get(sym, 0))))
+        for okey, lbl in getattr(self, "outcome_stat_labels", {}).items():
+            lbl.setText(str(int(stats.get(okey, 0))))
 
         for r_idx, row in enumerate(self.rows):
             is_fav = bool(row.get("favorite"))
@@ -6151,7 +6255,7 @@ class MainWindow(QMainWindow):
         r = self.results[idx - 1] if idx and idx - 1 < len(self.results) else None
         sym = r.symbol if r else ""
         t_arrows = self._tactical_arrows_for_result(r)
-        do_anim = bool(animate and mv is not None and (sym in ("!!", "!?") or idx != prev_idx))
+        do_anim = bool(animate and mv is not None and (sym in ("!!", "!?", "!") or idx != prev_idx))
         self.board.set_position(b, mv, sym, self.alt_for(r), self.end_badges(b, idx), animate=do_anim, tactical_arrows=t_arrows)
         if play_sound and idx > 0 and mv is not None and idx != prev_idx:
             b_before = self.board_at(idx - 1)
@@ -7934,7 +8038,7 @@ class MainWindow(QMainWindow):
             sym = r.symbol if r else ""
             alt_mv = self.alt_for(r) if r else None
             t_arrows = self._tactical_arrows_for_result(r)
-            do_anim = bool(animate and (prev_step_index != idx or sym in ("!!", "!?")))
+            do_anim = bool(animate and (prev_step_index != idx or sym in ("!!", "!?", "!")))
             self.board.set_position(b_after, mv, sym, alt_mv, [], animate=do_anim, tactical_arrows=t_arrows)
             if play_sound and prev_step_index != idx:
                 is_draw_end = (

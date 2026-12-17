@@ -852,3 +852,113 @@ def test_board_paint_renders_badges_and_arrows(monkeypatch):
         assert "king" in drawn_badges
     finally:
         bw.close()
+
+
+def test_great_animation_library_stats_and_clean_tricky_label(tmp_path):
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QApplication
+    import analysis as A
+    import i18n
+    import icons
+    import main as M
+
+    QApplication.instance() or QApplication([])
+
+    # 1. Great (!) move uses small animation matching Tricky (!?)
+    bw = M.BoardWidget()
+    bw.setAttribute(Qt.WA_DontShowOnScreen, True)
+    bw.resize(320, 320)
+    try:
+        b = chess.Board()
+        mv = chess.Move.from_uci("e2e4")
+        b.push(mv)
+        bw.set_position(b, last_move=mv, badge="!?", animate=True)
+        tricky_dur = bw.anim_duration
+        bw.set_position(b, last_move=mv, badge="!", animate=True)
+        assert bw.anim_is_great is True
+        assert bw.anim_duration == tricky_dur == 0.32
+        bw.anim_progress = 0.65
+        bw.grab()
+    finally:
+        bw.close()
+
+    # 2. Customization slot.tricky & icons.ICON_LIST have no '!?' symbol suffix
+    for code, _ in i18n.LANGUAGES:
+        assert "!?" not in i18n.TRANSLATIONS[code]["slot.tricky"]
+    tricky_entry = dict(icons.ICON_LIST).get("tricky", "")
+    assert tricky_entry == "Tricky"
+
+    # 3. Library move counts (11 types, excluding Book '/') & all 9 outcomes
+    lib = LIB.GameLibrary(str(tmp_path / "stats.db"))
+    b0 = chess.Board()
+    b1 = b0.copy(); b1.push_uci("e2e4")
+    b2 = b1.copy(); b2.push_uci("e7e5")
+
+    def _save_case(idx_num, event_tag, res, term, moves_specs, mate_san=None):
+        pgn_hdr = (
+            f'[Event "{event_tag}"]\n[Date "2026.12.{idx_num:02d}"]\n'
+            f'[White "Me"]\n[Black "Opp"]\n'
+            f'[Result "{res}"]\n[Termination "{term}"]\n\n1. e4 e5 {res}\n'
+        )
+        g = chess.pgn.read_game(io.StringIO(pgn_hdr))
+        res_list = []
+        for idx, (col, sym, san) in enumerate(moves_specs):
+            res_list.append(
+                A.MoveResult(
+                    ply=idx + 1,
+                    color=col,
+                    san=san,
+                    uci="e2e4" if col else "e7e5",
+                    fen_before=b0.fen() if col else b1.fen(),
+                    fen_after=b1.fen() if col else b2.fen(),
+                    symbol=sym,
+                    book=(sym == "/"),
+                    analysed=True,
+                )
+            )
+        if mate_san and res_list:
+            res_list[-1].san = mate_san
+        lib.save(g, res_list, title=event_tag, user_color="white")
+
+    # Save 9 games covering all 9 outcomes + all 11 white move classes + '/' + opponent moves
+    all_11 = [(True, sym, "e4") for sym in LIB.MOVE_STAT_KEYS]
+    all_11.append((True, "/", "Nf3"))      # book excluded from move_stat_labels
+    all_11.append((False, "??", "e5"))      # opponent move excluded from moves_yours
+    _save_case(1, "G1_CheckmateOpp", "1-0", "Me won by checkmate", all_11, mate_san="Qh5#")
+    _save_case(2, "G2_CheckmateYou", "0-1", "Opp won by checkmate", [(True, "??", "f3"), (False, "+++", "Qh4#")])
+    _save_case(3, "G3_Draw", "1/2-1/2", "Game drawn by repetition", [(True, "++", "e4")])
+    _save_case(4, "G4_ResignOpp", "1-0", "Me won by resignation", [(True, "!", "e4")])
+    _save_case(5, "G5_ResignYou", "0-1", "Opp won by resignation", [(True, "?", "e4")])
+    _save_case(6, "G6_AbandonOpp", "1-0", "Me won - game abandoned", [(True, "+", "e4")])
+    _save_case(7, "G7_AbandonYou", "0-1", "Game abandoned by White", [(True, "?!", "e4")])
+    _save_case(8, "G8_TimeoutOpp", "1-0", "Me won on time", [(True, "!?", "e4")])
+    _save_case(9, "G9_TimeoutYou", "0-1", "Opp won on time", [(True, "miss", "e4")])
+
+    dlg = M.LibraryDialog(lib)
+    dlg.setAttribute(Qt.WA_DontShowOnScreen, True)
+    try:
+        assert hasattr(dlg, "lib_tabs")
+        assert dlg.lib_tabs.count() == 2
+        assert "/" not in dlg.move_stat_labels
+        # Verify counts on every move label:
+        expected_moves = {sym: 1 for sym in LIB.MOVE_STAT_KEYS}
+        expected_moves["??"] += 1   # G2 had white '??' (opponent ?? in G1 not counted)
+        expected_moves["++"] += 1   # G3
+        expected_moves["!"] += 1    # G4
+        expected_moves["?"] += 1    # G5
+        expected_moves["+"] += 1    # G6
+        expected_moves["?!"] += 1   # G7
+        expected_moves["!?"] += 1   # G8
+        expected_moves["miss"] += 1 # G9
+        for sym, exp_val in expected_moves.items():
+            assert dlg.move_stat_labels[sym].text() == str(exp_val), f"Mismatch for {sym}"
+        # Verify counts on all 9 outcome labels:
+        for okey in (
+            "checkmated_opp", "checkmated_you", "draws",
+            "resigned_opp", "resigned_you",
+            "abandoned_opp", "abandoned_you",
+            "timeout_opp", "timeout_you",
+        ):
+            assert dlg.outcome_stat_labels[okey].text() == "1", f"Mismatch for {okey}"
+    finally:
+        dlg.close()

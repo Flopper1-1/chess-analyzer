@@ -17,7 +17,7 @@ KEY_TO_STEM = {
 }
 # (stem, label) in display order for the Settings dialog
 ICON_LIST = [
-    ("brilliant", "Brilliant  !!"), ("great_find", "Great  !"), ("tricky", "Tricky  !?"), ("best", "Best"),
+    ("brilliant", "Brilliant  !!"), ("great_find", "Great  !"), ("tricky", "Tricky"), ("best", "Best"),
     ("excellent", "Excellent"), ("good", "Good"), ("book", "Book"),
     ("incorrect", "Miss (missed win)"), ("inaccuracy", "Inaccuracy  ?!"), ("mistake", "Mistake  ?"), ("blunder", "Blunder  ??"),
     ("forced", "Forced move"), ("alternative", "Best alternative"),

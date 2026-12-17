@@ -6,6 +6,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import sqlite3
 from typing import List, Optional, Tuple
 
@@ -185,6 +186,74 @@ def _extract_trickies(analysis_json: str) -> dict:
         "white": bd_white,
         "black": bd_black,
     }
+
+
+MOVE_STAT_KEYS = ("!!", "!", "!?", "+++", "++", "+", "miss", "?!", "?", "??", "forced")
+_TERM_RE = re.compile(r'\[Termination\s+"([^"]*)"\]', re.IGNORECASE)
+
+
+def _extract_move_counts(analysis_json: str) -> Tuple[dict, dict]:
+    """Return (white_counts, black_counts) for all non-book move classifications."""
+    w_counts = {k: 0 for k in MOVE_STAT_KEYS}
+    b_counts = {k: 0 for k in MOVE_STAT_KEYS}
+    try:
+        raw = json.loads(analysis_json or "{}")
+        items = raw.get("results", []) if isinstance(raw, dict) else raw
+        for it in items:
+            sym = (it.get("symbol") or "").strip()
+            if sym not in w_counts:
+                continue
+            if it.get("color"):
+                w_counts[sym] += 1
+            else:
+                b_counts[sym] += 1
+    except Exception:
+        pass
+    return w_counts, b_counts
+
+
+def _extract_outcome(result: str, pgn_text: str, analysis_json: str) -> Tuple[str, Optional[str], Optional[str]]:
+    """Classify a game's outcome as (kind, winner_color, loser_color).
+
+    `kind` is one of: 'checkmate', 'draw', 'resign', 'abandon', 'timeout', 'unfinished'.
+    """
+    res = (result or "*").strip()
+    m_term = _TERM_RE.search(pgn_text or "")
+    term = (m_term.group(1) if m_term else "").strip().lower()
+
+    if res in ("1-0", "0-1"):
+        winner = "white" if res == "1-0" else "black"
+        loser = "black" if res == "1-0" else "white"
+        is_mate = "checkmate" in term
+        if not is_mate:
+            try:
+                raw = json.loads(analysis_json or "{}")
+                items = raw.get("results", []) if isinstance(raw, dict) else raw
+                if items:
+                    last_it = items[-1]
+                    last_san = (last_it.get("san") or "").strip()
+                    if last_san.endswith("#"):
+                        is_mate = True
+                    else:
+                        last_fen = (last_it.get("fen_after") or "").strip()
+                        if last_fen:
+                            is_mate = chess.Board(last_fen).is_checkmate()
+            except Exception:
+                pass
+        if is_mate:
+            return "checkmate", winner, loser
+        if "abandon" in term:
+            return "abandon", winner, loser
+        if "time" in term or "flag" in term:
+            return "timeout", winner, loser
+        return "resign", winner, loser
+
+    if res == "1/2-1/2" or any(
+        kw in term for kw in ("draw", "stalemate", "repetition", "insufficient", "agreement", "fifty", "50-move")
+    ):
+        return "draw", None, None
+
+    return "unfinished", None, None
 
 
 class GameLibrary:
@@ -416,7 +485,7 @@ class GameLibrary:
             SELECT id, saved_at, title, white, black, result, date, event,
                    eco, opening, moves, white_acc, black_acc, white_rating, black_rating,
                    brilliant_white, brilliant_black, tricky_white, tricky_black,
-                   user_color, favorite, analysis, engine
+                   user_color, favorite, pgn, analysis, engine
             FROM games
         """
         params: tuple = ()
@@ -432,6 +501,7 @@ class GameLibrary:
             out = []
             for r in conn.execute(sql, params).fetchall():
                 d = dict(r)
+                pgn_raw = d.pop("pgn", None) or ""
                 analysis_raw = d.pop("analysis", None) or "{}"
                 binfo = _extract_brilliants(analysis_raw)
                 bw = binfo["bw"]
@@ -482,6 +552,17 @@ class GameLibrary:
                     cat: tinfo["white"][cat] + tinfo["black"][cat]
                     for cat in C.TRICKY_CATEGORIES
                 }
+                mc_w, mc_b = _extract_move_counts(analysis_raw)
+                d["move_counts_white"] = mc_w
+                d["move_counts_black"] = mc_b
+                d["move_counts_yours"] = mc_b if uc == "black" else mc_w
+                d["move_counts_opponent"] = mc_w if uc == "black" else mc_b
+                out_kind, out_win, out_lose = _extract_outcome(
+                    d.get("result", "*"), pgn_raw, analysis_raw
+                )
+                d["outcome_kind"] = out_kind
+                d["outcome_winner"] = out_win
+                d["outcome_loser"] = out_lose
                 if favorites_only and not d["favorite"]:
                     continue
                 out.append(d)
@@ -523,6 +604,54 @@ class GameLibrary:
                     reverse=True,
                 )
             return out
+
+    @staticmethod
+    def aggregate_stats(rows: List[dict]) -> dict:
+        """Aggregate player move counts and game outcome counts across listed rows."""
+        moves_yours = {k: 0 for k in MOVE_STAT_KEYS}
+        stats = {
+            "moves_yours": moves_yours,
+            "checkmated_opp": 0,
+            "checkmated_you": 0,
+            "draws": 0,
+            "resigned_opp": 0,
+            "resigned_you": 0,
+            "abandoned_opp": 0,
+            "abandoned_you": 0,
+            "timeout_opp": 0,
+            "timeout_you": 0,
+        }
+        for r in rows:
+            mc = r.get("move_counts_yours") or {}
+            for k in MOVE_STAT_KEYS:
+                moves_yours[k] += int(mc.get(k, 0))
+            uc = (r.get("user_color") or "white").lower()
+            kind = r.get("outcome_kind") or "unfinished"
+            winner = r.get("outcome_winner")
+            loser = r.get("outcome_loser")
+            if kind == "checkmate":
+                if loser == uc:
+                    stats["checkmated_you"] += 1
+                elif winner == uc:
+                    stats["checkmated_opp"] += 1
+            elif kind == "draw":
+                stats["draws"] += 1
+            elif kind == "resign":
+                if loser == uc:
+                    stats["resigned_you"] += 1
+                elif winner == uc:
+                    stats["resigned_opp"] += 1
+            elif kind == "abandon":
+                if loser == uc:
+                    stats["abandoned_you"] += 1
+                elif winner == uc:
+                    stats["abandoned_opp"] += 1
+            elif kind == "timeout":
+                if loser == uc:
+                    stats["timeout_you"] += 1
+                elif winner == uc:
+                    stats["timeout_opp"] += 1
+        return stats
 
     def load(self, game_id: int) -> Tuple[chess.pgn.Game, List[A.MoveResult]]:
         with self._conn() as conn:
