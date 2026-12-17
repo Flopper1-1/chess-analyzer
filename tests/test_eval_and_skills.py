@@ -154,3 +154,28 @@ def test_tricky_classification_and_overhaul_guards():
     for san in ("Nf3", "g6", "e4", "Bg7"):
         b_open.push_san(san)
     assert bk.lookup(b_open) is not None
+
+    # 5. Pawn pushes (e.g., 6. e5, 9... e5) never qualify as piece sacrifices even with threshold=2 / lenient=True
+    pgn_gotham = (
+        "1. e4 c5 2. Bc4 Nc6 3. f4 d6 4. c3 Nf6 5. Qe2 e6 6. e5 Nd7 7. exd6 Bxd6 "
+        "8. g3 O-O 9. d3 e5 10. Qe3 exf4 11. gxf4 Qh4+ 12. Qg3 Re8+ 13. Ne2 Qe7 "
+        "14. Qe3 Qh4+ 15. Qf2 Qe7 16. Qe3 Qxe3 17. Bxe3 Nf6 18. Bf2 Bg4 19. d4 cxd4 "
+        "20. cxd4 Bxf4 21. Nc3 Rad8 22. O-O Be3 23. d5 Bxf2+ 24. Rxf2 Ne5 25. Bb5 Nf3+ "
+        "26. Kg2 Re3 27. Kg3 h5 28. h3 h4+ 29. Kf4 Rde8 30. hxg4 g5+ 31. Kf5 R8e5+ 32. Kxf6 Rxd5"
+    )
+    g_bot = chess.pgn.read_game(io.StringIO(pgn_gotham))
+    b_walk = g_bot.board()
+    for ply_idx, mv_cur in enumerate(g_bot.mainline_moves(), start=1):
+        san_cur = b_walk.san(mv_cur)
+        if san_cur == "e5":
+            assert C.is_sacrifice(b_walk, mv_cur, threshold=2) is False
+        elif ply_idx == 64:
+            assert san_cur == "Rxd5"
+            assert C.is_sacrifice(b_walk, mv_cur, threshold=2) is True
+            assert C.brilliant_category(b_walk, mv_cur) == "rook"
+        b_walk.push(mv_cur)
+
+    # Non-pawn move leaving only a pawn hanging (no non-pawn piece sacrificed) is NOT a threshold=2 sacrifice
+    b_pawn_only = chess.Board("4k3/8/8/8/3p4/8/2P5/3RK3 w - - 0 1")
+    mv_r = chess.Move.from_uci("d1e1")
+    assert C.is_sacrifice(b_pawn_only, mv_r, threshold=2) is False

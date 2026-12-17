@@ -248,7 +248,7 @@ def is_sacrifice(board_before, move, threshold=2):
         return False
     worst = start
     worst_piece_loss = 0
-    piece_involved = (moved_pt is not None and moved_pt != chess.PAWN)
+    piece_involved = False
     # opponent's best capture reply (SEE-aware so unrelated suicide captures elsewhere don't mask sacrifices)
     for reply in b.legal_moves:
         if b.is_capture(reply):
@@ -296,12 +296,13 @@ def brilliant_category(board_before: chess.Board, move: chess.Move) -> str:
             b2 = b.copy()
             b2.push(reply)
             best, _best_pc = _recapture_adjusted_net(b2, color)
-            if best < worst_net and victim is not None and victim.color == color:
-                worst_net = best
-                sacrificed_pt = victim.piece_type
-            elif best == worst_net and victim is not None and victim.color == color:
-                if sacrificed_pt is None or PIECE_VAL.get(victim.piece_type, 0) > PIECE_VAL.get(sacrificed_pt, 0):
+            if victim is not None and victim.color == color and victim.piece_type in PIECE_CATEGORY:
+                if best < worst_net:
+                    worst_net = best
                     sacrificed_pt = victim.piece_type
+                elif best == worst_net:
+                    if sacrificed_pt is None or PIECE_VAL.get(victim.piece_type, 0) > PIECE_VAL.get(sacrificed_pt, 0):
+                        sacrificed_pt = victim.piece_type
 
     if sacrificed_pt in PIECE_CATEGORY:
         return PIECE_CATEGORY[sacrificed_pt]

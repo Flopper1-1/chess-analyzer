@@ -491,7 +491,7 @@ def analyse_game(game, settings: Settings, engine, book: Optional[OpeningBook] =
     full_depth = settings.depth
     fast_depth = max(8, full_depth - 4)
     all_scope = settings.scope == "all"
-    sac_threshold = 1 if settings.lenient_brilliant else 2
+    sac_threshold = 2
     use_cal = (settings.annotation_system == "modern") or (settings.eval_formula == "improved")
 
     def _norm_cp(raw_cp: Optional[int]) -> Optional[int]:
@@ -853,7 +853,7 @@ def reclassify_results(game, results: List[MoveResult], settings: Settings) -> N
     or toggling 'lenient_brilliant', without re-running Stockfish."""
     if not game or not results:
         return
-    sac_threshold = 1 if settings.lenient_brilliant else 2
+    sac_threshold = 2
     max_loss = 5.0 if settings.lenient_brilliant else 2.5
     tracked = settings.tracked_colors(game.headers)
     game_elo = extract_average_elo(game.headers)
@@ -1064,7 +1064,7 @@ def analyse_single_move(
             return None
         return C.calibrate_cp(raw_cp) if use_cal else int(raw_cp)
 
-    sac_threshold = 1 if settings.lenient_brilliant else 2
+    sac_threshold = 2
     max_loss = 5.0 if settings.lenient_brilliant else 2.5
     live_depth = max(8, min(int(settings.depth), 16))
 
