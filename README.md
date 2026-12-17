@@ -6,7 +6,7 @@
 
   **Free, open-source offline chess game review & PGN analyzer for Windows powered by Stockfish 19 — featuring Brilliant (`!!`), Great (`!`), and Tricky (`!?`) move classifications, natural-language move explanations, accuracy & rating estimates, a saved games library, and 16 languages.**
 
-  ![Version](https://img.shields.io/badge/Version-v1.16.0--beta.6-7a66f4?style=for-the-badge)
+  ![Version](https://img.shields.io/badge/Version-v1.16.0-7a66f4?style=for-the-badge)
   ![Downloads](https://img.shields.io/github/downloads/Flopper1-1/chess-analyzer/total?style=for-the-badge&color=26c2a3)
   ![Platform](https://img.shields.io/badge/Platform-Windows%20.EXE-0078D6?style=for-the-badge)
   ![Engine](https://img.shields.io/badge/Stockfish-19%20Universal-d32f2f?style=for-the-badge)

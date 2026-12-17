@@ -41,7 +41,7 @@
         "alternateName": ["Chess Analyzer", "Holly Chess Analyzer"],
         "operatingSystem": "Windows 10, Windows 11",
         "applicationCategory": "GameApplication",
-        "softwareVersion": "v1.16.0-beta.6",
+        "softwareVersion": "v1.16.0",
         "description": "Free, open-source offline chess analysis workstation and PGN game review desktop app for Windows powered by Stockfish 19.",
         "url": "https://flopper1-1.github.io/chess-analyzer/",
         "downloadUrl": "https://github.com/Flopper1-1/chess-analyzer/releases",
@@ -344,6 +344,7 @@
         <a href="#faq" data-i18n="nav.faq">FAQ</a>
         <a href="https://github.com/Flopper1-1/chess-analyzer/releases" data-i18n="nav.downloads">Downloads</a>
         <a href="https://github.com/Flopper1-1/chess-analyzer" data-i18n="nav.github">GitHub</a>
+        <a href="https://github.com/Flopper1-1/chess-analyzer/issues" target="_blank" rel="noopener" data-i18n="nav.report_bug">Report a Bug</a>
         <select id="langSelect" class="lang-picker" aria-label="Language"></select>
       </div>
     </div>
@@ -352,9 +353,9 @@
   <main id="top" class="container">
     <header class="hero">
       <div class="pill-row">
-        <span class="pill cyan">Stockfish 19 Bundled Offline</span>
-        <span class="pill">New: Tricky (!?) Move Classification</span>
-        <span class="pill">16 Languages · Free &amp; Open Source</span>
+        <span class="pill cyan" data-i18n="hero.pill1">Stockfish 19 Bundled Offline</span>
+        <span class="pill" data-i18n="hero.pill2">New: Tricky (!?) Move Classification</span>
+        <span class="pill" data-i18n="hero.pill3">16 Languages · Free &amp; Open Source</span>
       </div>
       <h1 data-i18n="hero.h1">Free Offline Stockfish 19 Chess Game Review &amp; PGN Analyzer</h1>
       <p data-i18n="hero.desc">
@@ -395,120 +396,120 @@
 
     <section id="features">
       <h2 data-i18n="feat.heading">Why Use Holly's Chess Analyzer?</h2>
-      <p class="section-lead">Built for fast, unlimited post-game review on Windows with zero cloud queues or paywalls.</p>
+      <p class="section-lead" data-i18n="feat.lead">Built for fast, unlimited post-game review on Windows with zero cloud queues or paywalls.</p>
       <div class="grid">
         <article class="card">
-          <h3>Precision Move Classification</h3>
-          <p>Calibrated Rating-Aware Expected-Points engine detects Brilliant (!!) sacrifices &amp; underpromotions, Great (!) critical moves, Tricky (!?) practical threats, Misses (✗), and ECO opening Book lines.</p>
+          <h3 data-i18n="feat.c1_t">Precision Move Classification</h3>
+          <p data-i18n="feat.c1_p">Calibrated Rating-Aware Expected-Points engine detects Brilliant (!!) sacrifices &amp; underpromotions, Great (!) critical moves, Tricky (!?) practical threats, Misses (✗), and ECO opening Book lines.</p>
         </article>
         <article class="card">
-          <h3>Saved Games Library &amp; Trackers</h3>
-          <p>Save analysed games to reopen instantly without re-running Stockfish. Track Brilliant (!!) and Tricky (!?) breakdowns across White &amp; Black and sort from Yours → Opponent.</p>
+          <h3 data-i18n="feat.c2_t">Saved Games Library &amp; Trackers</h3>
+          <p data-i18n="feat.c2_p">Save analysed games to reopen instantly without re-running Stockfish. Track Brilliant (!!) and Tricky (!?) breakdowns across White &amp; Black and sort from Yours → Opponent.</p>
         </article>
         <article class="card">
-          <h3>Interactive Alternate Lines</h3>
-          <p>Drag pieces directly onto the board at any ply to test what-if variations and refutations with live multi-PV Stockfish 19 evaluation and move badges.</p>
+          <h3 data-i18n="feat.c3_t">Interactive Alternate Lines</h3>
+          <p data-i18n="feat.c3_p">Drag pieces directly onto the board at any ply to test what-if variations and refutations with live multi-PV Stockfish 19 evaluation and move badges.</p>
         </article>
         <article class="card">
-          <h3>Coach-Style Explanations</h3>
-          <p>Every move explains concrete chess ideas—pins, forks, skewers, hanging pieces, discovered attacks, mate threats, and stronger engine alternatives.</p>
+          <h3 data-i18n="feat.c4_t">Coach-Style Explanations</h3>
+          <p data-i18n="feat.c4_p">Every move explains concrete chess ideas—pins, forks, skewers, hanging pieces, discovered attacks, mate threats, and stronger engine alternatives.</p>
         </article>
         <article class="card">
-          <h3>Eval Bar, Graph &amp; Accuracy</h3>
-          <p>View a live evaluation curve with clickable markers alongside overall accuracy, Opening/Middlegame/Endgame splits, piece accuracy (P/N/B/R/Q/K), and game rating estimates.</p>
+          <h3 data-i18n="feat.c5_t">Eval Bar, Graph &amp; Accuracy</h3>
+          <p data-i18n="feat.c5_p">View a live evaluation curve with clickable markers alongside overall accuracy, Opening/Middlegame/Endgame splits, piece accuracy (P/N/B/R/Q/K), and game rating estimates.</p>
         </article>
         <article class="card">
-          <h3>16 Languages &amp; Theme Packs</h3>
-          <p>Switch live between 16 languages and customize annotation packs, piece sets, board textures, backgrounds, app icons, and move sound effects.</p>
+          <h3 data-i18n="feat.c6_t">16 Languages &amp; Theme Packs</h3>
+          <p data-i18n="feat.c6_p">Switch live between 16 languages and customize annotation packs, piece sets, board textures, backgrounds, app icons, and move sound effects.</p>
         </article>
       </div>
     </section>
 
     <section id="classifications">
       <h2 data-i18n="cls.heading">Move Classification System</h2>
-      <p class="section-lead">All 12 move classifications supported across evaluation graphs, move lists, PGN exports, and themed icon packs.</p>
+      <p class="section-lead" data-i18n="cls.lead">All 12 move classifications supported across evaluation graphs, move lists, PGN exports, and themed icon packs.</p>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>Classification</th>
-              <th>Symbol</th>
-              <th>Criteria</th>
-              <th>Description</th>
+              <th data-i18n="cls.th_class">Classification</th>
+              <th data-i18n="cls.th_symbol">Symbol</th>
+              <th data-i18n="cls.th_criteria">Criteria</th>
+              <th data-i18n="cls.th_desc">Description</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td class="badge-cell"><img src="https://raw.githubusercontent.com/Flopper1-1/chess-analyzer/master/assets/icons/brilliant.png" alt="Brilliant move badge (!!)" width="28" height="28" />Brilliant</td>
+              <td class="badge-cell"><img src="https://raw.githubusercontent.com/Flopper1-1/chess-analyzer/master/assets/icons/brilliant.png" alt="Brilliant move badge (!!)" width="28" height="28" /><span data-i18n="anno.!!">Brilliant</span></td>
               <td><code>!!</code></td>
-              <td>Sound sacrifice</td>
-              <td>Sound piece sacrifice or tactical underpromotion leading to a strong or decisive position.</td>
+              <td data-i18n="cls.bril_crit">Sound sacrifice</td>
+              <td data-i18n="cls.bril_desc">Sound piece sacrifice or tactical underpromotion leading to a strong or decisive position.</td>
             </tr>
             <tr>
-              <td class="badge-cell"><img src="https://raw.githubusercontent.com/Flopper1-1/chess-analyzer/master/assets/icons/great_find.png" alt="Great move badge (!)" width="28" height="28" />Great</td>
+              <td class="badge-cell"><img src="https://raw.githubusercontent.com/Flopper1-1/chess-analyzer/master/assets/icons/great_find.png" alt="Great move badge (!)" width="28" height="28" /><span data-i18n="anno.!">Great</span></td>
               <td><code>!</code></td>
-              <td>Critical best move</td>
-              <td>The only strong move in a sharp position or a game-turning defensive save.</td>
+              <td data-i18n="cls.great_crit">Critical best move</td>
+              <td data-i18n="cls.great_desc">The only strong move in a sharp position or a game-turning defensive save.</td>
             </tr>
             <tr>
-              <td class="badge-cell"><img src="https://raw.githubusercontent.com/Flopper1-1/chess-analyzer/master/assets/icons/tricky.png" alt="Tricky move badge (!?)" width="28" height="28" />Tricky</td>
+              <td class="badge-cell"><img src="https://raw.githubusercontent.com/Flopper1-1/chess-analyzer/master/assets/icons/tricky.png" alt="Tricky move badge (!?)" width="28" height="28" /><span data-i18n="anno.!?">Tricky</span></td>
               <td><code>!?</code></td>
-              <td>Practical threat</td>
-              <td>Good move or Inaccuracy that poses tough checkmate, sacrifice, fork, or trap problems for the opponent.</td>
+              <td data-i18n="cls.tricky_crit">Practical threat</td>
+              <td data-i18n="cls.tricky_desc">Good move or Inaccuracy that poses tough checkmate, sacrifice, fork, or trap problems for the opponent.</td>
             </tr>
             <tr>
-              <td class="badge-cell"><img src="https://raw.githubusercontent.com/Flopper1-1/chess-analyzer/master/assets/icons/book.png" alt="Book move badge (/)" width="28" height="28" />Book</td>
+              <td class="badge-cell"><img src="https://raw.githubusercontent.com/Flopper1-1/chess-analyzer/master/assets/icons/book.png" alt="Book move badge (/)" width="28" height="28" /><span data-i18n="anno./">Book</span></td>
               <td><code>/</code></td>
-              <td>Opening theory</td>
-              <td>Established opening sequence matched in the Lichess ECO opening encyclopedia (including transpositions).</td>
+              <td data-i18n="cls.book_crit">Opening theory</td>
+              <td data-i18n="cls.book_desc">Established opening sequence matched in the Lichess ECO opening encyclopedia (including transpositions).</td>
             </tr>
             <tr>
-              <td class="badge-cell"><img src="https://raw.githubusercontent.com/Flopper1-1/chess-analyzer/master/assets/icons/best.png" alt="Best move badge" width="28" height="28" />Best</td>
+              <td class="badge-cell"><img src="https://raw.githubusercontent.com/Flopper1-1/chess-analyzer/master/assets/icons/best.png" alt="Best move badge" width="28" height="28" /><span data-i18n="anno.+++">Best</span></td>
               <td><code>★</code></td>
-              <td>Top engine choice</td>
-              <td>Strongest move calculated by Stockfish 19 MultiPV.</td>
+              <td data-i18n="cls.best_crit">Top engine choice</td>
+              <td data-i18n="cls.best_desc">Strongest move calculated by Stockfish 19 MultiPV.</td>
             </tr>
             <tr>
-              <td class="badge-cell"><img src="https://raw.githubusercontent.com/Flopper1-1/chess-analyzer/master/assets/icons/excellent.png" alt="Excellent move badge" width="28" height="28" />Excellent</td>
+              <td class="badge-cell"><img src="https://raw.githubusercontent.com/Flopper1-1/chess-analyzer/master/assets/icons/excellent.png" alt="Excellent move badge" width="28" height="28" /><span data-i18n="anno.++">Excellent</span></td>
               <td><code>👍</code></td>
-              <td>Loss ≤ 2%</td>
-              <td>Highly accurate continuation keeping virtually full expected points.</td>
+              <td data-i18n="cls.exc_crit">Loss ≤ 2%</td>
+              <td data-i18n="cls.exc_desc">Highly accurate continuation keeping virtually full expected points.</td>
             </tr>
             <tr>
-              <td class="badge-cell"><img src="https://raw.githubusercontent.com/Flopper1-1/chess-analyzer/master/assets/icons/good.png" alt="Good move badge" width="28" height="28" />Good</td>
+              <td class="badge-cell"><img src="https://raw.githubusercontent.com/Flopper1-1/chess-analyzer/master/assets/icons/good.png" alt="Good move badge" width="28" height="28" /><span data-i18n="anno.+">Good</span></td>
               <td><code>✓</code></td>
-              <td>Loss 2–5%</td>
-              <td>Playable move that maintains a solid structure.</td>
+              <td data-i18n="cls.good_crit">Loss 2–5%</td>
+              <td data-i18n="cls.good_desc">Playable move that maintains a solid structure.</td>
             </tr>
             <tr>
-              <td class="badge-cell"><img src="https://raw.githubusercontent.com/Flopper1-1/chess-analyzer/master/assets/icons/inaccuracy.png" alt="Inaccuracy move badge (?!)" width="28" height="28" />Inaccuracy</td>
+              <td class="badge-cell"><img src="https://raw.githubusercontent.com/Flopper1-1/chess-analyzer/master/assets/icons/inaccuracy.png" alt="Inaccuracy move badge (?!)" width="28" height="28" /><span data-i18n="anno.?!">Inaccuracy</span></td>
               <td><code>?!</code></td>
-              <td>Loss 5–10%</td>
-              <td>Slightly loose move conceding part of an advantage.</td>
+              <td data-i18n="cls.inacc_crit">Loss 5–10%</td>
+              <td data-i18n="cls.inacc_desc">Slightly loose move conceding part of an advantage.</td>
             </tr>
             <tr>
-              <td class="badge-cell"><img src="https://raw.githubusercontent.com/Flopper1-1/chess-analyzer/master/assets/icons/mistake.png" alt="Mistake move badge (?)" width="28" height="28" />Mistake</td>
+              <td class="badge-cell"><img src="https://raw.githubusercontent.com/Flopper1-1/chess-analyzer/master/assets/icons/mistake.png" alt="Mistake move badge (?)" width="28" height="28" /><span data-i18n="anno.?">Mistake</span></td>
               <td><code>?</code></td>
-              <td>Loss 10–20%</td>
-              <td>Tactical or positional concession significantly hurting the evaluation.</td>
+              <td data-i18n="cls.mist_crit">Loss 10–20%</td>
+              <td data-i18n="cls.mist_desc">Tactical or positional concession significantly hurting the evaluation.</td>
             </tr>
             <tr>
-              <td class="badge-cell"><img src="https://raw.githubusercontent.com/Flopper1-1/chess-analyzer/master/assets/icons/incorrect.png" alt="Miss move badge" width="28" height="28" />Miss</td>
+              <td class="badge-cell"><img src="https://raw.githubusercontent.com/Flopper1-1/chess-analyzer/master/assets/icons/incorrect.png" alt="Miss move badge" width="28" height="28" /><span data-i18n="anno.miss">Miss</span></td>
               <td><code>✗</code></td>
-              <td>Missed win/tactic</td>
-              <td>Overlooked a clear winning tactical shot or forced conversion after an opponent's error.</td>
+              <td data-i18n="cls.miss_crit">Missed win/tactic</td>
+              <td data-i18n="cls.miss_desc">Overlooked a clear winning tactical shot or forced conversion after an opponent's error.</td>
             </tr>
             <tr>
-              <td class="badge-cell"><img src="https://raw.githubusercontent.com/Flopper1-1/chess-analyzer/master/assets/icons/blunder.png" alt="Blunder move badge (??)" width="28" height="28" />Blunder</td>
+              <td class="badge-cell"><img src="https://raw.githubusercontent.com/Flopper1-1/chess-analyzer/master/assets/icons/blunder.png" alt="Blunder move badge (??)" width="28" height="28" /><span data-i18n="anno.??">Blunder</span></td>
               <td><code>??</code></td>
-              <td>Loss &gt; 20%</td>
-              <td>Severe mistake losing decisive material or allowing forced checkmate.</td>
+              <td data-i18n="cls.blun_crit">Loss &gt; 20%</td>
+              <td data-i18n="cls.blun_desc">Severe mistake losing decisive material or allowing forced checkmate.</td>
             </tr>
             <tr>
-              <td class="badge-cell"><img src="https://raw.githubusercontent.com/Flopper1-1/chess-analyzer/master/assets/icons/forced.png" alt="Forced move badge" width="28" height="28" />Forced</td>
+              <td class="badge-cell"><img src="https://raw.githubusercontent.com/Flopper1-1/chess-analyzer/master/assets/icons/forced.png" alt="Forced move badge" width="28" height="28" /><span data-i18n="anno.forced">Forced</span></td>
               <td><code>→</code></td>
-              <td>1 legal move</td>
-              <td>Only legal reply available on the board.</td>
+              <td data-i18n="cls.forc_crit">1 legal move</td>
+              <td data-i18n="cls.forc_desc">Only legal reply available on the board.</td>
             </tr>
           </tbody>
         </table>
@@ -519,35 +520,35 @@
       <h2 data-i18n="faq.heading">Frequently Asked Questions</h2>
       <div class="faq-list">
         <details open>
-          <summary>Is Holly's Chess Analyzer completely free and offline?</summary>
-          <p>Yes. Holly's Chess Analyzer is open source (GPLv3) with no subscriptions, paywalls, or move limits. Stockfish 19 is bundled inside the Windows executable so game reviews run 100% locally offline.</p>
+          <summary data-i18n="faq.q1">Is Holly's Chess Analyzer completely free and offline?</summary>
+          <p data-i18n="faq.a1">Yes. Holly's Chess Analyzer is open source (GPLv3) with no subscriptions, paywalls, or move limits. Stockfish 19 is bundled inside the Windows executable so game reviews run 100% locally offline.</p>
         </details>
         <details>
-          <summary>What files and formats can I import and export?</summary>
-          <p>You can open <code>.pgn</code> files, paste PGN games or FEN positions directly from your clipboard, inspect ECO opening theory, and export fully annotated PGN files with standard NAGs, <code>[%eval]</code> tags, and best-alternative comments.</p>
+          <summary data-i18n="faq.q2">What files and formats can I import and export?</summary>
+          <p data-i18n="faq.a2">You can open .pgn files, paste PGN games or FEN positions directly from your clipboard, inspect ECO opening theory, and export fully annotated PGN files with standard NAGs, [%eval] tags, and best-alternative comments.</p>
         </details>
         <details>
-          <summary>How do Brilliant (!!), Great (!), and Tricky (!?) move classifications work?</summary>
-          <p>Holly's Chess Analyzer uses a rating-aware expected-points classification engine. <strong>Brilliant (!!)</strong> highlights sound piece sacrifices and tactical underpromotions; <strong>Great (!)</strong> highlights critical best moves or lone winning resources; <strong>Tricky (!?)</strong> highlights practical tactical threats (mate threats, sacrifices, forks, or traps) in Good or Inaccuracy ranges that put the opponent under pressure.</p>
+          <summary data-i18n="faq.q3">How do Brilliant (!!), Great (!), and Tricky (!?) move classifications work?</summary>
+          <p data-i18n="faq.a3">Holly's Chess Analyzer uses a rating-aware expected-points classification engine. Brilliant (!!) highlights sound piece sacrifices and tactical underpromotions; Great (!) highlights critical best moves or lone winning resources; Tricky (!?) highlights practical tactical threats (mate threats, sacrifices, forks, or traps) in Good or Inaccuracy ranges that put the opponent under pressure.</p>
         </details>
         <details>
-          <summary>Can I track my Brilliant and Tricky moves across saved games?</summary>
-          <p>Yes. Games saved to the built-in SQLite Library reopen instantly without re-running Stockfish and include dedicated <strong>Brilliant Moves (!!)</strong> and <strong>Tricky Moves (!?)</strong> breakdown panels, icon badges, and sorting from Yours → Opponent.</p>
+          <summary data-i18n="faq.q4">Can I track my Brilliant and Tricky moves across saved games?</summary>
+          <p data-i18n="faq.a4">Yes. Games saved to the built-in SQLite Library reopen instantly without re-running Stockfish and include dedicated Brilliant Moves (!!) and Tricky Moves (!?) breakdown panels, icon badges, and sorting from Yours → Opponent.</p>
         </details>
         <details>
-          <summary>Which languages are supported?</summary>
-          <p>The interface and natural-language move explanations are translated across 16 languages: English, Russian, French, Spanish, German, Portuguese, Italian, Polish, Dutch, Turkish, Ukrainian, Chinese, Japanese, Korean, Hindi, and Arabic.</p>
+          <summary data-i18n="faq.q5">Which languages are supported?</summary>
+          <p data-i18n="faq.a5">The interface and natural-language move explanations are translated across 16 languages: English, Russian, French, Spanish, German, Portuguese, Italian, Polish, Dutch, Turkish, Ukrainian, Chinese, Japanese, Korean, Hindi, and Arabic.</p>
         </details>
       </div>
     </section>
 
     <footer>
-      <div>Holly's Chess Analyzer · Licensed under GPLv3</div>
+      <div data-i18n="foot.license">Holly's Chess Analyzer · Licensed under GPLv3</div>
       <div>
-        <a href="https://github.com/Flopper1-1/chess-analyzer">GitHub Repository</a> ·
-        <a href="https://github.com/Flopper1-1/chess-analyzer/releases">Releases</a> ·
-        <a href="https://github.com/Flopper1-1/chess-analyzer/issues">Issues</a> ·
-        <a href="https://forms.gle/NyNHs2tAn8jYpRP76">Compatibility Form</a>
+        <a href="https://github.com/Flopper1-1/chess-analyzer" data-i18n="foot.repo">GitHub Repository</a> ·
+        <a href="https://github.com/Flopper1-1/chess-analyzer/releases" data-i18n="foot.releases">Releases</a> ·
+        <a href="https://github.com/Flopper1-1/chess-analyzer/issues" target="_blank" rel="noopener" data-i18n="nav.report_bug">Report a Bug</a> ·
+        <a href="https://forms.gle/NyNHs2tAn8jYpRP76" data-i18n="foot.compat">Compatibility Form</a>
       </div>
     </footer>
   </main>

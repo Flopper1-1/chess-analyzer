@@ -16,7 +16,7 @@
     <!-- Top Toolbar -->
     <header class="topbar">
       <div class="topbar-brand">
-        <a href="./index.html" class="brand-link" title="Back to Holly's Chess Analyzer Home">
+        <a href="./index.html" class="brand-link" title="Back to Holly's Chess Analyzer Home" data-i18n-title="brand.home_tip">
           <img src="./web/icon.png" alt="Holly's Chess Analyzer" class="brand-icon" />
           <span class="brand-title">Holly's Chess Analyzer</span>
         </a>
@@ -25,8 +25,9 @@
       <nav class="topbar-actions" aria-label="Primary actions">
         <button class="tb-btn" id="btnFile" type="button" data-i18n="tb.file">File</button>
         <button class="tb-btn" id="btnLibrary" type="button" data-i18n="tb.library">Library</button>
-        <button class="tb-btn" id="btnSave" type="button" title="Save to Library (Shift-click skips rename prompt)" data-i18n="tb.save">Save Game</button>
+        <button class="tb-btn" id="btnSave" type="button" title="Save to Library (Shift-click skips rename prompt)" data-i18n-title="tb.save_tip" data-i18n="tb.save">Save Game</button>
         <button class="tb-btn" id="btnSettings" type="button" data-i18n="tb.settings">Settings</button>
+        <a class="tb-btn" id="btnReportBug" href="https://github.com/Flopper1-1/chess-analyzer/issues" target="_blank" rel="noopener" data-i18n="tb.report_bug">Report a Bug</a>
         <select id="langSelect" class="lang-select" aria-label="Language"></select>
       </nav>
     </header>
@@ -65,28 +66,28 @@
         <!-- Navigation & Analyze Bar -->
         <div class="nav-controls">
           <div class="nav-btns">
-            <button class="icon-btn" id="btnFirst" type="button" title="First move (Home)">|&lt;</button>
-            <button class="icon-btn" id="btnPrev" type="button" title="Previous move (Left Arrow)">&lt;</button>
-            <button class="icon-btn" id="btnNext" type="button" title="Next move (Right Arrow)">&gt;</button>
-            <button class="icon-btn" id="btnLast" type="button" title="Last move (End)">&gt;|</button>
-            <button class="icon-btn" id="btnFlip" type="button" title="Flip board (F)" data-i18n="btn.flip">Flip</button>
+            <button class="icon-btn" id="btnFirst" type="button" title="First move (Home)" data-i18n-title="nav.first_tip">|&lt;</button>
+            <button class="icon-btn" id="btnPrev" type="button" title="Previous move (Left Arrow)" data-i18n-title="nav.prev_tip">&lt;</button>
+            <button class="icon-btn" id="btnNext" type="button" title="Next move (Right Arrow)" data-i18n-title="nav.next_tip">&gt;</button>
+            <button class="icon-btn" id="btnLast" type="button" title="Last move (End)" data-i18n-title="nav.last_tip">&gt;|</button>
+            <button class="icon-btn" id="btnFlip" type="button" title="Flip board (F)" data-i18n-title="nav.flip_tip" data-i18n="btn.flip">Flip</button>
           </div>
           <button class="primary-btn analyze-btn" id="btnAnalyze" type="button" data-i18n="btn.analyze">Analyze Game</button>
         </div>
 
         <div class="progress-wrap hidden" id="progressWrap">
           <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
-          <span class="progress-label" id="progressLabel">Analyzing...</span>
+          <span class="progress-label" id="progressLabel" data-i18n="prog.analyzing">Analyzing...</span>
         </div>
       </section>
 
       <!-- Right: Alternate Line Banner, Coach Explanation, Moves, Summary & Graph -->
       <aside class="side-column" aria-label="Analysis and move list">
         <div class="alt-banner hidden" id="altBanner">
-          <span id="altBannerText">Exploring alternate move</span>
+          <span id="altBannerText" data-i18n="alt.exploring">Exploring alternate move</span>
           <div class="alt-banner-actions">
-            <button class="mini-btn" id="btnEvalAlt" type="button">Eval Position</button>
-            <button class="mini-btn" id="btnExitAlt" type="button">Back to Game</button>
+            <button class="mini-btn" id="btnEvalAlt" type="button" data-i18n="btn.eval_pos">Eval Position</button>
+            <button class="mini-btn" id="btnExitAlt" type="button" data-i18n="btn.back_game">Back to Game</button>
           </div>
         </div>
 
@@ -121,8 +122,8 @@
               <thead>
                 <tr>
                   <th>#</th>
-                  <th>White</th>
-                  <th>Black</th>
+                  <th data-i18n="side.white">White</th>
+                  <th data-i18n="side.black">Black</th>
                 </tr>
               </thead>
               <tbody id="movesBody"></tbody>
@@ -171,7 +172,7 @@
           <button class="mini-btn" id="btnLoadSample" type="button" data-i18n="file.load_sample">Load Tricky Move Example</button>
           <button class="mini-btn" id="btnBlankBoard" type="button" data-i18n="file.blank_board">New Blank Board</button>
         </div>
-        <textarea id="inputPgnText" class="pgn-textarea" rows="8" placeholder="Paste PGN movetext or a FEN position string here..."></textarea>
+        <textarea id="inputPgnText" class="pgn-textarea" rows="8" data-i18n-ph="file.pgn_ph" placeholder="Paste PGN movetext or a FEN position string here..."></textarea>
         <div class="export-row">
           <button class="mini-btn" id="btnCopyPgn" type="button" data-i18n="file.copy_pgn">Copy PGN</button>
           <button class="mini-btn" id="btnCopyFen" type="button" data-i18n="file.copy_fen">Copy FEN</button>
@@ -201,11 +202,11 @@
           <input type="search" id="libSearch" class="lib-input" data-i18n-ph="lib.search_ph" placeholder="Search player, opening, or title..." />
           <label class="chk-inline"><input type="checkbox" id="libFavOnly" /> <span data-i18n="lib.fav_only">Favorites ★</span></label>
           <select id="libSort" class="lib-select">
-            <option value="recent">Recent</option>
-            <option value="tricky_yours_to_opp">Tricky (Yours → Opponent)</option>
-            <option value="most_tricky">Most Tricky</option>
-            <option value="most_brilliant">Most Brilliant (!!)</option>
-            <option value="opponent_brilliant">Opponent Brilliant (!!)</option>
+            <option value="recent" data-i18n="lib.sort_recent">Recent</option>
+            <option value="tricky_yours_to_opp" data-i18n="lib.sort_tricky_yto">Tricky (Yours → Opponent)</option>
+            <option value="most_tricky" data-i18n="lib.sort_most_tricky">Most Tricky</option>
+            <option value="most_brilliant" data-i18n="lib.sort_most_bril">Most Brilliant (!!)</option>
+            <option value="opponent_brilliant" data-i18n="lib.sort_opp_bril">Opponent Brilliant (!!)</option>
           </select>
         </div>
 
@@ -245,7 +246,7 @@
       <div class="modal-body settings-form">
         <label class="set-row">
           <span data-i18n="set.player_name">Your Player Name (matches White/Black headers)</span>
-          <input type="text" id="setPlayerName" class="lib-input" placeholder="e.g. Flopper1" />
+          <input type="text" id="setPlayerName" class="lib-input" data-i18n-ph="set.player_ph" placeholder="e.g. Flopper1" />
         </label>
         <label class="set-row">
           <span><span data-i18n="set.depth">Engine Search Depth</span> (<strong id="setDepthVal">12</strong>)</span>
@@ -264,15 +265,15 @@
         <label class="set-row">
           <span data-i18n="set.eval_formula">Evaluation Bar Formula</span>
           <select id="setEvalFormula" class="lib-select">
-            <option value="improved">Improved Calibrated Eval</option>
-            <option value="win_prob">Classic Win Probability</option>
+            <option value="improved" data-i18n="set.eval_improved">Improved Calibrated Eval</option>
+            <option value="win_prob" data-i18n="set.eval_winprob">Classic Win Probability</option>
           </select>
         </label>
         <label class="set-row">
           <span data-i18n="set.anno_system">Classification System</span>
           <select id="setAnnoSystem" class="lib-select">
-            <option value="modern">Modern Context-Aware</option>
-            <option value="legacy">Legacy Thresholds</option>
+            <option value="modern" data-i18n="set.anno_modern">Modern Context-Aware</option>
+            <option value="legacy" data-i18n="set.anno_legacy">Legacy Thresholds</option>
           </select>
         </label>
         <label class="chk-inline">

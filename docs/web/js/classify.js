@@ -1,4 +1,5 @@
 import { Chess } from '../vendor/chess.js';
+import { trWeb } from './web_i18n.js';
 
 export const PIECE_VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 export const BRILLIANT_CATEGORIES = ['queen', 'rook', 'bishop', 'knight', 'underpromotion'];
@@ -667,77 +668,87 @@ export function explainMove({ fenBefore, uci, san, symbol, bestSan, afterPvSan =
     bAfter = new Chess(fenBefore);
     bAfter.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci.length > 4 ? uci[4] : undefined });
   } catch {
-    return `${san} played.`;
+    return trWeb('exp.played', { san });
   }
-  if (bAfter.isCheckmate()) return `${san} delivers checkmate! Game over.`;
-  if (bAfter.isStalemate()) return `${san} ends the game in stalemate — half a point saved by a draw.`;
-  if (bAfter.isThreefoldRepetition()) return `${san} forces a threefold repetition draw.`;
-  if (bAfter.isInsufficientMaterial()) return `${san} leaves insufficient mating material — a forced draw.`;
-  if (bAfter.isDraw()) return `${san} reaches a drawn position.`;
-  if (symbol === '/') return `${san} follows established opening theory${openingName ? ` (${openingName})` : ''}.`;
-  if (symbol === 'forced') return `${san} is the only legal move available in this position.`;
+  if (bAfter.isCheckmate()) return trWeb('exp.checkmate', { san });
+  if (bAfter.isStalemate()) return trWeb('exp.stalemate', { san });
+  if (bAfter.isThreefoldRepetition()) return trWeb('exp.threefold', { san });
+  if (bAfter.isInsufficientMaterial()) return trWeb('exp.insufficient', { san });
+  if (bAfter.isDraw()) return trWeb('exp.draw', { san });
+  if (symbol === '/') {
+    return openingName
+      ? trWeb('exp.book_named', { san, opening: openingName })
+      : trWeb('exp.book', { san });
+  }
+  if (symbol === 'forced') return trWeb('exp.forced', { san });
 
   const mover = bAfter.turn() === 'w' ? 'b' : 'w';
-  const oppLabel = mover === 'w' ? 'Black' : 'White';
+  const oppLabel = trWeb(mover === 'w' ? 'side.black' : 'side.white');
   const forks = findForkTargets(bAfter, uci.slice(2, 4), mover);
   const hanging = findHangingCaptures(bAfter, mover);
 
   if (symbol === '!!') {
     return pickVariant(uci + ply, [
-      `${san} is a Brilliant sacrifice that breaks the position wide open and creates decisive tactical threats.`,
-      `Great find! ${san} bravely gives up material while seizing control of the initiative.`,
+      trWeb('exp.brilliant_1', { san }),
+      trWeb('exp.brilliant_2', { san }),
     ]);
   }
   if (symbol === '!') {
     return pickVariant(uci + ply, [
-      `${san} is a Great move — the critical precision move that holds the balance or punishes an error.`,
-      `Sharp! ${san} is the only move that keeps full control of this tense position.`,
+      trWeb('exp.great_1', { san }),
+      trWeb('exp.great_2', { san }),
     ]);
   }
   if (symbol === '!?') {
     const why =
       trickyType === 'mate_threat'
-        ? `creates an immediate mating threat${trickyThreat ? ` (${trickyThreat})` : ''}`
+        ? (trickyThreat ? trWeb('exp.tricky_mate_sq', { threat: trickyThreat }) : trWeb('exp.tricky_mate'))
         : trickyType === 'sacrifice'
-          ? 'offers risky bait that is tough for a human opponent to refute cleanly'
+          ? trWeb('exp.tricky_sac')
           : trickyType === 'fork'
-            ? 'sets a sneaky double-attack trap if your opponent gets greedy'
-            : 'creates immediate practical danger that demands exact defense';
-    return `${san} is a Tricky move (!?) — not the engine's top pick, yet it ${why}.${bestSan && bestSan !== san ? ` Engine top line: ${bestSan}.` : ''}`;
+            ? trWeb('exp.tricky_fork')
+            : trWeb('exp.tricky_default');
+    const topNote = bestSan && bestSan !== san ? trWeb('exp.tricky_top', { best: bestSan }) : '';
+    return trWeb('exp.tricky', { san, why, top: topNote });
   }
   if (symbol === '+++' || symbol === '++' || symbol === '+') {
-    const motif = forks.length >= 2 ? ` Notice how it forks ${forks.join(' and ')}!` : bAfter.inCheck() ? ' It lands with check, keeping the initiative.' : '';
+    const motif = forks.length >= 2
+      ? trWeb('exp.motif_fork', { targets: forks.join(' / ') })
+      : bAfter.inCheck()
+        ? trWeb('exp.motif_check')
+        : '';
     if (symbol === '+++') {
       return pickVariant(uci + ply, [
-        `${san} is the top engine choice here.${motif}`,
-        `Accurate play — ${san} keeps maximum pressure on ${oppLabel}.${motif}`,
-        `Best move! ${san} maximizes your piece activity and control.${motif}`,
+        trWeb('exp.best_1', { san, motif }),
+        trWeb('exp.best_2', { san, opp: oppLabel, motif }),
+        trWeb('exp.best_3', { san, motif }),
       ]);
     }
     if (symbol === '++') {
       return pickVariant(uci + ply, [
-        `${san} is an excellent practical move.${motif}`,
-        `Strong continuation with ${san}, right near the top engine line.${motif}`,
+        trWeb('exp.excellent_1', { san, motif }),
+        trWeb('exp.excellent_2', { san, motif }),
       ]);
     }
+    const sharper = bestSan && bestSan !== san ? trWeb('exp.good_sharper', { best: bestSan }) : '';
     return pickVariant(uci + ply, [
-      `${san} is a solid move keeping your position healthy.${bestSan && bestSan !== san ? ` (${bestSan} was slightly sharper.)` : ''}`,
-      `${san} works well here, though ${bestSan || 'another continuation'} offered a slight edge.`,
+      trWeb('exp.good_1', { san, sharper }),
+      trWeb('exp.good_2', { san, alt: bestSan || trWeb('exp.another_cont') }),
     ]);
   }
 
-  const refStr = afterPvSan && afterPvSan.length ? ` Watch out for ${afterPvSan.slice(0, 3).join(' ')}.` : '';
-  const hangStr = hanging.length ? ` Leaves a piece vulnerable on ${hanging[0].to}.` : '';
-  const bestNote = bestSan && bestSan !== san ? ` Best was ${bestSan}.` : '';
+  const refStr = afterPvSan && afterPvSan.length ? trWeb('exp.refutation', { pv: afterPvSan.slice(0, 3).join(' ') }) : '';
+  const hangStr = hanging.length ? trWeb('exp.hanging', { sq: hanging[0].to }) : '';
+  const bestNote = bestSan && bestSan !== san ? trWeb('exp.best_was', { best: bestSan }) : '';
 
-  if (symbol === 'miss') return `${san} misses a clear winning opportunity.${bestNote}${hangStr}`;
+  if (symbol === 'miss') return trWeb('exp.miss', { san, best: bestNote, hang: hangStr });
   if (symbol === '?!') {
     return pickVariant(uci + ply, [
-      `${san} is an inaccuracy that lets some advantage slip.${hangStr}${bestNote}`,
-      `Careful — ${san} gives ${oppLabel} unnecessary counterplay.${bestNote}`,
+      trWeb('exp.inacc_1', { san, hang: hangStr, best: bestNote }),
+      trWeb('exp.inacc_2', { san, opp: oppLabel, best: bestNote }),
     ]);
   }
-  if (symbol === '?') return `${san} is a mistake that worsens your position.${hangStr}${refStr}${bestNote}`;
-  if (symbol === '??') return `${san} is a blunder!${hangStr}${refStr}${bestNote}`;
-  return `${san} was played.${bestNote}`;
+  if (symbol === '?') return trWeb('exp.mistake', { san, hang: hangStr, ref: refStr, best: bestNote });
+  if (symbol === '??') return trWeb('exp.blunder', { san, hang: hangStr, ref: refStr, best: bestNote });
+  return trWeb('exp.played_best', { san, best: bestNote });
 }

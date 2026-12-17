@@ -271,7 +271,7 @@ function resetToBlankBoard() {
   state.cur = 0;
   clearSelection(false);
   renderAll();
-  showToast('Board reset to empty starting position');
+  showToast(trWeb('toast.reset_board'));
 }
 
 function currentBoardAndMove() {
@@ -398,7 +398,7 @@ function applyPlayedMove(mv) {
     evalText: '',
     symbol: '',
     bestSan: '',
-    explanation: `Alternate move ${mr.san} played. Tap Eval Position to evaluate with Stockfish 19.`,
+    explanation: trWeb('alt.played_hint', { san: mr.san }),
   });
   state.altCur = state.altSteps.length;
   clearSelection(false);
@@ -671,7 +671,9 @@ function renderEvalAndCoach() {
   const acc = summarizeAccuracy(state.moves);
   const fillBar = (prefix, col) => {
     const isW = col === 'w';
-    el(`${prefix}PlayerName`).textContent = isW ? state.headers.White || 'White' : state.headers.Black || 'Black';
+    const rawName = isW ? state.headers.White : state.headers.Black;
+    const isGeneric = !rawName || rawName === (isW ? 'White' : 'Black');
+    el(`${prefix}PlayerName`).textContent = isGeneric ? trWeb(isW ? 'side.white' : 'side.black') : rawName;
     const elo = isW ? state.headers.WhiteElo : state.headers.BlackElo;
     el(`${prefix}PlayerElo`).textContent = elo ? `(${elo})` : '';
     const sideAcc = acc[col].overall;
@@ -686,7 +688,7 @@ function renderEvalAndCoach() {
   const altBan = el('altBanner');
   if (state.altMode) {
     altBan.classList.remove('hidden');
-    el('altBannerText').textContent = `Alternate Line (${state.altCur}/${state.altSteps.length})`;
+    el('altBannerText').textContent = trWeb('alt.line_count', { cur: state.altCur, total: state.altSteps.length });
   } else {
     altBan.classList.add('hidden');
   }
@@ -704,14 +706,14 @@ function renderEvalAndCoach() {
   if (state.altMode && altStep) {
     coachIcon.classList.add('hidden');
     coachSan.textContent = altStep.san;
-    coachClassPill.textContent = 'Alternate';
+    coachClassPill.textContent = trWeb('alt.label');
     coachClassPill.style.background = '#7a66f4';
     coachEvalPill.textContent = altStep.evalText || '—';
-    coachOpening.textContent = `Branched from ply ${state.altAnchor}`;
+    coachOpening.textContent = trWeb('alt.branched', { ply: state.altAnchor });
     coachBody.textContent = altStep.explanation;
     coachCard.style.borderLeftColor = '#7a66f4';
     if (altStep.bestSan) {
-      coachBest.textContent = `Engine best in this line: ${altStep.bestSan}`;
+      coachBest.textContent = trWeb('alt.engine_best', { san: altStep.bestSan });
       coachBest.classList.remove('hidden');
     } else {
       coachBest.classList.add('hidden');
@@ -721,14 +723,14 @@ function renderEvalAndCoach() {
 
   if (state.cur === 0 || !moveRec) {
     coachIcon.classList.add('hidden');
-    coachSan.textContent = 'Start Position';
-    coachClassPill.textContent = state.moves.length ? `${state.moves.length} plies loaded` : 'Blank Board';
+    coachSan.textContent = trWeb('coach.start');
+    coachClassPill.textContent = state.moves.length ? trWeb('coach.plies_loaded', { n: state.moves.length }) : trWeb('coach.blank_board');
     coachClassPill.style.background = '#2a3142';
     coachEvalPill.textContent = '0.0';
-    coachOpening.textContent = state.headers.Event || 'Ready for Stockfish 19 review';
-    coachBody.innerHTML = state.moves.length
-      ? 'Step through moves with the arrows below or tap <strong>Analyze Game</strong> for full annotations and accuracy.'
-      : 'Tap <strong>File</strong> to paste a PGN/FEN, load the Tricky Move example, or play moves directly on the board.';
+    coachOpening.textContent = state.headers.Event || trWeb('coach.ready_event');
+    coachBody.textContent = state.moves.length
+      ? trWeb('coach.step_hint')
+      : trWeb('coach.empty_hint');
     coachBest.classList.add('hidden');
     coachCard.style.borderLeftColor = '#26c6da';
     return;
@@ -744,7 +746,7 @@ function renderEvalAndCoach() {
     coachCard.style.borderLeftColor = info.color;
   } else {
     coachIcon.classList.add('hidden');
-    coachClassPill.textContent = 'Unanalyzed';
+    coachClassPill.textContent = trWeb('coach.unanalyzed');
     coachClassPill.style.background = '#2a3142';
     coachCard.style.borderLeftColor = '#2a3142';
   }
@@ -764,15 +766,16 @@ function renderEvalAndCoach() {
       bestUci: moveRec.bestUci,
       afterPvSan: moveRec.afterPvSan,
       trickyType: moveRec.trickyType,
+      trickyThreat: moveRec.trickyThreat || '',
       ply: moveRec.ply,
       openingName: moveRec.openingName,
     });
   } else {
-    coachBody.textContent = 'Move not analyzed yet. Tap Analyze Game to evaluate with Stockfish 19.';
+    coachBody.textContent = trWeb('coach.not_analyzed_body');
   }
 
   if (moveRec.bestSan && moveRec.bestSan !== moveRec.san && !moveRec.book && moveRec.analysed) {
-    coachBest.textContent = `Best alternative: ${moveRec.bestSan}`;
+    coachBest.textContent = trWeb('coach.best_alt', { san: moveRec.bestSan });
     coachBest.classList.remove('hidden');
   } else {
     coachBest.classList.add('hidden');
@@ -815,8 +818,15 @@ function renderMovesTable() {
     tbody.appendChild(tr);
   }
   const activeBtn = tbody.querySelector('.move-cell-btn.active');
-  if (activeBtn) {
-    activeBtn.scrollIntoView({ block: 'nearest' });
+  const wrap = tbody.closest('.moves-table-wrap');
+  if (activeBtn && wrap && wrap.scrollHeight > wrap.clientHeight) {
+    const btnRect = activeBtn.getBoundingClientRect();
+    const wrapRect = wrap.getBoundingClientRect();
+    if (btnRect.top < wrapRect.top) {
+      wrap.scrollTop -= (wrapRect.top - btnRect.top) + 4;
+    } else if (btnRect.bottom > wrapRect.bottom) {
+      wrap.scrollTop += (btnRect.bottom - wrapRect.bottom) + 4;
+    }
   }
 }
 
@@ -824,8 +834,8 @@ function renderSummaryAndGraph() {
   const acc = summarizeAccuracy(state.moves);
   el('sumWhiteAcc').textContent = acc.w.overall != null ? `${acc.w.overall.toFixed(1)}%` : '—';
   el('sumBlackAcc').textContent = acc.b.overall != null ? `${acc.b.overall.toFixed(1)}%` : '—';
-  el('sumWhiteRat').textContent = `Est. Rating: ${acc.w.rating ?? '—'}`;
-  el('sumBlackRat').textContent = `Est. Rating: ${acc.b.rating ?? '—'}`;
+  el('sumWhiteRat').textContent = trWeb('sum.est_rating', { val: acc.w.rating ?? '—' });
+  el('sumBlackRat').textContent = trWeb('sum.est_rating', { val: acc.b.rating ?? '—' });
 
   // Evaluation Graph SVG
   const svg = el('evalGraph');
@@ -978,7 +988,7 @@ async function analyzeGame() {
     return;
   }
   if (!state.moves.length) {
-    showToast('Load a PGN or play moves on the board first');
+    showToast(trWeb('toast.load_first'));
     return;
   }
 
@@ -986,7 +996,7 @@ async function analyzeGame() {
   btnAnalyze.textContent = trWeb('btn.stop');
   progressWrap.classList.remove('hidden');
   progressFill.style.width = '0%';
-  progressLabel.textContent = 'Starting Stockfish 19...';
+  progressLabel.textContent = trWeb('prog.starting');
 
   const depth = Number(settings.depth) || 12;
   const totalPlies = state.moves.length;
@@ -1000,7 +1010,7 @@ async function analyzeGame() {
     for (let i = 0; i < fens.length; i++) {
       if (!state.analyzing) break;
       progressFill.style.width = `${Math.round((i / fens.length) * 100)}%`;
-      progressLabel.textContent = `Analyzing ${Math.min(i + 1, totalPlies)} / ${totalPlies} (d${depth})`;
+      progressLabel.textContent = trWeb('prog.step', { cur: Math.min(i + 1, totalPlies), total: totalPlies, depth });
 
       const b = new Chess(fens[i]);
       if (b.isGameOver()) {
@@ -1019,7 +1029,7 @@ async function analyzeGame() {
     }
 
     if (!state.analyzing) {
-      showToast('Analysis stopped');
+      showToast(trWeb('toast.stopped'));
       return;
     }
 
@@ -1148,7 +1158,7 @@ async function analyzeGame() {
         loss >= 1.2 && loss <= 10.5 &&
         playedWpAfter >= 20.0 && playedWpAfter <= 84.0
       ) {
-        progressLabel.textContent = `Checking Tricky geometry at move ${m.san}...`;
+        progressLabel.textContent = trWeb('prog.tricky', { san: m.san });
         const np = await probeNullThreat(m.fenAfter, mover, depth);
         const nullCp = np.cp != null ? importCalibrateCp(np.cp, useModern) : null;
         let bestNullCp = null;
@@ -1246,12 +1256,12 @@ async function analyzeGame() {
     }
 
     progressFill.style.width = '100%';
-    showToast('Game review complete!');
+    showToast(trWeb('toast.complete'));
     renderAll(true);
   } catch (err) {
     if (err && err.message !== 'ABORTED') {
       console.error(err);
-      showToast(`Engine error: ${err.message}`);
+      showToast(trWeb('toast.engine_err', { msg: err.message }));
     }
   } finally {
     state.analyzing = false;
@@ -1280,7 +1290,8 @@ async function analyzeAltPosition() {
       const bm = tb.move({ from: res.bestMove.slice(0, 2), to: res.bestMove.slice(2, 4), promotion: res.bestMove[4] });
       st.bestSan = bm ? bm.san : res.bestMove;
     }
-    st.explanation = `Stockfish 19 evaluates ${st.san} at ${st.evalText}${st.bestSan ? ` (reply: ${st.bestSan})` : ''}.`;
+    const replyPart = st.bestSan ? trWeb('alt.reply_suffix', { san: st.bestSan }) : '';
+    st.explanation = trWeb('alt.eval_result', { san: st.san, eval: st.evalText, reply: replyPart });
     renderAll(false);
   } finally {
     el('btnEvalAlt').disabled = false;
@@ -1296,13 +1307,16 @@ function renderLibrary() {
 
   const brilYours = rows.reduce((s, r) => s + r.brilliant_yours, 0);
   const trickyYours = rows.reduce((s, r) => s + r.tricky_yours, 0);
-  el('libBrilSummary').textContent = `Your Brilliants (!!): ${brilYours} (${rows.length} games)`;
-  el('libTrickySummary').textContent = `Your Tricky Moves (!?): ${trickyYours}`;
+  el('libBrilSummary').textContent = trWeb('lib.bril_summary', { n: brilYours, games: rows.length });
+  el('libTrickySummary').textContent = trWeb('lib.tricky_summary', { n: trickyYours });
 
   const listEl = el('libList');
   listEl.innerHTML = '';
   if (!rows.length) {
-    listEl.innerHTML = '<div style="color:#94a3b8;font-size:13px;padding:12px;">No saved games match your filter yet. Click Save Game after loading or analyzing a game.</div>';
+    const emptyEl = document.createElement('div');
+    emptyEl.style.cssText = 'color:#94a3b8;font-size:13px;padding:12px;';
+    emptyEl.textContent = trWeb('lib.empty');
+    listEl.appendChild(emptyEl);
   } else {
     for (const row of rows) {
       const item = document.createElement('div');
@@ -1312,26 +1326,26 @@ function renderLibrary() {
       item.innerHTML = `
         <div class="lib-row-main">
           <div class="lib-row-title">${row.favorite ? '★ ' : ''}${trickyBadge}${brilBadge}<span>${row.title}</span></div>
-          <div class="lib-row-sub">${row.white} vs ${row.black} • ${row.result} • ${row.moves} moves • W ${row.white_acc != null ? row.white_acc.toFixed(0) + '%' : '—'} / B ${row.black_acc != null ? row.black_acc.toFixed(0) + '%' : '—'}</div>
+          <div class="lib-row-sub">${row.white} vs ${row.black} • ${row.result} • ${trWeb('lib.moves_unit', { n: row.moves })} • W ${row.white_acc != null ? row.white_acc.toFixed(0) + '%' : '—'} / B ${row.black_acc != null ? row.black_acc.toFixed(0) + '%' : '—'}</div>
         </div>
         <div class="lib-row-actions">
-          <button class="mini-btn" data-act="fav" type="button">${row.favorite ? 'Unstar' : '★'}</button>
-          <button class="mini-btn" data-act="ren" type="button">Rename</button>
-          <button class="mini-btn" data-act="del" type="button">Del</button>
+          <button class="mini-btn" data-act="fav" type="button">${row.favorite ? trWeb('lib.unstar') : '★'}</button>
+          <button class="mini-btn" data-act="ren" type="button">${trWeb('lib.rename')}</button>
+          <button class="mini-btn" data-act="del" type="button">${trWeb('lib.del')}</button>
         </div>
       `;
       item.querySelector('.lib-row-main').onclick = () => {
         const parsed = parsePgnText(row.pgn) || { headers: { White: row.white, Black: row.black, Result: row.result }, startFen: new Chess().fen(), history: [], rawPgn: row.pgn };
         loadParsedGame(parsed, { savedRecord: row });
         el('modalLibrary').classList.add('hidden');
-        showToast(`Loaded "${row.title}"`);
+        showToast(trWeb('toast.loaded_saved', { title: row.title }));
       };
       item.querySelector('[data-act="fav"]').onclick = () => {
         library.toggleFavorite(row.id);
         renderLibrary();
       };
       item.querySelector('[data-act="ren"]').onclick = () => {
-        const nextTitle = window.prompt('Rename saved game:', row.title);
+        const nextTitle = window.prompt(trWeb('lib.rename_prompt'), row.title);
         if (nextTitle && nextTitle.trim()) {
           library.rename(row.id, nextTitle.trim());
           renderLibrary();
@@ -1371,11 +1385,11 @@ function renderLibrary() {
     ['timeout_opp', 'Opponent Timed Out', 'timeout_black', '#26c6da'],
     ['timeout_you', 'You Timed Out', 'timeout_white', '#ff9800'],
   ];
-  for (const [k, label, stem, col] of outSpecs) {
+  for (const [k, , stem, col] of outSpecs) {
     const card = document.createElement('div');
     card.className = 'stat-card';
     card.style.borderLeftColor = col;
-    card.innerHTML = `<img src="./web/assets/icons/${stem}.png" alt="" /><span class="stat-card-name">${label}</span><span class="stat-card-val" style="color:${col}">${stats[k] || 0}</span>`;
+    card.innerHTML = `<img src="./web/assets/icons/${stem}.png" alt="" /><span class="stat-card-name">${trWeb(`out.${k}`)}</span><span class="stat-card-val" style="color:${col}">${stats[k] || 0}</span>`;
     outGrid.appendChild(card);
   }
 }
@@ -1470,7 +1484,7 @@ el('btnLoadSample').onclick = () => {
   const parsed = parsePgnText(SAMPLE_TRICKY_PGN);
   loadParsedGame(parsed);
   el('modalFile').classList.add('hidden');
-  showToast('Loaded Blackburne Shilling Tricky Move trap — tap Analyze Game!');
+  showToast(trWeb('toast.loaded_sample'));
 };
 
 el('btnBlankBoard').onclick = () => {
@@ -1487,12 +1501,12 @@ el('inputPgnFile').onchange = async (e) => {
 el('btnConfirmLoad').onclick = () => {
   const parsed = parsePgnText(el('inputPgnText').value);
   if (!parsed) {
-    showToast('Could not parse PGN or FEN');
+    showToast(trWeb('toast.parse_err'));
     return;
   }
   loadParsedGame(parsed);
   el('modalFile').classList.add('hidden');
-  showToast(`Loaded game (${state.moves.length} half-moves)`);
+  showToast(trWeb('toast.loaded_game', { n: state.moves.length }));
 };
 
 function exportCurrentPgn() {
@@ -1513,12 +1527,12 @@ function exportCurrentPgn() {
 
 el('btnCopyPgn').onclick = async () => {
   await navigator.clipboard.writeText(exportCurrentPgn());
-  showToast('PGN copied to clipboard');
+  showToast(trWeb('toast.copied_pgn'));
 };
 
 el('btnCopyFen').onclick = async () => {
   await navigator.clipboard.writeText(currentBoardAndMove().fen);
-  showToast('FEN copied to clipboard');
+  showToast(trWeb('toast.copied_fen'));
 };
 
 el('btnDownloadPgn').onclick = () => {
@@ -1556,7 +1570,7 @@ el('libTabStatsBtn').onclick = () => {
 // Merged Save & Rename Button (auto-saves immediately; Shift-click skips prompt)
 el('btnSave').onclick = (e) => {
   if (!state.moves.length && !state.pgnText) {
-    showToast('Play or load a game before saving');
+    showToast(trWeb('toast.save_empty'));
     return;
   }
   const existing = state.libId ? library.getById(state.libId) : null;
@@ -1569,12 +1583,12 @@ el('btnSave').onclick = (e) => {
   });
   state.libId = saved.id;
   if (!e.shiftKey) {
-    const customTitle = window.prompt('Saved to Library! Enter a custom name (or Cancel to keep current name):', saved.title);
+    const customTitle = window.prompt(trWeb('lib.save_prompt'), saved.title);
     if (customTitle && customTitle.trim()) {
       library.rename(saved.id, customTitle.trim());
     }
   }
-  showToast(`Saved "${library.getById(saved.id)?.title || saved.title}"`);
+  showToast(trWeb('toast.saved_title', { title: library.getById(saved.id)?.title || saved.title }));
 };
 
 // Settings Modal
@@ -1608,7 +1622,7 @@ el('btnSaveSettings').onclick = () => {
   applyTheme(settings.theme);
   renderAll(false);
   el('modalSettings').classList.add('hidden');
-  showToast('Settings applied');
+  showToast(trWeb('toast.settings_applied'));
 };
 
 // Modal close handlers

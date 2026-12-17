@@ -1043,3 +1043,16 @@ def test_black_white_default_inkwell_dark_slate_changelogs_and_summary_tabs():
         assert win.game_moves_table.item(10, 2).text() == "1"
     finally:
         win.close()
+
+
+def test_localized_language_display_names():
+    import i18n
+
+    assert i18n.get_language_display_name("en", "fr") == "English (Anglais)"
+    assert i18n.get_language_display_name("fr", "fr") == "Français"
+    assert i18n.get_language_display_name("en", "en") == "English"
+    assert i18n.get_language_display_name("fr", "en") == "Français (French)"
+    for ui_lang in i18n.LANGUAGE_CODES:
+        items = i18n.get_localized_languages(ui_lang)
+        assert len(items) == 16
+        assert all(code and label for code, label in items)

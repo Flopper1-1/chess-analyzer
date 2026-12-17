@@ -4091,7 +4091,7 @@ class SettingsDialog(QDialog):
         tabs.addTab(page_lang, i18n.tr("settings.language"))
         lang_form = QFormLayout()
         self.language = QComboBox()
-        for code, label in i18n.LANGUAGES:
+        for code, label in i18n.get_localized_languages():
             self.language.addItem(label, code)
         self.language.setCurrentIndex(max(0, self.language.findData(getattr(s, "language", "en"))))
         lang_form.addRow(i18n.tr("settings.language"), self.language)

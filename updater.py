@@ -8,17 +8,18 @@ import tempfile
 import urllib.request
 from typing import Callable, Optional, Tuple
 
-APP_VERSION = "v1.16.0-beta.6"
+APP_VERSION = "v1.16.0"
 GITHUB_REPO = "Flopper1-1/chess-analyzer"
 RELEASES_LATEST_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 RELEASES_LIST_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases"
 
 CURRENT_CHANGELOG = (
-    "Holly's Chess Analyzer v1.16.0-beta.6 (Pre-Release)\n\n"
-    "• Default Board & Inkwell Dark Slate: Added Inkwell Dark Slate (#8b93a6 / #363d4d) and set Black & White as the new default board.\n"
-    "• Updates Tab Changelogs: View release notes for the current version immediately and browse past updates directly inside Settings → Updates.\n"
-    "• Final Accuracy / Moves Tabs: Switch the bottom summary area between Final Accuracy and a per-game Moves annotation table comparing You vs Opponent across all 12 classifications.\n"
-    "• Companion Web App (Desktop & Mobile): Linked on the website with 16-language support, identical annotation detection, Inkwell Dark Slate + Black & White default, and localStorage Library notice."
+    "Holly's Chess Analyzer v1.16.0\n\n"
+    "• Web App & Mobile Analyzer: Run Stockfish 19 WASM directly in your browser on mobile or desktop, linked right from the main website with a localStorage Library notice and smooth mobile move stepping (no viewport scroll jumping).\n"
+    "• Full 16-Language Parity: Translated the entire website and companion Web App (UI, FAQ, classification descriptions, move explanations, and outcomes) across all 16 languages, with localized parenthetical language names (e.g. English (Anglais) in French).\n"
+    "• Report a Bug Links: Added direct GitHub Issues bug-reporting links across both websites and the desktop toolbar.\n"
+    "• Default Board & Inkwell Dark Slate: Added Inkwell Dark Slate (#8b93a6 / #363d4d) and set Black & White as the default board.\n"
+    "• Updates Tab Changelogs & Summary Tabs: View release changelogs directly inside Settings → Updates, and switch the summary panel between Final Accuracy and You vs Opponent Moves counts."
 )
 
 

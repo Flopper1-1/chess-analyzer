@@ -126,6 +126,10 @@ html, body {
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   transition: background 0.14s, border-color 0.14s, transform 0.08s;
 }
 
@@ -910,7 +914,7 @@ html, body {
   }
   .topbar-actions {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 5px;
   }
   .lang-select {
