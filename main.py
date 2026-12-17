@@ -1005,14 +1005,6 @@ class BoardWidget(QWidget):
                 p_scale = 1.0 + 0.30 * math.sin(flight_raw * math.pi)
             self._draw_piece(p, anim_rect, self.anim_piece, scale=p_scale)
 
-    def _draw_arrow(self, p, rect_fn, s: float, from_sq: int, to_sq: int, color: QColor, width_scale: float = 0.14):
-        a, b = rect_fn(from_sq).center(), rect_fn(to_sq).center()
-        pen = QPen(color, max(2.0, s * width_scale), Qt.SolidLine, Qt.RoundCap)
-        p.setPen(pen)
-        p.drawLine(a, b)
-        ang = math.atan2(b.y() - a.y(), b.x() - a.x())
-        for da in (2.6, -2.6):
-            p.drawLine(b, QPointF(b.x() + math.cos(ang + da) * s * 0.3, b.y() + math.sin(ang + da) * s * 0.3))
         # Tactical arrows: opponent captures on hanging pieces, refutations/forks, or active ideas
         arrow_colors = {
             "threat": QColor(239, 68, 68, 205),
@@ -1049,6 +1041,17 @@ class BoardWidget(QWidget):
         if self._dragging and self._drag_piece is not None and self._drag_pos is not None and s > 0:
             drag_rect = QRectF(self._drag_pos.x() - s * 0.5, self._drag_pos.y() - s * 0.5, s, s)
             self._draw_piece(p, drag_rect, self._drag_piece, scale=1.10)
+
+    def _draw_arrow(self, p, rect_fn, s: float, from_sq: int, to_sq: int, color: QColor, width_scale: float = 0.14):
+        p.save()
+        a, b = rect_fn(from_sq).center(), rect_fn(to_sq).center()
+        pen = QPen(color, max(2.0, s * width_scale), Qt.SolidLine, Qt.RoundCap)
+        p.setPen(pen)
+        p.drawLine(a, b)
+        ang = math.atan2(b.y() - a.y(), b.x() - a.x())
+        for da in (2.6, -2.6):
+            p.drawLine(b, QPointF(b.x() + math.cos(ang + da) * s * 0.3, b.y() + math.sin(ang + da) * s * 0.3))
+        p.restore()
 
 
 class EvalBar(QWidget):

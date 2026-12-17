@@ -801,3 +801,54 @@ def test_merged_save_rename_blank_board_and_rating_setting(tmp_path):
         assert win.board.board.fen() == chess.STARTING_FEN
     finally:
         win.close()
+
+
+def test_board_paint_renders_badges_and_arrows(monkeypatch):
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QApplication
+    import main as M
+
+    QApplication.instance() or QApplication([])
+    bw = M.BoardWidget()
+    bw.setAttribute(Qt.WA_DontShowOnScreen, True)
+    bw.resize(400, 400)
+
+    b = chess.Board()
+    mv = chess.Move.from_uci("e2e4")
+    b.push(mv)
+    alt = chess.Move.from_uci("d2d4")
+    bw.set_position(
+        b,
+        last_move=mv,
+        badge="!!",
+        alt_move=alt,
+        end_badges=[(chess.E8, "king")],
+        animate=False,
+        tactical_arrows=[(chess.E7, chess.E5, "threat")],
+    )
+
+    drawn_arrows = []
+    drawn_badges = []
+    orig_draw_arrow = bw._draw_arrow
+    orig_draw_badge = bw.draw_badge
+
+    def spy_arrow(p, rect_fn, s, f_sq, t_sq, color, width_scale=0.14):
+        drawn_arrows.append((f_sq, t_sq))
+        return orig_draw_arrow(p, rect_fn, s, f_sq, t_sq, color, width_scale=width_scale)
+
+    def spy_badge(p, sq_rect, key, corner="tr", slide_t=1.0):
+        drawn_badges.append(key)
+        return orig_draw_badge(p, sq_rect, key, corner=corner, slide_t=slide_t)
+
+    monkeypatch.setattr(bw, "_draw_arrow", spy_arrow)
+    monkeypatch.setattr(bw, "draw_badge", spy_badge)
+    try:
+        bw.grab()
+        assert (chess.E7, chess.E5) in drawn_arrows
+        assert (chess.D2, chess.D4) in drawn_arrows
+        assert len(drawn_arrows) == 2
+        assert "alt" in drawn_badges
+        assert "!!" in drawn_badges
+        assert "king" in drawn_badges
+    finally:
+        bw.close()
