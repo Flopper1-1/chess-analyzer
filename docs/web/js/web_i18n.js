@@ -259,7 +259,10 @@ const DICT = {
     "exp.blunder": "{san} is a blunder!{hang}{ref}{best}",
     "exp.refutation": " Watch out for {pv}.",
     "exp.hanging": " Leaves a piece vulnerable on {sq}.",
-    "exp.best_was": " Best was {best}."
+    "exp.best_was": " Best was {best}.",
+    "btn.undo_alt": "Undo",
+    "alt.analyzing": "Analyzing…",
+    "alt.analyzing_body": "Analyzing alternate move with Stockfish 19 for live classification, arrows, and explanation…"
   },
   "ru": {
     "nav.web_app": "Открыть веб-версию",
@@ -518,7 +521,10 @@ const DICT = {
     "exp.blunder": "{san} — грубый зевок!{hang}{ref}{best}",
     "exp.refutation": " Остерегайтесь ответа {pv}.",
     "exp.hanging": " Под боем остаётся фигура на {sq}.",
-    "exp.best_was": " Лучше было {best}."
+    "exp.best_was": " Лучше было {best}.",
+    "btn.undo_alt": "Отменить",
+    "alt.analyzing": "Анализ…",
+    "alt.analyzing_body": "Анализ альтернативного хода в Stockfish 19 для оценки, стрелок и объяснения…"
   },
   "fr": {
     "nav.web_app": "Ouvrir l'app Web",
@@ -777,7 +783,10 @@ const DICT = {
     "exp.blunder": "{san} est une gaffe !{hang}{ref}{best}",
     "exp.refutation": " Attention à {pv}.",
     "exp.hanging": " Laisse une pièce vulnérable en {sq}.",
-    "exp.best_was": " Le meilleur coup était {best}."
+    "exp.best_was": " Le meilleur coup était {best}.",
+    "btn.undo_alt": "Annuler",
+    "alt.analyzing": "Analyse…",
+    "alt.analyzing_body": "Analyse de la variante avec Stockfish 19 pour la classification, les flèches et l'explication…"
   },
   "es": {
     "nav.web_app": "Abrir App Web",
@@ -1036,7 +1045,10 @@ const DICT = {
     "exp.blunder": "¡{san} es un error grave!{hang}{ref}{best}",
     "exp.refutation": " Cuidado con {pv}.",
     "exp.hanging": " Deja una pieza vulnerable en {sq}.",
-    "exp.best_was": " Lo mejor era {best}."
+    "exp.best_was": " Lo mejor era {best}.",
+    "btn.undo_alt": "Deshacer",
+    "alt.analyzing": "Analizando…",
+    "alt.analyzing_body": "Analizando jugada alternativa con Stockfish 19 para clasificación, flechas y explicación…"
   },
   "de": {
     "nav.web_app": "Web-App starten",
@@ -1295,7 +1307,10 @@ const DICT = {
     "exp.blunder": "{san} ist ein Patzer!{hang}{ref}{best}",
     "exp.refutation": " Achte auf {pv}.",
     "exp.hanging": " Lässt eine Figur auf {sq} ungedeckt.",
-    "exp.best_was": " Besser war {best}."
+    "exp.best_was": " Besser war {best}.",
+    "btn.undo_alt": "Zurück",
+    "alt.analyzing": "Analysiere…",
+    "alt.analyzing_body": "Analysiere Alternativzug mit Stockfish 19 für Bewertung, Pfeile und Erklärung…"
   },
   "pt": {
     "nav.web_app": "Abrir App Web",
@@ -1554,7 +1569,10 @@ const DICT = {
     "exp.blunder": "{san} é um erro grave!{hang}{ref}{best}",
     "exp.refutation": " Cuidado com {pv}.",
     "exp.hanging": " Deixa peça vulnerável em {sq}.",
-    "exp.best_was": " Melhor era {best}."
+    "exp.best_was": " Melhor era {best}.",
+    "btn.undo_alt": "Desfazer",
+    "alt.analyzing": "Analisando…",
+    "alt.analyzing_body": "Analisando lance alternativo com Stockfish 19 para classificação, setas e explicação…"
   },
   "it": {
     "nav.web_app": "Apri Web App",
@@ -1813,7 +1831,10 @@ const DICT = {
     "exp.blunder": "{san} è un errore grave!{hang}{ref}{best}",
     "exp.refutation": " Attento a {pv}.",
     "exp.hanging": " Lascia un pezzo in presa su {sq}.",
-    "exp.best_was": " Meglio era {best}."
+    "exp.best_was": " Meglio era {best}.",
+    "btn.undo_alt": "Annulla",
+    "alt.analyzing": "Analisi…",
+    "alt.analyzing_body": "Analisi della mossa alternativa con Stockfish 19 per valutazione, frecce e spiegazione…"
   },
   "pl": {
     "nav.web_app": "Uruchom Web App",
@@ -2072,7 +2093,10 @@ const DICT = {
     "exp.blunder": "{san} to gruba pomyłka!{hang}{ref}{best}",
     "exp.refutation": " Uważaj na {pv}.",
     "exp.hanging": " Zostawia niebronioną bierkę na {sq}.",
-    "exp.best_was": " Najlepsze było {best}."
+    "exp.best_was": " Najlepsze było {best}.",
+    "btn.undo_alt": "Cofnij",
+    "alt.analyzing": "Analiza…",
+    "alt.analyzing_body": "Analiza alternatywnego ruchu w Stockfish 19 dla oceny, strzałek i wyjaśnienia…"
   },
   "nl": {
     "nav.web_app": "Open Web App",
@@ -2331,7 +2355,10 @@ const DICT = {
     "exp.blunder": "{san} is een blunder!{hang}{ref}{best}",
     "exp.refutation": " Let op {pv}.",
     "exp.hanging": " Laat een stuk kwetsbaar op {sq}.",
-    "exp.best_was": " Beter was {best}."
+    "exp.best_was": " Beter was {best}.",
+    "btn.undo_alt": "Ongedaan",
+    "alt.analyzing": "Analyseren…",
+    "alt.analyzing_body": "Alternatieve zet analyseren met Stockfish 19 voor classificatie, pijlen en uitleg…"
   },
   "tr": {
     "nav.web_app": "Web Uygulamasını Aç",
@@ -2590,7 +2617,10 @@ const DICT = {
     "exp.blunder": "{san} büyük bir hatadır!{hang}{ref}{best}",
     "exp.refutation": " {pv} devamına dikkat.",
     "exp.hanging": " {sq} karesinde taş boşta kalıyor.",
-    "exp.best_was": " En iyisi {best} idi."
+    "exp.best_was": " En iyisi {best} idi.",
+    "btn.undo_alt": "Geri Al",
+    "alt.analyzing": "Analiz…",
+    "alt.analyzing_body": "Alternatif hamle Stockfish 19 ile sınıflandırma, oklar ve açıklama için analiz ediliyor…"
   },
   "uk": {
     "nav.web_app": "Веб-додаток",
@@ -2849,7 +2879,10 @@ const DICT = {
     "exp.blunder": "{san} — ґава!{hang}{ref}{best}",
     "exp.refutation": " Стережіться {pv}.",
     "exp.hanging": " Залишає фігуру без захисту на {sq}.",
-    "exp.best_was": " Краще було {best}."
+    "exp.best_was": " Краще було {best}.",
+    "btn.undo_alt": "Скасувати",
+    "alt.analyzing": "Аналіз…",
+    "alt.analyzing_body": "Аналіз альтернативного ходу у Stockfish 19 для оцінки, стрілок і пояснення…"
   },
   "zh": {
     "nav.web_app": "网页版分析器",
@@ -3108,7 +3141,10 @@ const DICT = {
     "exp.blunder": "{san} 是严重大漏勺！{hang}{ref}{best}",
     "exp.refutation": " 小心对手 {pv}。",
     "exp.hanging": " {sq} 格有子悬空受攻。",
-    "exp.best_was": " 更佳着法为 {best}。"
+    "exp.best_was": " 更佳着法为 {best}。",
+    "btn.undo_alt": "撤销",
+    "alt.analyzing": "分析中…",
+    "alt.analyzing_body": "正在用 Stockfish 19 分析该变化着法以生成分类、箭头与讲解…"
   },
   "ja": {
     "nav.web_app": "Web版を開く",
@@ -3367,7 +3403,10 @@ const DICT = {
     "exp.blunder": "{san} は大悪手です！{hang}{ref}{best}",
     "exp.refutation": " {pv} に注意。",
     "exp.hanging": " {sq} の駒が浮いています。",
-    "exp.best_was": " 最善は {best} でした。"
+    "exp.best_was": " 最善は {best} でした。",
+    "btn.undo_alt": "戻す",
+    "alt.analyzing": "解析中…",
+    "alt.analyzing_body": "Stockfish 19 で変化手順を解析し、評価・矢印・解説を生成中…"
   },
   "ko": {
     "nav.web_app": "웹 앱 열기",
@@ -3626,7 +3665,10 @@ const DICT = {
     "exp.blunder": "{san} 블런더입니다!{hang}{ref}{best}",
     "exp.refutation": " {pv} 응수 주의.",
     "exp.hanging": " {sq} 기물이 공격에 노출됨.",
-    "exp.best_was": " 최선은 {best}였습니다."
+    "exp.best_was": " 최선은 {best}였습니다.",
+    "btn.undo_alt": "되돌리기",
+    "alt.analyzing": "분석 중…",
+    "alt.analyzing_body": "Stockfish 19로 대안 수를 분석해 분류, 화살표, 해설을 생성하는 중…"
   },
   "hi": {
     "nav.web_app": "वेब ऐप खोलें",
@@ -3885,7 +3927,10 @@ const DICT = {
     "exp.blunder": "{san} एक बड़ी भूल है!{hang}{ref}{best}",
     "exp.refutation": " {pv} से सावधान रहें।",
     "exp.hanging": " {sq} पर मोहरा असुरक्षित छूटता है।",
-    "exp.best_was": " बेहतर {best} था।"
+    "exp.best_was": " बेहतर {best} था।",
+    "btn.undo_alt": "पूर्ववत",
+    "alt.analyzing": "विश्लेषण…",
+    "alt.analyzing_body": "वर्गीकरण, तीर और व्याख्या के लिए Stockfish 19 के साथ वैकल्पिक चाल का विश्लेषण जारी…"
   },
   "ar": {
     "nav.web_app": "تطبيق الويب",
@@ -4144,7 +4189,10 @@ const DICT = {
     "exp.blunder": "{san} خطأ فادح!{hang}{ref}{best}",
     "exp.refutation": " احذر من {pv}.",
     "exp.hanging": " تترك قطعة معرضة على {sq}.",
-    "exp.best_was": " الأفضل كان {best}."
+    "exp.best_was": " الأفضل كان {best}.",
+    "btn.undo_alt": "تراجع",
+    "alt.analyzing": "جاري التحليل…",
+    "alt.analyzing_body": "تحليل النقلة البديلة بمحرك Stockfish 19 للتصنيف والأسهم والشرح…"
   }
 };
 

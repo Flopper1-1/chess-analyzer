@@ -1,5 +1,5 @@
 import { Chess } from '../vendor/chess.js';
-import { trWeb } from './web_i18n.js';
+import { trWeb } from './web_i18n.js?v=1.16.1';
 
 export const PIECE_VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 export const BRILLIANT_CATEGORIES = ['queen', 'rook', 'bishop', 'knight', 'underpromotion'];
@@ -368,34 +368,132 @@ export function brilliantCategory(fenBefore, moveUci) {
   return 'knight';
 }
 
+const SLIDER_DIRS = {
+  b: [[1, 1], [1, -1], [-1, 1], [-1, -1]],
+  r: [[1, 0], [-1, 0], [0, 1], [0, -1]],
+  q: [[1, 1], [1, -1], [-1, 1], [-1, -1], [1, 0], [-1, 0], [0, 1], [0, -1]],
+};
+
+export function getPieceAttackedSquares(board, sq) {
+  const pc = board.get(sq);
+  if (!pc) return [];
+  const f0 = 'abcdefgh'.indexOf(sq[0]);
+  const r0 = Number(sq[1]) - 1;
+  if (f0 < 0 || r0 < 0 || r0 > 7) return [];
+  const out = [];
+  const pushCoord = (f, r) => {
+    if (f >= 0 && f <= 7 && r >= 0 && r <= 7) out.push(`${'abcdefgh'[f]}${r + 1}`);
+  };
+  if (pc.type === 'p') {
+    const dr = pc.color === 'w' ? 1 : -1;
+    pushCoord(f0 - 1, r0 + dr);
+    pushCoord(f0 + 1, r0 + dr);
+    return out;
+  }
+  if (pc.type === 'n') {
+    for (const [df, dr] of [[1, 2], [2, 1], [2, -1], [1, -2], [-1, -2], [-2, -1], [-2, 1], [-1, 2]]) {
+      pushCoord(f0 + df, r0 + dr);
+    }
+    return out;
+  }
+  if (pc.type === 'k') {
+    for (const [df, dr] of [[1, 1], [1, 0], [1, -1], [0, 1], [0, -1], [-1, 1], [-1, 0], [-1, -1]]) {
+      pushCoord(f0 + df, r0 + dr);
+    }
+    return out;
+  }
+  const dirs = SLIDER_DIRS[pc.type] || [];
+  for (const [df, dr] of dirs) {
+    let f = f0 + df;
+    let r = r0 + dr;
+    while (f >= 0 && f <= 7 && r >= 0 && r <= 7) {
+      const tsq = `${'abcdefgh'[f]}${r + 1}`;
+      out.push(tsq);
+      if (board.get(tsq)) break;
+      f += df;
+      r += dr;
+    }
+  }
+  return out;
+}
+
 export function findForkTargets(board, sq, mover) {
   const opp = mover === 'w' ? 'b' : 'w';
   const pc = board.get(sq);
   if (!pc || pc.color !== mover) return [];
   const attVal = PIECE_VAL[pc.type] || 0;
-  const parts = board.fen().split(' ');
-  parts[1] = mover;
-  parts[3] = '-';
-  let testB;
-  try {
-    testB = new Chess(parts.join(' '));
-  } catch {
-    testB = new Chess(board.fen());
-  }
   const targets = [];
-  const seen = new Set();
-  for (const mv of testB.moves({ square: sq, verbose: true })) {
-    if (seen.has(mv.to)) continue;
-    const tpc = board.get(mv.to);
-    if (!tpc || tpc.color !== opp || tpc.type === 'p') continue;
+  for (const tsq of getPieceAttackedSquares(board, sq)) {
+    const tpc = board.get(tsq);
+    if (!tpc || tpc.color !== opp) continue;
     const tVal = PIECE_VAL[tpc.type] || 0;
-    const undef = !board.isAttacked(mv.to, opp);
-    if (tpc.type === 'k' || tVal > attVal || (tVal >= 3 && undef)) {
-      seen.add(mv.to);
-      targets.push(mv.to);
+    const isKing = tpc.type === 'k';
+    const undef = !board.isAttacked(tsq, opp);
+    if (
+      isKing ||
+      (tVal >= 5 && (attVal < tVal || undef || pc.type === 'n')) ||
+      (tVal >= 3 && (undef || pc.type === 'p'))
+    ) {
+      const prio = isKing ? 100 : tVal * 10 + (undef ? 1 : 0);
+      targets.push({ prio, sq: tsq });
     }
   }
-  return targets;
+  if (targets.length < 2) return [];
+  targets.sort((a, b) => b.prio - a.prio);
+  return targets.map((t) => t.sq);
+}
+
+export function findPinOrSkewerTarget(board, sq, mover) {
+  const pc = board.get(sq);
+  if (!pc || pc.color !== mover || !SLIDER_DIRS[pc.type]) return null;
+  const opp = mover === 'w' ? 'b' : 'w';
+  const f0 = 'abcdefgh'.indexOf(sq[0]);
+  const r0 = Number(sq[1]) - 1;
+  let bestTarget = null;
+  let bestPrio = -1;
+  for (const [df, dr] of SLIDER_DIRS[pc.type]) {
+    let f = f0 + df;
+    let r = r0 + dr;
+    let firstSq = null;
+    let firstPc = null;
+    while (f >= 0 && f <= 7 && r >= 0 && r <= 7) {
+      const curSq = `${'abcdefgh'[f]}${r + 1}`;
+      const curPc = board.get(curSq);
+      if (curPc) {
+        firstSq = curSq;
+        firstPc = curPc;
+        break;
+      }
+      f += df;
+      r += dr;
+    }
+    if (!firstPc || firstPc.color !== opp) continue;
+    f += df;
+    r += dr;
+    let secondPc = null;
+    while (f >= 0 && f <= 7 && r >= 0 && r <= 7) {
+      const curSq = `${'abcdefgh'[f]}${r + 1}`;
+      const curPc = board.get(curSq);
+      if (curPc) {
+        secondPc = curPc;
+        break;
+      }
+      f += df;
+      r += dr;
+    }
+    if (!secondPc || secondPc.color !== opp) continue;
+    const v1 = PIECE_VAL[firstPc.type] || 0;
+    const v2 = PIECE_VAL[secondPc.type] || 0;
+    let prio = -1;
+    if (firstPc.type !== 'k' && secondPc.type === 'k' && v1 >= 3) prio = 90 + v1;
+    else if (firstPc.type !== 'k' && v1 >= 3 && v2 > v1) prio = 70 + v2;
+    else if (firstPc.type !== 'k' && v1 > v2 && v1 >= 5 && v2 >= 3) prio = 60 + v1;
+    if (prio > bestPrio) {
+      bestPrio = prio;
+      bestTarget = firstSq;
+    }
+  }
+  return bestTarget;
 }
 
 export function detectTrickyGeometry(fenBefore, moveUci, {
@@ -601,19 +699,10 @@ function findHangingCaptures(boardAfter, victimSide) {
   return out;
 }
 
-export function computeTacticalArrows(fenBefore, moveUci, symbol, bestUci = '', afterPvUci = []) {
+export function computeTacticalArrows(fenBefore, moveUci, symbol, bestUci = '', afterPvUci = [], trickyThreat = '') {
   if (!fenBefore || !moveUci) return [];
-  const arrows = [];
-  const seen = new Set();
-  const addArrow = (from, to, kind) => {
-    if (!from || !to || from === to) return;
-    const k = `${from}-${to}-${kind}`;
-    if (!seen.has(k) && arrows.length < 4) {
-      seen.add(k);
-      arrows.push({ from, to, kind });
-    }
-  };
-  let bBefore, bAfter;
+  let bBefore;
+  let bAfter;
   try {
     bBefore = new Chess(fenBefore);
     bAfter = new Chess(fenBefore);
@@ -624,11 +713,21 @@ export function computeTacticalArrows(fenBefore, moveUci, symbol, bestUci = '', 
   const mover = bBefore.turn();
   const opp = mover === 'w' ? 'b' : 'w';
   const toSq = moveUci.slice(2, 4);
+  const bestPair = bestUci && bestUci.length >= 4 && bestUci !== moveUci ? `${bestUci.slice(0, 2)}-${bestUci.slice(2, 4)}` : '';
 
-  if (['?!', '?', '??', 'miss', '!?'].includes(symbol)) {
-    for (const hc of findHangingCaptures(bAfter, mover).slice(0, 2)) {
-      addArrow(hc.from, hc.to, 'threat');
+  const arrows = [];
+  const seen = new Set();
+  const addArrow = (from, to, kind) => {
+    if (!from || !to || from === to) return;
+    const pair = `${from}-${to}`;
+    if (bestPair && pair === bestPair) return;
+    if (!seen.has(pair) && arrows.length < 4) {
+      seen.add(pair);
+      arrows.push({ from, to, kind });
     }
+  };
+
+  if (['?!', '?', '??', 'miss'].includes(symbol)) {
     if (afterPvUci && afterPvUci.length > 0 && afterPvUci[0].length >= 4) {
       const rf = afterPvUci[0].slice(0, 2);
       const rt = afterPvUci[0].slice(2, 4);
@@ -641,17 +740,30 @@ export function computeTacticalArrows(fenBefore, moveUci, symbol, bestUci = '', 
         }
       } catch { /* ignore */ }
     }
-  }
-  if (['!!', '!', '!?', '+++', '++', '+'].includes(symbol)) {
-    const forks = findForkTargets(bAfter, toSq, mover);
-    if (forks.length >= 2 || (symbol === '!?' && forks.length >= 1)) {
-      for (const fsq of forks.slice(0, 2)) addArrow(toSq, fsq, 'idea');
+    for (const hc of findHangingCaptures(bAfter, mover).slice(0, 2)) {
+      addArrow(hc.from, hc.to, 'threat');
     }
   }
-  if (bestUci && bestUci.length >= 4 && bestUci !== moveUci) {
-    const bf = bestUci.slice(0, 2);
-    const bt = bestUci.slice(2, 4);
-    return arrows.filter((a) => !(a.from === bf && a.to === bt));
+
+  if (symbol === '!?' && trickyThreat) {
+    try {
+      const parts = bAfter.fen().split(' ');
+      parts[1] = mover;
+      parts[3] = '-';
+      const bn = new Chess(parts.join(' '));
+      const tmv = bn.move(trickyThreat);
+      if (tmv) addArrow(tmv.from, tmv.to, 'idea');
+    } catch { /* ignore */ }
+  }
+
+  if (['!!', '!', '!?', '+++', '++', '+'].includes(symbol)) {
+    const forks = findForkTargets(bAfter, toSq, mover);
+    if (forks.length >= 2) {
+      for (const fsq of forks.slice(0, 3)) addArrow(toSq, fsq, 'idea');
+    } else {
+      const pinSq = findPinOrSkewerTarget(bAfter, toSq, mover);
+      if (pinSq) addArrow(toSq, pinSq, 'idea');
+    }
   }
   return arrows;
 }
