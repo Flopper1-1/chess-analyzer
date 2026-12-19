@@ -47,7 +47,7 @@
         "softwareVersion": "v1.16.0",
         "description": "Free, open-source offline chess analysis workstation and PGN game review desktop app for Windows powered by Stockfish 19.",
         "url": "https://flopper1-1.github.io/chess-analyzer/",
-        "downloadUrl": "https://github.com/Flopper1-1/chess-analyzer/releases",
+        "downloadUrl": "https://github.com/Flopper1-1/chess-analyzer/releases/latest/download/Holly.s.Chess.Analyzer.exe",
         "codeRepository": "https://github.com/Flopper1-1/chess-analyzer",
         "license": "https://www.gnu.org/licenses/gpl-3.0.en.html",
         "image": "https://flopper1-1.github.io/chess-analyzer/og-preview.png",
@@ -285,6 +285,85 @@
       gap: 12px;
       flex-wrap: wrap;
       align-items: center;
+    }
+    .dl-tracker {
+      margin-top: 16px;
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px 12px;
+      padding: 9px 14px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      font-size: 0.9rem;
+      color: var(--ink-muted);
+      line-height: 1.4;
+      max-width: 100%;
+    }
+    .dl-live-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #8fd192;
+    }
+    .dl-live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--felt);
+      box-shadow: 0 0 0 0 rgba(92, 141, 94, 0.7);
+      animation: dlPulse 2s ease-out infinite;
+      flex-shrink: 0;
+    }
+    @keyframes dlPulse {
+      0% { box-shadow: 0 0 0 0 rgba(92, 141, 94, 0.65); }
+      70% { box-shadow: 0 0 0 8px rgba(92, 141, 94, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(92, 141, 94, 0); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .dl-live-dot { animation: none; }
+    }
+    .dl-tracker strong,
+    .dl-tracker code {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      color: var(--ink);
+    }
+    .dl-tracker strong {
+      font-weight: 700;
+      font-size: 0.94rem;
+    }
+    .dl-tracker code {
+      font-size: 0.84rem;
+      font-weight: 600;
+      background: var(--surface-subtle);
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+    .dl-meta {
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink-muted);
+    }
+    .dl-sep {
+      color: var(--line-strong);
+      user-select: none;
+    }
+    .dl-releases-link {
+      color: var(--ink);
+      font-weight: 500;
+      text-decoration: underline;
+      text-decoration-color: var(--line-strong);
+      text-underline-offset: 3px;
+    }
+    .dl-releases-link:hover {
+      text-decoration-color: var(--ink);
     }
     .showcase-frame {
       background: var(--surface);
@@ -610,8 +689,16 @@
         </p>
         <div class="cta-row">
           <a class="btn btn-primary" href="https://flopper1-1.github.io/chess-analyzer/app.html" data-i18n="hero.btn_web">Launch Web App (Mobile &amp; Desktop)</a>
-          <a class="btn btn-secondary" href="https://github.com/Flopper1-1/chess-analyzer/releases" data-i18n="hero.btn_exe">Download for Windows (.EXE)</a>
+          <a class="btn btn-secondary" data-win-download href="https://github.com/Flopper1-1/chess-analyzer/releases/latest/download/Holly.s.Chess.Analyzer.exe" download="Holly.s.Chess.Analyzer.exe" data-i18n="hero.btn_exe">Download for Windows (.EXE)</a>
           <a class="btn btn-ghost" href="https://github.com/Flopper1-1/chess-analyzer" data-i18n="hero.btn_github">View Source on GitHub</a>
+        </div>
+        <div class="dl-tracker" id="dlTracker" aria-live="polite">
+          <span class="dl-live-badge"><span class="dl-live-dot" aria-hidden="true"></span><span data-i18n="dl.live_label">Live</span></span>
+          <span><strong id="dlTotalCount">134</strong> <span data-i18n="dl.total">total downloads</span></span>
+          <span class="dl-sep" aria-hidden="true">·</span>
+          <span><span data-i18n="dl.latest_prefix">Latest</span> <code id="dlLatestTag">v1.16.0</code> <span id="dlLatestMeta" class="dl-meta"></span></span>
+          <span class="dl-sep" aria-hidden="true">·</span>
+          <a class="dl-releases-link" href="https://github.com/Flopper1-1/chess-analyzer/releases" data-i18n="dl.all_releases">All releases</a>
         </div>
       </div>
       <div class="showcase-frame">
@@ -846,7 +933,7 @@
         </div>
         <div class="cta-row">
           <a class="btn btn-primary" href="https://flopper1-1.github.io/chess-analyzer/app.html" data-i18n="hero.btn_web">Launch Web App (Mobile &amp; Desktop)</a>
-          <a class="btn btn-secondary" href="https://github.com/Flopper1-1/chess-analyzer/releases" data-i18n="hero.btn_exe">Download for Windows (.EXE)</a>
+          <a class="btn btn-secondary" data-win-download href="https://github.com/Flopper1-1/chess-analyzer/releases/latest/download/Holly.s.Chess.Analyzer.exe" download="Holly.s.Chess.Analyzer.exe" data-i18n="hero.btn_exe">Download for Windows (.EXE)</a>
           <a class="btn btn-ghost" href="https://github.com/Flopper1-1/chess-analyzer/issues" target="_blank" rel="noopener" data-i18n="nav.report_bug">Report a Bug</a>
         </div>
       </div>
@@ -863,10 +950,148 @@
     </footer>
   </main>
   <script type="module">
-    import { applyDomTranslations, getStoredLanguage, populateLanguageSelect } from './web/js/web_i18n.js?v=1.16.1';
+    import { applyDomTranslations, getStoredLanguage, populateLanguageSelect } from './web/js/web_i18n.js?v=1.16.2';
+
+    const DL_CACHE_KEY = 'hca_live_downloads_v1';
+    const RELEASES_API = 'https://api.github.com/repos/Flopper1-1/chess-analyzer/releases?per_page=100';
+    const DEFAULT_WIN_URL = 'https://github.com/Flopper1-1/chess-analyzer/releases/latest/download/Holly.s.Chess.Analyzer.exe';
+
+    const totalEl = document.getElementById('dlTotalCount');
+    const tagEl = document.getElementById('dlLatestTag');
+    const metaEl = document.getElementById('dlLatestMeta');
+    const downloadLinks = Array.from(document.querySelectorAll('[data-win-download]'));
+
+    let currentStats = {
+      total: 134,
+      latestTag: 'v1.16.0',
+      latestDownloads: null,
+      latestSize: null,
+      latestUrl: DEFAULT_WIN_URL,
+      ts: 0,
+    };
+
+    try {
+      const cached = JSON.parse(localStorage.getItem(DL_CACHE_KEY) || 'null');
+      if (cached && typeof cached.total === 'number' && Number.isFinite(cached.total)) {
+        currentStats = { ...currentStats, ...cached };
+      }
+    } catch { /* ignore storage errors */ }
+
+    function fmtNum(n, lang) {
+      try {
+        return new Intl.NumberFormat(lang || getStoredLanguage() || 'en').format(n);
+      } catch {
+        return String(n);
+      }
+    }
+
+    function fmtSizeMB(bytes, lang) {
+      if (!bytes || !Number.isFinite(bytes)) return '';
+      const mb = Math.round(bytes / (1024 * 1024));
+      try {
+        const num = new Intl.NumberFormat(lang || getStoredLanguage() || 'en').format(mb);
+        return `${num} MB`;
+      } catch {
+        return `${mb} MB`;
+      }
+    }
+
+    function renderDownloadStats(lang) {
+      const activeLang = lang || getStoredLanguage();
+      if (totalEl && Number.isFinite(currentStats.total)) {
+        totalEl.textContent = fmtNum(currentStats.total, activeLang);
+      }
+      if (tagEl && currentStats.latestTag) {
+        tagEl.textContent = currentStats.latestTag;
+      }
+      if (metaEl) {
+        const parts = [];
+        if (typeof currentStats.latestDownloads === 'number' && Number.isFinite(currentStats.latestDownloads)) {
+          parts.push(fmtNum(currentStats.latestDownloads, activeLang));
+        }
+        const sz = fmtSizeMB(currentStats.latestSize, activeLang);
+        if (sz) parts.push(sz);
+        metaEl.textContent = parts.length ? `(${parts.join(' · ')})` : '';
+      }
+      if (currentStats.latestUrl) {
+        for (const a of downloadLinks) {
+          a.href = currentStats.latestUrl;
+        }
+      }
+    }
+
+    async function fetchReleaseStats() {
+      try {
+        const all = [];
+        for (let page = 1; page <= 2; page++) {
+          const res = await fetch(`${RELEASES_API}&page=${page}`, {
+            headers: { Accept: 'application/vnd.github+json' },
+            cache: 'no-store',
+          });
+          if (!res.ok) return;
+          const chunk = await res.json();
+          if (!Array.isArray(chunk)) return;
+          all.push(...chunk);
+          if (chunk.length < 100) break;
+        }
+
+        let total = 0;
+        let latestRelease = null;
+        let latestExe = null;
+
+        for (const rel of all) {
+          const assets = Array.isArray(rel.assets) ? rel.assets : [];
+          for (const asset of assets) {
+            total += Number(asset.download_count) || 0;
+          }
+          if (!latestRelease && !rel.prerelease && !rel.draft) {
+            const exe = assets.find((a) => typeof a.name === 'string' && a.name.toLowerCase().endsWith('.exe'));
+            if (exe) {
+              latestRelease = rel;
+              latestExe = exe;
+            }
+          }
+        }
+
+        if (Number.isFinite(total) && total > 0) {
+          currentStats = {
+            total,
+            latestTag: latestRelease?.tag_name || currentStats.latestTag,
+            latestDownloads: latestExe ? (Number(latestExe.download_count) || 0) : currentStats.latestDownloads,
+            latestSize: latestExe ? (Number(latestExe.size) || null) : currentStats.latestSize,
+            latestUrl: latestExe?.browser_download_url || DEFAULT_WIN_URL,
+            ts: Date.now(),
+          };
+          try {
+            localStorage.setItem(DL_CACHE_KEY, JSON.stringify(currentStats));
+          } catch { /* ignore storage errors */ }
+          renderDownloadStats();
+        }
+      } catch { /* degrade silently to cached/fallback stats */ }
+    }
+
     const sel = document.getElementById('langSelect');
-    populateLanguageSelect(sel);
-    applyDomTranslations(getStoredLanguage());
+    populateLanguageSelect(sel, (nextLang) => renderDownloadStats(nextLang));
+    const initialLang = getStoredLanguage();
+    applyDomTranslations(initialLang);
+    renderDownloadStats(initialLang);
+
+    // Optimistic +1 feedback when a visitor clicks a direct Windows download button
+    for (const a of downloadLinks) {
+      a.addEventListener('click', () => {
+        if (Number.isFinite(currentStats.total)) currentStats.total += 1;
+        if (typeof currentStats.latestDownloads === 'number' && Number.isFinite(currentStats.latestDownloads)) {
+          currentStats.latestDownloads += 1;
+        }
+        renderDownloadStats();
+        setTimeout(() => { fetchReleaseStats(); }, 5000);
+      });
+    }
+
+    fetchReleaseStats();
+    setInterval(() => {
+      if (document.visibilityState === 'visible') fetchReleaseStats();
+    }, 60000);
   </script>
 </body>
 </html>

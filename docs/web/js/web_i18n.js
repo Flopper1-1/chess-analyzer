@@ -262,7 +262,11 @@ const DICT = {
     "exp.best_was": " Best was {best}.",
     "btn.undo_alt": "Undo",
     "alt.analyzing": "Analyzing…",
-    "alt.analyzing_body": "Analyzing alternate move with Stockfish 19 for live classification, arrows, and explanation…"
+    "alt.analyzing_body": "Analyzing alternate move with Stockfish 19 for live classification, arrows, and explanation…",
+    "dl.live_label": "Live",
+    "dl.total": "total downloads",
+    "dl.latest_prefix": "Latest",
+    "dl.all_releases": "All releases"
   },
   "ru": {
     "nav.web_app": "Открыть веб-версию",
@@ -524,7 +528,11 @@ const DICT = {
     "exp.best_was": " Лучше было {best}.",
     "btn.undo_alt": "Отменить",
     "alt.analyzing": "Анализ…",
-    "alt.analyzing_body": "Анализ альтернативного хода в Stockfish 19 для оценки, стрелок и объяснения…"
+    "alt.analyzing_body": "Анализ альтернативного хода в Stockfish 19 для оценки, стрелок и объяснения…",
+    "dl.live_label": "Онлайн",
+    "dl.total": "всего загрузок",
+    "dl.latest_prefix": "Последняя",
+    "dl.all_releases": "Все релизы"
   },
   "fr": {
     "nav.web_app": "Ouvrir l'app Web",
@@ -786,7 +794,11 @@ const DICT = {
     "exp.best_was": " Le meilleur coup était {best}.",
     "btn.undo_alt": "Annuler",
     "alt.analyzing": "Analyse…",
-    "alt.analyzing_body": "Analyse de la variante avec Stockfish 19 pour la classification, les flèches et l'explication…"
+    "alt.analyzing_body": "Analyse de la variante avec Stockfish 19 pour la classification, les flèches et l'explication…",
+    "dl.live_label": "En direct",
+    "dl.total": "téléchargements",
+    "dl.latest_prefix": "Dernière",
+    "dl.all_releases": "Toutes les versions"
   },
   "es": {
     "nav.web_app": "Abrir App Web",
@@ -1048,7 +1060,11 @@ const DICT = {
     "exp.best_was": " Lo mejor era {best}.",
     "btn.undo_alt": "Deshacer",
     "alt.analyzing": "Analizando…",
-    "alt.analyzing_body": "Analizando jugada alternativa con Stockfish 19 para clasificación, flechas y explicación…"
+    "alt.analyzing_body": "Analizando jugada alternativa con Stockfish 19 para clasificación, flechas y explicación…",
+    "dl.live_label": "En vivo",
+    "dl.total": "descargas totales",
+    "dl.latest_prefix": "Última",
+    "dl.all_releases": "Todas las versiones"
   },
   "de": {
     "nav.web_app": "Web-App starten",
@@ -1310,7 +1326,11 @@ const DICT = {
     "exp.best_was": " Besser war {best}.",
     "btn.undo_alt": "Zurück",
     "alt.analyzing": "Analysiere…",
-    "alt.analyzing_body": "Analysiere Alternativzug mit Stockfish 19 für Bewertung, Pfeile und Erklärung…"
+    "alt.analyzing_body": "Analysiere Alternativzug mit Stockfish 19 für Bewertung, Pfeile und Erklärung…",
+    "dl.live_label": "Live",
+    "dl.total": "Downloads gesamt",
+    "dl.latest_prefix": "Neueste",
+    "dl.all_releases": "Alle Versionen"
   },
   "pt": {
     "nav.web_app": "Abrir App Web",
@@ -1572,7 +1592,11 @@ const DICT = {
     "exp.best_was": " Melhor era {best}.",
     "btn.undo_alt": "Desfazer",
     "alt.analyzing": "Analisando…",
-    "alt.analyzing_body": "Analisando lance alternativo com Stockfish 19 para classificação, setas e explicação…"
+    "alt.analyzing_body": "Analisando lance alternativo com Stockfish 19 para classificação, setas e explicação…",
+    "dl.live_label": "Ao vivo",
+    "dl.total": "downloads totais",
+    "dl.latest_prefix": "Mais recente",
+    "dl.all_releases": "Todas as versões"
   },
   "it": {
     "nav.web_app": "Apri Web App",
@@ -1834,7 +1858,11 @@ const DICT = {
     "exp.best_was": " Meglio era {best}.",
     "btn.undo_alt": "Annulla",
     "alt.analyzing": "Analisi…",
-    "alt.analyzing_body": "Analisi della mossa alternativa con Stockfish 19 per valutazione, frecce e spiegazione…"
+    "alt.analyzing_body": "Analisi della mossa alternativa con Stockfish 19 per valutazione, frecce e spiegazione…",
+    "dl.live_label": "In diretta",
+    "dl.total": "download totali",
+    "dl.latest_prefix": "Ultima",
+    "dl.all_releases": "Tutte le versioni"
   },
   "pl": {
     "nav.web_app": "Uruchom Web App",
@@ -2096,7 +2124,11 @@ const DICT = {
     "exp.best_was": " Najlepsze było {best}.",
     "btn.undo_alt": "Cofnij",
     "alt.analyzing": "Analiza…",
-    "alt.analyzing_body": "Analiza alternatywnego ruchu w Stockfish 19 dla oceny, strzałek i wyjaśnienia…"
+    "alt.analyzing_body": "Analiza alternatywnego ruchu w Stockfish 19 dla oceny, strzałek i wyjaśnienia…",
+    "dl.live_label": "Na żywo",
+    "dl.total": "pobrań łącznie",
+    "dl.latest_prefix": "Najnowsza",
+    "dl.all_releases": "Wszystkie wydania"
   },
   "nl": {
     "nav.web_app": "Open Web App",
@@ -2358,7 +2390,11 @@ const DICT = {
     "exp.best_was": " Beter was {best}.",
     "btn.undo_alt": "Ongedaan",
     "alt.analyzing": "Analyseren…",
-    "alt.analyzing_body": "Alternatieve zet analyseren met Stockfish 19 voor classificatie, pijlen en uitleg…"
+    "alt.analyzing_body": "Alternatieve zet analyseren met Stockfish 19 voor classificatie, pijlen en uitleg…",
+    "dl.live_label": "Live",
+    "dl.total": "totale downloads",
+    "dl.latest_prefix": "Nieuwste",
+    "dl.all_releases": "Alle versies"
   },
   "tr": {
     "nav.web_app": "Web Uygulamasını Aç",
@@ -2620,7 +2656,11 @@ const DICT = {
     "exp.best_was": " En iyisi {best} idi.",
     "btn.undo_alt": "Geri Al",
     "alt.analyzing": "Analiz…",
-    "alt.analyzing_body": "Alternatif hamle Stockfish 19 ile sınıflandırma, oklar ve açıklama için analiz ediliyor…"
+    "alt.analyzing_body": "Alternatif hamle Stockfish 19 ile sınıflandırma, oklar ve açıklama için analiz ediliyor…",
+    "dl.live_label": "Canlı",
+    "dl.total": "toplam indirme",
+    "dl.latest_prefix": "Son sürüm",
+    "dl.all_releases": "Tüm sürümler"
   },
   "uk": {
     "nav.web_app": "Веб-додаток",
@@ -2882,7 +2922,11 @@ const DICT = {
     "exp.best_was": " Краще було {best}.",
     "btn.undo_alt": "Скасувати",
     "alt.analyzing": "Аналіз…",
-    "alt.analyzing_body": "Аналіз альтернативного ходу у Stockfish 19 для оцінки, стрілок і пояснення…"
+    "alt.analyzing_body": "Аналіз альтернативного ходу у Stockfish 19 для оцінки, стрілок і пояснення…",
+    "dl.live_label": "Наживо",
+    "dl.total": "усього завантажень",
+    "dl.latest_prefix": "Остання",
+    "dl.all_releases": "Усі релізи"
   },
   "zh": {
     "nav.web_app": "网页版分析器",
@@ -3144,7 +3188,11 @@ const DICT = {
     "exp.best_was": " 更佳着法为 {best}。",
     "btn.undo_alt": "撤销",
     "alt.analyzing": "分析中…",
-    "alt.analyzing_body": "正在用 Stockfish 19 分析该变化着法以生成分类、箭头与讲解…"
+    "alt.analyzing_body": "正在用 Stockfish 19 分析该变化着法以生成分类、箭头与讲解…",
+    "dl.live_label": "实时",
+    "dl.total": "总下载量",
+    "dl.latest_prefix": "最新",
+    "dl.all_releases": "所有版本"
   },
   "ja": {
     "nav.web_app": "Web版を開く",
@@ -3406,7 +3454,11 @@ const DICT = {
     "exp.best_was": " 最善は {best} でした。",
     "btn.undo_alt": "戻す",
     "alt.analyzing": "解析中…",
-    "alt.analyzing_body": "Stockfish 19 で変化手順を解析し、評価・矢印・解説を生成中…"
+    "alt.analyzing_body": "Stockfish 19 で変化手順を解析し、評価・矢印・解説を生成中…",
+    "dl.live_label": "ライブ",
+    "dl.total": "総ダウンロード数",
+    "dl.latest_prefix": "最新",
+    "dl.all_releases": "すべてのリリース"
   },
   "ko": {
     "nav.web_app": "웹 앱 열기",
@@ -3668,7 +3720,11 @@ const DICT = {
     "exp.best_was": " 최선은 {best}였습니다.",
     "btn.undo_alt": "되돌리기",
     "alt.analyzing": "분석 중…",
-    "alt.analyzing_body": "Stockfish 19로 대안 수를 분석해 분류, 화살표, 해설을 생성하는 중…"
+    "alt.analyzing_body": "Stockfish 19로 대안 수를 분석해 분류, 화살표, 해설을 생성하는 중…",
+    "dl.live_label": "실시간",
+    "dl.total": "총 다운로드",
+    "dl.latest_prefix": "최신",
+    "dl.all_releases": "모든 릴리스"
   },
   "hi": {
     "nav.web_app": "वेब ऐप खोलें",
@@ -3930,7 +3986,11 @@ const DICT = {
     "exp.best_was": " बेहतर {best} था।",
     "btn.undo_alt": "पूर्ववत",
     "alt.analyzing": "विश्लेषण…",
-    "alt.analyzing_body": "वर्गीकरण, तीर और व्याख्या के लिए Stockfish 19 के साथ वैकल्पिक चाल का विश्लेषण जारी…"
+    "alt.analyzing_body": "वर्गीकरण, तीर और व्याख्या के लिए Stockfish 19 के साथ वैकल्पिक चाल का विश्लेषण जारी…",
+    "dl.live_label": "लाइव",
+    "dl.total": "कुल डाउनलोड",
+    "dl.latest_prefix": "नवीनतम",
+    "dl.all_releases": "सभी रिलीज़"
   },
   "ar": {
     "nav.web_app": "تطبيق الويب",
@@ -4192,7 +4252,11 @@ const DICT = {
     "exp.best_was": " الأفضل كان {best}.",
     "btn.undo_alt": "تراجع",
     "alt.analyzing": "جاري التحليل…",
-    "alt.analyzing_body": "تحليل النقلة البديلة بمحرك Stockfish 19 للتصنيف والأسهم والشرح…"
+    "alt.analyzing_body": "تحليل النقلة البديلة بمحرك Stockfish 19 للتصنيف والأسهم والشرح…",
+    "dl.live_label": "مباشر",
+    "dl.total": "إجمالي التنزيلات",
+    "dl.latest_prefix": "الأحدث",
+    "dl.all_releases": "كل الإصدارات"
   }
 };
 
