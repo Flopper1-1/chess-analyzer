@@ -18,10 +18,10 @@ import {
   lookupOpening,
   ratingFromAccuracy,
   summarizeAccuracy,
-} from './classify.js?v=1.17.0';
-import { StockfishWasmEngine } from './engine.js?v=1.17.0';
-import { WebGameLibrary } from './library.js?v=1.17.0';
-import { applyDomTranslations, getStoredLanguage, populateLanguageSelect, trWeb } from './web_i18n.js?v=1.17.0';
+} from './classify.js?v=1.17.1';
+import { StockfishWasmEngine } from './engine.js?v=1.17.1';
+import { WebGameLibrary } from './library.js?v=1.17.1';
+import { applyDomTranslations, getStoredLanguage, populateLanguageSelect, trWeb } from './web_i18n.js?v=1.17.1';
 
 const SAMPLE_TRICKY_PGN = `[Event "Blackburne Shilling Trap Demo"]
 [Site "Holly's Chess Analyzer Web"]
@@ -108,22 +108,34 @@ function parseTimeControl(tcStr) {
   return Number.isFinite(init) && init > 0 ? { init, inc } : { init: null, inc: 0 };
 }
 
-function extractMoveClocksFromPgn(pgnChess, headers, moveCount) {
+function extractMoveClocksFromPgn(pgnChess, headers, moveCount, rawPgn = '') {
   const { init, inc } = parseTimeControl(headers?.TimeControl || '');
-  const commentsByFen = new Map();
-  try {
-    for (const entry of pgnChess.getComments()) {
-      commentsByFen.set(entry.fen, entry.comment || '');
+  const rawClocks = [];
+  if (rawPgn) {
+    // Strip headers & nested variations, then pair each SAN move comment {...} sequentially
+    const body = rawPgn.replace(/\[[^\]]*\]/g, ' ').replace(/\([^)]*\)/g, ' ');
+    const tokRe = /\{([^}]*)\}|(\d+\.+)|([^\s]+)/g;
+    let tok;
+    let lastMoveIdx = -1;
+    while ((tok = tokRe.exec(body)) !== null) {
+      if (tok[1] !== undefined) {
+        if (lastMoveIdx >= 0) rawClocks[lastMoveIdx] = tok[1];
+      } else if (tok[2] !== undefined) {
+        continue;
+      } else if (tok[3] !== undefined) {
+        const w = tok[3];
+        if (/^(1-0|0-1|1\/2-1\/2|\*)$/.test(w) || /^\$\d+$/.test(w)) continue;
+        lastMoveIdx += 1;
+        rawClocks[lastMoveIdx] = rawClocks[lastMoveIdx] || '';
+      }
     }
-  } catch { /* ignore */ }
+  }
   const out = [];
   const prevClk = { w: init, b: init };
   const hist = pgnChess.history({ verbose: true });
-  const sim = new Chess(headers?.FEN || new Chess().fen());
   for (let i = 0; i < Math.min(moveCount, hist.length); i++) {
     const h = hist[i];
-    sim.move(h.san);
-    const comm = commentsByFen.get(sim.fen()) || '';
+    const comm = rawClocks[i] || '';
     const mc = CLK_RE.exec(comm);
     const me = EMT_RE.exec(comm);
     const clkSec = mc ? hmsToSec(mc[1], mc[2], mc[3]) : null;
@@ -303,7 +315,7 @@ function parsePgnText(raw) {
     if (bElo != null) headers.BlackElo = String(bElo);
     const startFen = headers.FEN || new Chess().fen();
     if (hist.length > 0 || Object.keys(headers).length > 0) {
-      const clocks = extractMoveClocksFromPgn(pgnChess, headers, hist.length);
+      const clocks = extractMoveClocksFromPgn(pgnChess, headers, hist.length, text);
       return { headers, startFen, history: hist, clocks, rawPgn: text };
     }
   } catch { /* try FEN fallback */ }

@@ -1,5 +1,5 @@
 import { Chess } from '../vendor/chess.js';
-import { trWeb } from './web_i18n.js?v=1.17.0';
+import { trWeb } from './web_i18n.js?v=1.17.1';
 
 export const PIECE_VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 export const BRILLIANT_CATEGORIES = ['queen', 'rook', 'bishop', 'knight', 'underpromotion'];
