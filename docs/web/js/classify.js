@@ -1,5 +1,5 @@
 import { Chess } from '../vendor/chess.js';
-import { trWeb } from './web_i18n.js?v=1.16.1';
+import { trWeb } from './web_i18n.js?v=1.17.0';
 
 export const PIECE_VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 export const BRILLIANT_CATEGORIES = ['queen', 'rook', 'bishop', 'knight', 'underpromotion'];
@@ -587,6 +587,14 @@ export function detectTrickyGeometry(fenBefore, moveUci, {
   return '';
 }
 
+export function ratingThresholdScale(elo = 2000) {
+  const eloC = Math.max(400.0, Math.min(3000.0, Number(elo ?? 2000)));
+  if (eloC <= 2000.0) {
+    return 1.0 + 0.45 * ((2000.0 - eloC) / 1600.0);
+  }
+  return 1.0 - 0.25 * ((eloC - 2000.0) / 1000.0);
+}
+
 export function classifyModern({
   loss, isBest, playedWpAfter, bestWp, secondWp, sacrifice, wpBefore,
   lenient = false, underpromoBrilliant = false,
@@ -598,12 +606,18 @@ export function classifyModern({
   prevCritical = false, alreadyOverwhelming = false,
   isTricky = false, trickyType = '',
   matDiffBefore = 0, elo = 2000, isCheckmate = false,
-  secondCp = null,
+  secondCp = null, ratingAdjusted = false,
 }) {
   let effLoss = Math.max(0.0, Number(loss || 0));
+  const s = ratingAdjusted ? ratingThresholdScale(elo) : 1.0;
+  const excT = 2.0 * s;
+  const inaccT = 5.0 * s;
+  const mistT = 10.0 * s;
+  const blunT = 20.0 * s;
 
-  const maxBrilLoss = lenient ? 5.0 : 2.5;
-  const minBrilAfter = lenient ? 38.0 : 46.5;
+  const maxBrilLoss = (lenient ? 5.0 : 2.5) * (ratingAdjusted ? s : 1.0);
+  let minBrilAfter = lenient ? 38.0 : 46.5;
+  if (ratingAdjusted) minBrilAfter = Math.max(30.0, Math.min(56.0, minBrilAfter - (s - 1.0) * 16.0));
   const minBrilCp = lenient ? -100 : -35;
   const maxBrilBefore = lenient ? 95.0 : 90.0;
   const maxBrilCpBefore = lenient ? 900 : 600;
@@ -629,21 +643,21 @@ export function classifyModern({
   if (oppGift && effLoss >= 10.0 && (playedWpAfter >= wpBefore - 8.0 || playedWpAfter >= 32.0)) return 'miss';
   if (effLoss > 8.0 && effLoss <= 22.0 && playedWpAfter >= 30.0 && playedWpAfter < 60.0 && bestWp >= 72.0 && (bestCp == null || bestCp >= 175)) return 'miss';
 
-  if (effLoss > 20.0) {
-    const stillAheadMid = playedWpAfter >= 50.8 && (cpAfter == null || cpAfter >= 10) && phase !== 'endgame' && effLoss <= 28.0;
-    const alreadyWorseEvasion = inCheck && bestWp < 43.0 && effLoss <= 26.0;
-    const moderateConcession = effLoss <= 22.8 && playedWpAfter >= 20.0 && !sacrifice;
+  if (effLoss > blunT) {
+    const stillAheadMid = playedWpAfter >= 50.8 && (cpAfter == null || cpAfter >= 10) && phase !== 'endgame' && effLoss <= blunT + 8.0 * s;
+    const alreadyWorseEvasion = inCheck && bestWp < 43.0 && effLoss <= blunT + 6.0 * s;
+    const moderateConcession = effLoss <= blunT + 2.8 * s && playedWpAfter >= 20.0 && !sacrifice;
     if (stillAheadMid || alreadyWorseEvasion || moderateConcession) return '?';
     return '??';
   }
 
-  const trickyMax = playedWpAfter >= 22.0 ? 11.0 : 9.0;
+  const trickyMax = (playedWpAfter >= 22.0 ? 11.0 : 9.0) * (ratingAdjusted ? s : 1.0);
   if (isTricky && !isBest && !isRecapture && !repeatsPosition && !pendulumReturn && effLoss >= 1.0 && effLoss <= trickyMax && (effLoss >= 1.2 || sacrifice) && playedWpAfter >= 20.0 && playedWpAfter <= 84.0) {
     return '!?';
   }
 
-  if (effLoss > 10.0) return '?';
-  if (effLoss > 5.0 || ((bestWp - wpBefore) >= 7.0 && givesCheck && effLoss >= 1.45)) return '?!';
+  if (effLoss > mistT) return '?';
+  if (effLoss > inaccT || ((bestWp - wpBefore) >= 7.0 && givesCheck && effLoss >= 1.45)) return '?!';
 
   if (isBest && !isRecapture && !repeatsPosition && !preAttackedFreePiece && !pendulumReturn && !isCheckmate && (bestCp == null || bestCp < 9000)) {
     const onlyDrawingHold = playedWpAfter >= 38.0 && playedWpAfter < 52.0 && wpBefore <= 46.0 && secondWp != null && secondWp <= 22.0 && (bestWp - secondWp) >= 16.0;
@@ -666,21 +680,321 @@ export function classifyModern({
   }
 
   if (isBest && !repeatsPosition) return '+++';
-  if (effLoss <= 2.0) return '++';
+  if (effLoss <= excT) return '++';
   return '+';
 }
 
-export function classifyLegacy({ loss, isBest, playedWpAfter, bestWp, secondWp, sacrifice, wpBefore, lenient = false, underpromoBrilliant = false }) {
-  if (loss > 5 && bestWp >= 70 && playedWpAfter >= 30 && playedWpAfter < 60) return 'miss';
-  if (loss > 20) return '??';
-  if (loss > 10) return '?';
-  if (loss > 5) return '?!';
-  const [maxL, minA, maxB] = lenient ? [5, 35, 95] : [2, 45, 90];
+export function classifyLegacy({ loss, isBest, playedWpAfter, bestWp, secondWp, sacrifice, wpBefore, lenient = false, underpromoBrilliant = false, elo = 2000, ratingAdjusted = false }) {
+  const s = ratingAdjusted ? ratingThresholdScale(elo) : 1.0;
+  const excT = 2.0 * s;
+  const inaccT = 5.0 * s;
+  const mistT = 10.0 * s;
+  const blunT = 20.0 * s;
+  if (loss > inaccT && bestWp >= 70 && playedWpAfter >= 30 && playedWpAfter < 60) return 'miss';
+  if (loss > blunT) return '??';
+  if (loss > mistT) return '?';
+  if (loss > inaccT) return '?!';
+  let [maxL, minA, maxB] = lenient ? [5, 35, 95] : [2, 45, 90];
+  if (ratingAdjusted) {
+    maxL = maxL * s;
+    minA = Math.max(25.0, Math.min(55.0, minA - (s - 1.0) * 18.0));
+  }
   if ((sacrifice && loss <= maxL && playedWpAfter >= minA && wpBefore < maxB) || (underpromoBrilliant && loss <= maxL && playedWpAfter >= minA)) return '!!';
   if (isBest && secondWp != null && bestWp - secondWp >= 15 && wpBefore < 90) return '!';
   if (isBest) return '+++';
-  if (loss <= 2) return '++';
+  if (loss <= excT) return '++';
   return '+';
+}
+
+// -----------------------------------------------------------------------------
+// 1:1 port of fairplay.py: Multi-signal Cheater Probability estimator
+// -----------------------------------------------------------------------------
+function interpCurve(x, anchors) {
+  if (x <= anchors[0][0]) return anchors[0][1];
+  for (let i = 0; i < anchors.length - 1; i++) {
+    const [x0, y0] = anchors[i];
+    const [x1, y1] = anchors[i + 1];
+    if (x <= x1) return y0 + ((y1 - y0) * (x - x0)) / Math.max(1e-9, x1 - x0);
+  }
+  return anchors[anchors.length - 1][1];
+}
+
+const EXP_ACC_ANCHORS = [
+  [400, 52], [600, 58], [1000, 67], [1400, 74], [1800, 81], [2200, 87], [2600, 92], [2900, 94.5], [3200, 96],
+];
+const ACC_SD_ANCHORS = [
+  [400, 12.5], [800, 11], [1200, 9.5], [1600, 8.2], [2000, 6.8], [2400, 5.5], [2800, 4.5], [3200, 4.0],
+];
+const EXP_TOP1_ANCHORS = [
+  [400, 0.22], [600, 0.27], [1000, 0.34], [1400, 0.41], [1800, 0.48], [2200, 0.55], [2600, 0.61], [2900, 0.65], [3200, 0.68],
+];
+
+const clampFp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+const sigmoidFp = (z) => 1.0 / (1.0 + Math.exp(-clampFp(z, -20, 20)));
+
+function parseValidEloFp(val) {
+  if (val == null) return null;
+  const s = String(val).trim();
+  if (!s || s === '?') return null;
+  const n = Math.trunc(Number(s));
+  return Number.isFinite(n) && n >= 100 && n <= 3500 ? n : null;
+}
+
+function isTop1MatchFp(r) {
+  const sym = String(r.symbol || '').trim();
+  if (sym === '+++' || sym === '!' || sym === '!!') return true;
+  return Number(r.loss ?? 100) <= 0.4;
+}
+
+function decisionWeightFp(r) {
+  const eb = r.cpBefore;
+  if (eb == null) return 1.0;
+  return Math.abs(Number(eb)) > 650 ? 0.25 : 1.0;
+}
+
+function gapCpFp(r) {
+  if (r.secondCp == null || r.bestCp == null) return null;
+  return Math.max(0, Number(r.bestCp) - Number(r.secondCp));
+}
+
+function analyzeTimingFp(nonBook, effectiveElo, decisionAcc) {
+  const times = [];
+  for (const r of nonBook) {
+    const mt = r.moveTime;
+    if (mt == null || !Number.isFinite(Number(mt)) || Number(mt) < 0) continue;
+    times.push([r, Number(mt)]);
+  }
+  if (times.length < 6) {
+    return {
+      timingAvailable: false,
+      timingCount: times.length,
+      timingCv: null,
+      timingAnomaly: 0,
+      flatCadence: false,
+      relayBand: false,
+      complexityMismatch: false,
+      medianTime: null,
+    };
+  }
+  const vals = times.map(([, t]) => t);
+  const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
+  const variance = vals.reduce((a, b) => a + (b - mean) ** 2, 0) / vals.length;
+  const cv = mean > 1e-6 ? Math.sqrt(variance) / mean : 1.0;
+  const sv = [...vals].sort((a, b) => a - b);
+  const mid = Math.floor(sv.length / 2);
+  const median = sv.length % 2 === 1 ? sv[mid] : 0.5 * (sv[mid - 1] + sv[mid]);
+
+  const flatCadence = mean >= 2.0 && cv < 0.38;
+  const cvScore = mean >= 2.0 && cv < 0.45 ? clampFp((0.45 - cv) / 0.28, 0, 1) * 1.6 : 0;
+
+  let bandRatio = 0;
+  let bandScore = 0;
+  if (median >= 2.5 && median <= 12.0) {
+    const lo = median * 0.75;
+    const hi = median * 1.25;
+    bandRatio = vals.filter((v) => v >= lo && v <= hi).length / vals.length;
+    bandScore = clampFp((bandRatio - 0.58) / 0.30, 0, 1) * 1.15;
+  }
+  const relayBand = median >= 2.5 && median <= 12.0 && bandRatio >= 0.65;
+
+  let forcedSlow = 0;
+  let sharpFast = 0;
+  let sharpTotal = 0;
+  for (const [r, mt] of times) {
+    if (String(r.symbol || '').trim() === 'forced' && mt >= 3.0) forcedSlow += 1;
+    const gap = gapCpFp(r);
+    if (gap != null && gap >= 120 && isTop1MatchFp(r)) {
+      sharpTotal += 1;
+      if (mt < 1.8 && effectiveElo < 1900) sharpFast += 1;
+    }
+  }
+  const complexityMismatch = forcedSlow >= 1 || (sharpTotal >= 2 && sharpFast / sharpTotal >= 0.65);
+  let mismatchScore = forcedSlow >= 1 ? Math.min(0.9, 0.55 * forcedSlow) : 0;
+  if (sharpTotal >= 2 && sharpFast / sharpTotal >= 0.55) {
+    mismatchScore += clampFp((sharpFast / sharpTotal - 0.45) / 0.45, 0, 1) * 1.1;
+  }
+
+  const rawAnomaly = clampFp(cvScore + bandScore + mismatchScore, 0, 3.2);
+  const perfGate = clampFp((decisionAcc - 74.0) / 16.0, 0, 1);
+  return {
+    timingAvailable: true,
+    timingCount: times.length,
+    timingCv: Number(cv.toFixed(3)),
+    timingAnomaly: Number((rawAnomaly * perfGate).toFixed(3)),
+    flatCadence: flatCadence && perfGate > 0.25,
+    relayBand: relayBand && perfGate > 0.25,
+    complexityMismatch: complexityMismatch && perfGate > 0.25,
+    medianTime: Number(median.toFixed(2)),
+  };
+}
+
+function detectToggleStreakFp(decisions, effectiveElo) {
+  const n = decisions.length;
+  if (n < 10 || effectiveElo >= 2200) return [false, 0, 0];
+  const flags = decisions.map((r) => (isTop1MatchFp(r) ? 1 : 0));
+  const losses = decisions.map((r) => Math.max(0, Number(r.loss || 0)));
+  let bestLen = 0;
+  let bestMatch = 0;
+  for (let s = 0; s < n; s++) {
+    for (let e = s + 10; e <= n; e++) {
+      const len = e - s;
+      let lSum = 0;
+      let mSum = 0;
+      for (let k = s; k < e; k++) {
+        lSum += losses[k];
+        mSum += flags[k];
+      }
+      const avgLoss = lSum / len;
+      const mRate = mSum / len;
+      if (mRate >= 0.85 && avgLoss < 1.0 && (len > bestLen || (len === bestLen && mRate > bestMatch))) {
+        bestLen = len;
+        bestMatch = mRate;
+      }
+    }
+  }
+  return [bestLen >= 10, bestLen, Number((bestMatch * 100).toFixed(1))];
+}
+
+function riskLevelForFp(prob) {
+  if (prob == null) return 'insufficient';
+  if (prob >= 70) return 'high';
+  if (prob >= 40) return 'elevated';
+  if (prob >= 20) return 'moderate';
+  return 'low';
+}
+
+function analyzeCheaterSide(moves, color, actualElo) {
+  const mine = moves.filter((r) => r && r.color === color && r.analysed);
+  const nonBook = mine.filter((r) => !r.book && String(r.symbol || '').trim() !== '/');
+  const decisions = nonBook.filter((r) => String(r.symbol || '').trim() !== 'forced');
+  const nDec = decisions.length;
+  const effectiveElo = actualElo != null ? actualElo : 1500;
+  const eloWeight = actualElo != null ? 1.0 : 0.72;
+
+  if (nDec < 4) {
+    return {
+      probability: null,
+      riskLevel: 'insufficient',
+      actualElo,
+      effectiveElo,
+      decisionMoves: nDec,
+      decisionAcc: null,
+      top1MatchPct: null,
+      expectedTop1Pct: Number((interpCurve(effectiveElo, EXP_TOP1_ANCHORS) * 100).toFixed(1)),
+      ipr: null,
+      timingAvailable: false,
+      timingCv: null,
+      timingAnomaly: 0,
+      toggleDetected: false,
+      toggleStreakLen: 0,
+      factors: [],
+    };
+  }
+
+  const weights = decisions.map(decisionWeightFp);
+  const wSum = Math.max(1e-6, weights.reduce((a, b) => a + b, 0));
+  const decisionAcc = clampFp(
+    decisions.reduce((acc, r, idx) => acc + weights[idx] * rawMoveAccuracy(r.loss || 0, null, null, false), 0) / wSum,
+    0,
+    100,
+  );
+  const ipr = ratingFromAccuracy(decisionAcc);
+
+  const expAcc = interpCurve(effectiveElo, EXP_ACC_ANCHORS);
+  const accSd = interpCurve(effectiveElo, ACC_SD_ANCHORS);
+  const zAcc = (decisionAcc - expAcc) / Math.max(3.5, accSd);
+  const iprGap = ipr - effectiveElo;
+
+  let wEff = 0;
+  let matchSum = 0;
+  let sharpMatches = 0;
+  let sharpTotal = 0;
+  decisions.forEach((r, idx) => {
+    const gap = gapCpFp(r);
+    const isSharp = gap != null && gap >= 80;
+    const mw = weights[idx] * (isSharp ? 1.35 : 1.0);
+    const matched = isTop1MatchFp(r);
+    wEff += mw;
+    if (matched) matchSum += mw;
+    if (isSharp) {
+      sharpTotal += 1;
+      if (matched) sharpMatches += 1;
+    }
+  });
+  wEff = Math.max(1e-6, wEff);
+  const top1Rate = matchSum / wEff;
+  const expTop1 = interpCurve(effectiveElo, EXP_TOP1_ANCHORS);
+  const top1Sd = Math.sqrt(Math.max(1e-4, expTop1 * (1 - expTop1)) / Math.max(4, wEff));
+  const zMatch = (top1Rate - expTop1) / Math.max(0.04, top1Sd);
+
+  let sharpBonus = 0;
+  if (sharpTotal >= 4) {
+    const sharpRate = sharpMatches / sharpTotal;
+    if (sharpRate > expTop1 + 0.22) sharpBonus = clampFp((sharpRate - expTop1 - 0.18) * 3.0, 0, 1.4);
+  }
+
+  const [toggleDetected, toggleLen, toggleMatchPct] = detectToggleStreakFp(decisions, effectiveElo);
+  let toggleBonus = 0;
+  if (toggleDetected) {
+    const ef = clampFp((2200 - effectiveElo) / 900, 0.35, 1.35);
+    const lf = clampFp((toggleLen - 8) / 8, 0.6, 1.5);
+    toggleBonus = 2.1 * ef * lf;
+  }
+
+  const blunders = decisions.filter((r) => String(r.symbol || '').trim() === '??').length;
+  const mistakes = decisions.filter((r) => String(r.symbol || '').trim() === '?').length;
+  let blunderDampen = 0;
+  if (!toggleDetected) {
+    if (blunders >= 2) blunderDampen = Math.min(2.6, 1.15 * blunders + 0.35 * mistakes);
+    else if (blunders === 1 && mistakes >= 2) blunderDampen = 1.25;
+    else if (blunders === 1 && decisionAcc < 88) blunderDampen = 0.65;
+  }
+
+  const timing = analyzeTimingFp(nonBook, effectiveElo, decisionAcc);
+  const sampleConf = nDec / (nDec + 14.0);
+  const accContrib = Math.max(-1.6, zAcc * 1.15) * eloWeight;
+  const matchContrib = Math.max(-1.4, zMatch * 0.92) * eloWeight;
+  const iprBonus = iprGap >= 600 ? clampFp((iprGap - 500) / 550, 0, 2.2) * eloWeight : 0;
+  const synergy = zAcc >= 2.0 && zMatch >= 1.8 && decisionAcc >= 89 ? 1.35 * eloWeight : 0;
+  let rawEv = accContrib + matchContrib + iprBonus + sharpBonus + toggleBonus + timing.timingAnomaly * 1.15 + synergy - blunderDampen;
+  if (effectiveElo >= 2450 && !timing.flatCadence && !timing.complexityMismatch) rawEv -= 0.75;
+
+  const prob = clampFp(sigmoidFp(-3.4 + sampleConf * rawEv) * 100.0, 0.1, 99.5);
+  const factors = [];
+  if (iprGap >= 400) factors.push({ code: 'ipr_spike', ipr, elo: effectiveElo });
+  if (top1Rate - expTop1 >= 0.18) factors.push({ code: 'high_match', pct: Number((top1Rate * 100).toFixed(1)), exp: Number((expTop1 * 100).toFixed(1)) });
+  if (toggleDetected) factors.push({ code: 'toggle_streak', len: toggleLen, pct: toggleMatchPct });
+  if (timing.flatCadence) factors.push({ code: 'flat_clock', cv: timing.timingCv });
+  if (timing.relayBand) factors.push({ code: 'relay_band', med: timing.medianTime });
+  if (timing.complexityMismatch) factors.push({ code: 'clock_mismatch' });
+  if (blunders >= 2 && !toggleDetected) factors.push({ code: 'human_errors', n: blunders });
+
+  return {
+    probability: Number(prob.toFixed(1)),
+    riskLevel: riskLevelForFp(prob),
+    actualElo,
+    effectiveElo,
+    decisionMoves: nDec,
+    decisionAcc: Number(decisionAcc.toFixed(1)),
+    top1MatchPct: Number((top1Rate * 100).toFixed(1)),
+    expectedTop1Pct: Number((expTop1 * 100).toFixed(1)),
+    ipr,
+    timingAvailable: timing.timingAvailable,
+    timingCv: timing.timingCv,
+    timingAnomaly: timing.timingAnomaly,
+    toggleDetected,
+    toggleStreakLen: toggleLen,
+    factors,
+  };
+}
+
+export function computeCheaterProbability(moves, headers = {}, whiteElo = null, blackElo = null) {
+  const wElo = parseValidEloFp(whiteElo ?? headers?.WhiteElo ?? headers?.WhiteRating);
+  const bElo = parseValidEloFp(blackElo ?? headers?.BlackElo ?? headers?.BlackRating);
+  return {
+    w: analyzeCheaterSide(moves || [], 'w', wElo),
+    b: analyzeCheaterSide(moves || [], 'b', bElo),
+  };
 }
 
 function findHangingCaptures(boardAfter, victimSide) {

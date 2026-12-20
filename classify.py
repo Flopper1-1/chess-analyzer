@@ -570,18 +570,39 @@ def is_deadlocked_position(board: chess.Board, pv=None) -> bool:
     return False
 
 
+def rating_threshold_scale(elo: float = 2000.0) -> float:
+    """Scale classification loss thresholds smoothly by player Elo when rating-adjusted mode is enabled.
+
+    At 2000 Elo returns 1.0 (baseline).
+    Below 2000 Elo scales upward up to 1.45x at 400 Elo (more forgiving).
+    Above 2000 Elo scales downward to 0.75x at 3000 Elo (stricter).
+    """
+    elo_c = max(400.0, min(3000.0, float(elo if elo is not None else 2000.0)))
+    if elo_c <= 2000.0:
+        return 1.0 + 0.45 * ((2000.0 - elo_c) / 1600.0)
+    return 1.0 - 0.25 * ((elo_c - 2000.0) / 1000.0)
+
+
 def classify_legacy(loss, is_best, played_wp_after, best_wp, second_wp, sacrifice, wp_before,
-                    lenient=False, underpromo_brilliant=False):
+                    lenient=False, underpromo_brilliant=False, elo=2000, rating_adjusted=False):
     """Legacy win-probability threshold classification."""
-    if loss > 5 and best_wp >= 70 and 30 <= played_wp_after < 60:
+    s = rating_threshold_scale(elo) if rating_adjusted else 1.0
+    exc_t = 2.0 * s
+    inacc_t = 5.0 * s
+    mist_t = 10.0 * s
+    blun_t = 20.0 * s
+    if loss > inacc_t and best_wp >= 70 and 30 <= played_wp_after < 60:
         return "miss"
-    if loss > 20:
+    if loss > blun_t:
         return "??"
-    if loss > 10:
+    if loss > mist_t:
         return "?"
-    if loss > 5:
+    if loss > inacc_t:
         return "?!"
     max_loss, min_after, max_before = (5, 35, 95) if lenient else (2, 45, 90)
+    if rating_adjusted:
+        max_loss = max_loss * s
+        min_after = max(25.0, min(55.0, min_after - (s - 1.0) * 18.0))
     if (sacrifice and loss <= max_loss and played_wp_after >= min_after and wp_before < max_before) or (
         underpromo_brilliant and loss <= max_loss and played_wp_after >= min_after
     ):
@@ -590,7 +611,7 @@ def classify_legacy(loss, is_best, played_wp_after, best_wp, second_wp, sacrific
         return "!"
     if is_best:
         return "+++"
-    if loss <= 2:
+    if loss <= exc_t:
         return "++"
     return "+"
 
@@ -605,16 +626,23 @@ def classify_modern(loss, is_best, played_wp_after, best_wp, second_wp, sacrific
                     prev_critical=False, already_overwhelming=False,
                     is_tricky=False, tricky_type="",
                     mat_diff_before=0, elo=2000, is_checkmate=False,
-                    second_cp=None):
+                    second_cp=None, rating_adjusted=False):
     """Modern expected-points context-aware move classification.
 
     All expected-points percentages (0..100) and centipawn values are from the mover's point of view.
     """
     eff_loss = max(0.0, float(loss))
+    s = rating_threshold_scale(elo) if rating_adjusted else 1.0
+    exc_thresh = 2.0 * s
+    inacc_thresh = 5.0 * s
+    mist_thresh = 10.0 * s
+    blun_thresh = 20.0 * s
 
     # 1. Brilliant (!!): A Sound Piece/Exchange Sacrifice or Tactical Underpromotion
-    max_bril_loss = 5.0 if lenient else 2.5
-    min_bril_after = 38.0 if lenient else 46.5
+    max_bril_loss = (5.0 if lenient else 2.5) * (s if rating_adjusted else 1.0)
+    min_bril_after = (38.0 if lenient else 46.5)
+    if rating_adjusted:
+        min_bril_after = max(30.0, min(56.0, min_bril_after - (s - 1.0) * 16.0))
     min_bril_cp = -100 if lenient else -35
     max_bril_before = 95.0 if lenient else 90.0
     max_bril_cp_before = 900 if lenient else 600
@@ -698,21 +726,21 @@ def classify_modern(loss, is_best, played_wp_after, best_wp, second_wp, sacrific
         return "miss"
 
     # 5. Blunder (??) vs Mistake (?) vs Tricky (!?) boundary:
-    if eff_loss > 20.0:
+    if eff_loss > blun_thresh:
         still_ahead_mid = (
             played_wp_after >= 50.8
             and (cp_after is None or cp_after >= 10)
             and phase != "endgame"
-            and eff_loss <= 28.0
+            and eff_loss <= blun_thresh + 8.0 * s
         )
-        already_worse_evasion = in_check and best_wp < 43.0 and eff_loss <= 26.0
-        moderate_concession = eff_loss <= 22.8 and played_wp_after >= 20.0 and not sacrifice
+        already_worse_evasion = in_check and best_wp < 43.0 and eff_loss <= blun_thresh + 6.0 * s
+        moderate_concession = eff_loss <= blun_thresh + 2.8 * s and played_wp_after >= 20.0 and not sacrifice
         if still_ahead_mid or already_worse_evasion or moderate_concession:
             return "?"
         return "??"
 
     # 6. Tricky (!?): Good move or borderline Inaccuracy posing an immediate human-hard tactical threat/sacrifice
-    tricky_max_loss = 11.0 if played_wp_after >= 22.0 else 9.0
+    tricky_max_loss = (11.0 if played_wp_after >= 22.0 else 9.0) * (s if rating_adjusted else 1.0)
     if (
         is_tricky
         and not is_best
@@ -725,12 +753,12 @@ def classify_modern(loss, is_best, played_wp_after, best_wp, second_wp, sacrific
     ):
         return "!?"
 
-    if eff_loss > 10.0:
+    if eff_loss > mist_thresh:
         return "?"
 
     # 7. Inaccuracy (?!):
     opp_mistake_check = (best_wp - wp_before) >= 7.0 and gives_check and eff_loss >= 1.45
-    if eff_loss > 5.0 or opp_mistake_check:
+    if eff_loss > inacc_thresh or opp_mistake_check:
         return "?!"
 
     # 8. Great Move (!): Finding the critical best move in a sharp or game-changing position
@@ -827,7 +855,7 @@ def classify_modern(loss, is_best, played_wp_after, best_wp, second_wp, sacrific
     # Moves that repeat a prior board position in an equal/non-losing state are Excellent (++), not Best (+++).
     if is_best and not repeats_position:
         return "+++"
-    if eff_loss <= 2.0:
+    if eff_loss <= exc_thresh:
         return "++"
     return "+"
 
@@ -842,12 +870,13 @@ def classify(loss, is_best, played_wp_after, best_wp, second_wp, sacrifice, wp_b
              prev_critical=False, already_overwhelming=False,
              is_tricky=False, tricky_type="",
              mat_diff_before=0, elo=2000, is_checkmate=False,
-             second_cp=None):
+             second_cp=None, rating_adjusted: bool = False):
     """Return an annotation symbol using the selected classification system ('modern' or 'legacy')."""
     if system == "legacy":
         return classify_legacy(
             loss, is_best, played_wp_after, best_wp, second_wp, sacrifice, wp_before,
             lenient=lenient, underpromo_brilliant=underpromo_brilliant,
+            elo=elo, rating_adjusted=rating_adjusted,
         )
     return classify_modern(
         loss, is_best, played_wp_after, best_wp, second_wp, sacrifice, wp_before,
@@ -860,7 +889,7 @@ def classify(loss, is_best, played_wp_after, best_wp, second_wp, sacrifice, wp_b
         prev_critical=prev_critical, already_overwhelming=already_overwhelming,
         is_tricky=is_tricky, tricky_type=tricky_type,
         mat_diff_before=mat_diff_before, elo=elo, is_checkmate=is_checkmate,
-        second_cp=second_cp,
+        second_cp=second_cp, rating_adjusted=rating_adjusted,
     )
 
 

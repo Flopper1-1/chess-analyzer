@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./web/css/app.css?v=1.16.1" />
+  <link rel="stylesheet" href="./web/css/app.css?v=1.17.0" />
 </head>
 <body>
   <div class="app-shell">
@@ -117,6 +117,7 @@
         <!-- Panel Tabs -->
         <div class="panel-tabs">
           <button class="ptab active" id="tabMovesBtn" type="button" data-i18n="tab.moves">Moves</button>
+          <button class="ptab" id="tabCheaterBtn" type="button" data-i18n="tab.cheater">Cheater Probability</button>
           <button class="ptab" id="tabSummaryBtn" type="button" data-i18n="tab.summary">Summary &amp; Graph</button>
         </div>
 
@@ -133,6 +134,10 @@
               <tbody id="movesBody"></tbody>
             </table>
           </div>
+        </div>
+
+        <div class="panel-pane hidden" id="paneCheater">
+          <div class="cheater-pane" id="cheaterPane"></div>
         </div>
 
         <div class="panel-pane hidden" id="paneSummary">
@@ -296,6 +301,25 @@
     </div>
   </div>
 
+  <!-- Modal: One-Time Rating-Adjusted Annotations Prompt -->
+  <div class="modal-backdrop hidden" id="modalRatingPrompt" role="dialog" aria-modal="true" aria-labelledby="modalRatingPromptTitle">
+    <div class="modal" style="max-width:440px;">
+      <div class="modal-header">
+        <h2 id="modalRatingPromptTitle" data-i18n="prompt.rating_adj_title">Rating-Adjusted Annotations</h2>
+        <button class="modal-close" id="btnRatingPromptClose" type="button" aria-label="Close">×</button>
+      </div>
+      <div class="modal-body">
+        <p style="margin:0;color:var(--muted);font-size:14px;line-height:1.6;" data-i18n="prompt.rating_adj_body">
+          Would you like move annotations (Inaccuracy, Mistake, Blunder, etc.) to adjust automatically based on player rating? This option is OFF by default and can be changed anytime in Settings. This prompt will only appear once.
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button class="tb-btn" id="btnRatingPromptKeepOff" type="button" data-i18n="prompt.rating_adj_keep_off">Keep Off (Default)</button>
+        <button class="primary-btn" id="btnRatingPromptTurnOn" type="button" data-i18n="prompt.rating_adj_turn_on">Turn On</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Promotion Picker Overlay -->
   <div class="modal-backdrop hidden" id="modalPromo" role="dialog" aria-modal="true" aria-label="Promote pawn">
     <div class="promo-box" id="promoChoices"></div>
@@ -303,6 +327,6 @@
 
   <div class="toast hidden" id="toast"></div>
 
-  <script type="module" src="./web/js/app.js?v=1.16.1"></script>
+  <script type="module" src="./web/js/app.js?v=1.17.0"></script>
 </body>
 </html>

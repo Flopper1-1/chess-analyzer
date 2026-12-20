@@ -6,6 +6,7 @@ import {
   brilliantCategory,
   classifyLegacy,
   classifyModern,
+  computeCheaterProbability,
   computeTacticalArrows,
   detectTrickyGeometry,
   evalBarPct,
@@ -17,20 +18,23 @@ import {
   lookupOpening,
   ratingFromAccuracy,
   summarizeAccuracy,
-} from './classify.js?v=1.16.1';
-import { StockfishWasmEngine } from './engine.js?v=1.16.1';
-import { WebGameLibrary } from './library.js?v=1.16.1';
-import { applyDomTranslations, getStoredLanguage, populateLanguageSelect, trWeb } from './web_i18n.js?v=1.16.1';
+} from './classify.js?v=1.17.0';
+import { StockfishWasmEngine } from './engine.js?v=1.17.0';
+import { WebGameLibrary } from './library.js?v=1.17.0';
+import { applyDomTranslations, getStoredLanguage, populateLanguageSelect, trWeb } from './web_i18n.js?v=1.17.0';
 
 const SAMPLE_TRICKY_PGN = `[Event "Blackburne Shilling Trap Demo"]
 [Site "Holly's Chess Analyzer Web"]
 [Date "2026.12.17"]
 [White "Greedy Player"]
 [Black "Tricky Tactician"]
+[WhiteElo "1350"]
+[BlackElo "1420"]
+[TimeControl "300+0"]
 [Result "0-1"]
 [Termination "Tricky Tactician won by checkmate"]
 
-1. e4 e5 2. Nf3 Nc6 3. Bc4 Nd4 4. Nxe5 Qg5 5. Nxf7 Qxg2 6. Rf1 Qxe4+ 7. Be2 Nf3# 0-1`;
+1. e4 {[%clk 0:04:58]} e5 {[%clk 0:04:57]} 2. Nf3 {[%clk 0:04:55]} Nc6 {[%clk 0:04:53]} 3. Bc4 {[%clk 0:04:50]} Nd4 {[%clk 0:04:48]} 4. Nxe5 {[%clk 0:04:42]} Qg5 {[%clk 0:04:44]} 5. Nxf7 {[%clk 0:04:33]} Qxg2 {[%clk 0:04:40]} 6. Rf1 {[%clk 0:04:19]} Qxe4+ {[%clk 0:04:36]} 7. Be2 {[%clk 0:04:11]} Nf3# {[%clk 0:04:32]} 0-1`;
 
 const BOARD_THEMES = {
   black_white: { light: '#f0f0f0', dark: '#262626', cLight: '#4a4a4a', cDark: '#d4d4d4' },
@@ -48,6 +52,103 @@ const PIECE_ASSET = {
 };
 
 const SETTINGS_KEY = 'holly_chess_analyzer_web_settings_v1';
+const RATING_PROMPT_KEY = 'hca_rating_adj_prompt_v117_shown';
+
+const ELO_KV_RE = /(?:\[\s*(WhiteElo|BlackElo|WhiteRating|BlackRating|Elo|Rating)\s+"(\d{3,4})"\s*\]|\b(WhiteElo|BlackElo|WhiteRating|BlackRating|Elo|Rating)\s*[:=]\s*(\d{3,4})\b)/gi;
+const CLK_RE = /\[%clk\s+(?:(\d+):)?(\d+):(\d+(?:\.\d+)?)\]/i;
+const EMT_RE = /\[%emt\s+(?:(\d+):)?(\d+):(\d+(?:\.\d+)?)\]/i;
+
+function validElo(raw) {
+  const s = String(raw ?? '').trim();
+  if (!s || s === '?') return null;
+  const v = Math.trunc(Number(s));
+  return Number.isFinite(v) && v >= 100 && v <= 3500 ? v : null;
+}
+
+function extractPlayerElos(headers, rawText = '') {
+  let wElo = validElo(headers?.WhiteElo ?? headers?.WhiteRating);
+  let bElo = validElo(headers?.BlackElo ?? headers?.BlackRating);
+  if ((wElo == null || bElo == null) && rawText) {
+    let single = null;
+    ELO_KV_RE.lastIndex = 0;
+    let m;
+    while ((m = ELO_KV_RE.exec(String(rawText))) !== null) {
+      const key = (m[1] || m[3] || '').toLowerCase();
+      const val = validElo(m[2] || m[4]);
+      if (val == null) continue;
+      if ((key === 'whiteelo' || key === 'whiterating') && wElo == null) wElo = val;
+      else if ((key === 'blackelo' || key === 'blackrating') && bElo == null) bElo = val;
+      else if ((key === 'elo' || key === 'rating') && single == null) single = val;
+    }
+    if (single != null) {
+      if (wElo == null) wElo = single;
+      if (bElo == null) bElo = single;
+    }
+  }
+  return { wElo, bElo };
+}
+
+function hmsToSec(h, m, s) {
+  return (h ? Number(h) : 0) * 3600 + Number(m) * 60 + Number(s);
+}
+
+function parseTimeControl(tcStr) {
+  const raw = String(tcStr || '').trim();
+  if (!raw || raw === '-' || raw === '?') return { init: null, inc: 0 };
+  let stage = raw.split(':')[0].trim();
+  if (stage.includes('/')) stage = stage.split('/', 2)[1].trim();
+  let inc = 0;
+  let base = stage;
+  if (stage.includes('+')) {
+    const [b, i] = stage.split('+', 2);
+    base = b;
+    inc = Math.max(0, Number(i) || 0);
+  }
+  const init = Number(base);
+  return Number.isFinite(init) && init > 0 ? { init, inc } : { init: null, inc: 0 };
+}
+
+function extractMoveClocksFromPgn(pgnChess, headers, moveCount) {
+  const { init, inc } = parseTimeControl(headers?.TimeControl || '');
+  const commentsByFen = new Map();
+  try {
+    for (const entry of pgnChess.getComments()) {
+      commentsByFen.set(entry.fen, entry.comment || '');
+    }
+  } catch { /* ignore */ }
+  const out = [];
+  const prevClk = { w: init, b: init };
+  const hist = pgnChess.history({ verbose: true });
+  const sim = new Chess(headers?.FEN || new Chess().fen());
+  for (let i = 0; i < Math.min(moveCount, hist.length); i++) {
+    const h = hist[i];
+    sim.move(h.san);
+    const comm = commentsByFen.get(sim.fen()) || '';
+    const mc = CLK_RE.exec(comm);
+    const me = EMT_RE.exec(comm);
+    const clkSec = mc ? hmsToSec(mc[1], mc[2], mc[3]) : null;
+    const emtSec = me ? hmsToSec(me[1], me[2], me[3]) : null;
+    const mover = h.color;
+    let spent = null;
+    if (emtSec != null) spent = Math.max(0, emtSec);
+    else if (clkSec != null && prevClk[mover] != null) {
+      const prev = prevClk[mover];
+      const ply = i + 1;
+      if (ply <= 2 && init == null) spent = 0;
+      else if (ply <= 2 && Math.abs(clkSec - prev) < 1e-6) spent = 0;
+      else {
+        const effInc = ply > 2 || clkSec > prev ? inc : 0;
+        spent = Math.max(0, prev + effInc - clkSec);
+      }
+    }
+    if (clkSec != null) prevClk[mover] = clkSec;
+    out.push({
+      clockSeconds: clkSec,
+      moveTime: spent,
+    });
+  }
+  return out;
+}
 
 const DEFAULT_SETTINGS = {
   playerName: '',
@@ -166,25 +267,59 @@ function parsePgnText(raw) {
   const text = String(raw || '').trim();
   if (!text) return null;
 
+  // Try FEN string first if it looks like a FEN (preserving trailing/companion ratings)
+  const firstLine = (text.split(/\r?\n/).find((l) => l.trim()) || '').trim();
+  if (firstLine.includes('/') && !/^\d+\./.test(firstLine)) {
+    const toks = firstLine.split(/\s+/);
+    for (const n of [6, 4, 2]) {
+      if (toks.length >= n) {
+        const cand = toks.slice(0, n).join(' ');
+        try {
+          const fenChess = new Chess(cand);
+          const { wElo, bElo } = extractPlayerElos({}, text);
+          const headers = { White: 'White', Black: 'Black', Result: '*', FEN: fenChess.fen() };
+          if (wElo != null) headers.WhiteElo = String(wElo);
+          if (bElo != null) headers.BlackElo = String(bElo);
+          return {
+            headers,
+            startFen: fenChess.fen(),
+            history: [],
+            clocks: [],
+            rawPgn: text,
+          };
+        } catch { /* keep trying */ }
+      }
+    }
+  }
+
   // Try full PGN load
   const pgnChess = new Chess();
   try {
     pgnChess.loadPgn(text, { strict: false });
     const hist = pgnChess.history({ verbose: true });
     const headers = pgnChess.getHeaders();
+    const { wElo, bElo } = extractPlayerElos(headers, text);
+    if (wElo != null) headers.WhiteElo = String(wElo);
+    if (bElo != null) headers.BlackElo = String(bElo);
     const startFen = headers.FEN || new Chess().fen();
     if (hist.length > 0 || Object.keys(headers).length > 0) {
-      return { headers, startFen, history: hist, rawPgn: text };
+      const clocks = extractMoveClocksFromPgn(pgnChess, headers, hist.length);
+      return { headers, startFen, history: hist, clocks, rawPgn: text };
     }
   } catch { /* try FEN fallback */ }
 
-  // Try FEN string
+  // Final FEN fallback
   try {
     const fenChess = new Chess(text);
+    const { wElo, bElo } = extractPlayerElos({}, text);
+    const headers = { White: 'White', Black: 'Black', Result: '*', FEN: fenChess.fen() };
+    if (wElo != null) headers.WhiteElo = String(wElo);
+    if (bElo != null) headers.BlackElo = String(bElo);
     return {
-      headers: { White: 'White', Black: 'Black', Result: '*', FEN: fenChess.fen() },
+      headers,
       startFen: fenChess.fen(),
       history: [],
+      clocks: [],
       rawPgn: `[FEN "${fenChess.fen()}"]\n*`,
     };
   } catch {
@@ -192,7 +327,7 @@ function parsePgnText(raw) {
   }
 }
 
-function buildMovesFromHistory(startFen, hist) {
+function buildMovesFromHistory(startFen, hist, clocks = []) {
   const replay = new Chess(startFen);
   const uciSeq = [];
   const moves = [];
@@ -243,6 +378,8 @@ function buildMovesFromHistory(startFen, hist) {
       trickyType: '',
       brilliantType: '',
       evalText: '',
+      clockSeconds: clocks[i]?.clockSeconds ?? null,
+      moveTime: clocks[i]?.moveTime ?? null,
     });
   }
   return moves;
@@ -256,7 +393,7 @@ function loadParsedGame(parsed, { savedRecord = null } = {}) {
   state.pgnText = parsed.rawPgn || '';
   state.moves = savedRecord?.results?.length
     ? savedRecord.results
-    : buildMovesFromHistory(state.startFen, parsed.history || []);
+    : buildMovesFromHistory(state.startFen, parsed.history || [], parsed.clocks || []);
   state.libId = savedRecord ? savedRecord.id : null;
   state.cur = 0;
   clearSelection(false);
@@ -951,12 +1088,117 @@ function renderMovesTable() {
   }
 }
 
+function formatCheaterFactor(fac) {
+  const code = fac?.code || '';
+  if (code === 'ipr_spike') return trWeb('cheater.f_ipr_spike', { ipr: fac.ipr, elo: fac.elo });
+  if (code === 'high_match') return trWeb('cheater.f_high_match', { pct: fac.pct, exp: fac.exp });
+  if (code === 'toggle_streak') return trWeb('cheater.f_toggle_streak', { len: fac.len, pct: fac.pct });
+  if (code === 'flat_clock') return trWeb('cheater.f_flat_clock', { cv: Number(fac.cv || 0).toFixed(2) });
+  if (code === 'relay_band') return trWeb('cheater.f_relay_band', { med: fac.med });
+  if (code === 'clock_mismatch') return trWeb('cheater.f_clock_mismatch');
+  if (code === 'human_errors') return trWeb('cheater.f_human_errors', { n: fac.n });
+  return code;
+}
+
+function renderCheaterPanel() {
+  const pane = el('cheaterPane');
+  if (!pane) return;
+  pane.innerHTML = '';
+  const hasAny = state.moves.some((m) => m && m.analysed);
+  if (!hasAny) {
+    const empty = document.createElement('div');
+    empty.className = 'cheater-empty';
+    empty.textContent = trWeb('cheater.not_analyzed');
+    pane.appendChild(empty);
+    return;
+  }
+  const { wElo, bElo } = extractPlayerElos(state.headers, state.pgnText);
+  const fp = computeCheaterProbability(state.moves, state.headers, wElo, bElo);
+  for (const col of ['w', 'b']) {
+    const info = fp[col];
+    const isW = col === 'w';
+    const rawName = isW ? state.headers.White : state.headers.Black;
+    const isGeneric = !rawName || rawName === (isW ? 'White' : 'Black');
+    const nm = isGeneric ? trWeb(isW ? 'side.white' : 'side.black') : rawName;
+    const ratingTxt = info.actualElo != null
+      ? trWeb('cheater.rating_lbl', { elo: info.actualElo })
+      : trWeb('cheater.unrated');
+
+    const card = document.createElement('div');
+    card.className = `cheater-card${info.probability == null ? ' insufficient' : ''}`;
+
+    const head = document.createElement('div');
+    head.className = 'cheater-head';
+    const left = document.createElement('div');
+    const nameEl = document.createElement('div');
+    nameEl.className = 'cheater-player';
+    nameEl.textContent = nm;
+    const eloEl = document.createElement('div');
+    eloEl.className = 'cheater-elo';
+    eloEl.textContent = ratingTxt;
+    left.appendChild(nameEl);
+    left.appendChild(eloEl);
+
+    const pctWrap = document.createElement('div');
+    pctWrap.className = 'cheater-pct-wrap';
+    const pctEl = document.createElement('span');
+    pctEl.className = 'cheater-pct';
+    pctEl.textContent = info.probability == null ? '—' : `${info.probability.toFixed(1)}%`;
+    pctWrap.appendChild(pctEl);
+    if (info.probability != null) {
+      const riskEl = document.createElement('span');
+      riskEl.className = 'cheater-risk';
+      riskEl.textContent = trWeb(`cheater.risk_${info.riskLevel}`);
+      pctWrap.appendChild(riskEl);
+    }
+    head.appendChild(left);
+    head.appendChild(pctWrap);
+    card.appendChild(head);
+
+    const meta = document.createElement('div');
+    meta.className = 'cheater-meta';
+    if (info.probability == null) {
+      meta.textContent = trWeb('cheater.insufficient');
+    } else {
+      const clkTxt = info.timingAvailable
+        ? trWeb('cheater.clock_cv', { cv: Number(info.timingCv || 0).toFixed(2) })
+        : trWeb('cheater.no_clock');
+      meta.textContent = [
+        trWeb('cheater.decisions', { n: info.decisionMoves }),
+        trWeb('cheater.match', { pct: info.top1MatchPct, exp: info.expectedTop1Pct }),
+        trWeb('cheater.ipr', { ipr: info.ipr }),
+        clkTxt,
+      ].join(' · ');
+    }
+    card.appendChild(meta);
+
+    if (info.factors && info.factors.length) {
+      const fWrap = document.createElement('div');
+      fWrap.className = 'cheater-factors';
+      for (const f of info.factors) {
+        const pill = document.createElement('span');
+        pill.className = 'cheater-factor';
+        pill.textContent = formatCheaterFactor(f);
+        fWrap.appendChild(pill);
+      }
+      card.appendChild(fWrap);
+    }
+    pane.appendChild(card);
+  }
+}
+
 function renderSummaryAndGraph() {
   const acc = summarizeAccuracy(state.moves);
+  const { wElo, bElo } = extractPlayerElos(state.headers, state.pgnText);
   el('sumWhiteAcc').textContent = acc.w.overall != null ? `${acc.w.overall.toFixed(1)}%` : '—';
   el('sumBlackAcc').textContent = acc.b.overall != null ? `${acc.b.overall.toFixed(1)}%` : '—';
-  el('sumWhiteRat').textContent = trWeb('sum.est_rating', { val: acc.w.rating ?? '—' });
-  el('sumBlackRat').textContent = trWeb('sum.est_rating', { val: acc.b.rating ?? '—' });
+  el('sumWhiteRat').textContent = wElo != null
+    ? trWeb('sum.actual_and_est', { actual: wElo, est: acc.w.rating ?? '—' })
+    : trWeb('sum.est_rating', { val: acc.w.rating ?? '—' });
+  el('sumBlackRat').textContent = bElo != null
+    ? trWeb('sum.actual_and_est', { actual: bElo, est: acc.b.rating ?? '—' })
+    : trWeb('sum.est_rating', { val: acc.b.rating ?? '—' });
+  renderCheaterPanel();
 
   // Evaluation Graph SVG
   const svg = el('evalGraph');
@@ -1324,6 +1566,7 @@ async function classifyEvaluatedMove({
         elo: classElo,
         isCheckmate: bAfter.isCheckmate(),
         secondCp,
+        ratingAdjusted: settings.ratingAdjustedAnnotations,
       });
     }
   }
@@ -1862,18 +2105,36 @@ document.querySelectorAll('[data-close]').forEach((btn) => {
 });
 
 // Panel tabs
-el('tabMovesBtn').onclick = () => {
-  el('tabMovesBtn').classList.add('active');
-  el('tabSummaryBtn').classList.remove('active');
-  el('paneMoves').classList.remove('hidden');
-  el('paneSummary').classList.add('hidden');
+const setActiveSideTab = (tab) => {
+  el('tabMovesBtn').classList.toggle('active', tab === 'moves');
+  el('tabCheaterBtn').classList.toggle('active', tab === 'cheater');
+  el('tabSummaryBtn').classList.toggle('active', tab === 'summary');
+  el('paneMoves').classList.toggle('hidden', tab !== 'moves');
+  el('paneCheater').classList.toggle('hidden', tab !== 'cheater');
+  el('paneSummary').classList.toggle('hidden', tab !== 'summary');
 };
-el('tabSummaryBtn').onclick = () => {
-  el('tabSummaryBtn').classList.add('active');
-  el('tabMovesBtn').classList.remove('active');
-  el('paneSummary').classList.remove('hidden');
-  el('paneMoves').classList.add('hidden');
-};
+el('tabMovesBtn').onclick = () => setActiveSideTab('moves');
+el('tabCheaterBtn').onclick = () => setActiveSideTab('cheater');
+el('tabSummaryBtn').onclick = () => setActiveSideTab('summary');
+
+// One-time First-Launch Rating-Adjusted Prompt
+function maybeShowRatingAdjustedPrompt() {
+  try {
+    if (localStorage.getItem(RATING_PROMPT_KEY) === '1') return;
+  } catch { return; }
+  const modal = el('modalRatingPrompt');
+  if (!modal) return;
+  const finish = (enable) => {
+    settings.ratingAdjustedAnnotations = Boolean(enable);
+    saveSettings(settings);
+    try { localStorage.setItem(RATING_PROMPT_KEY, '1'); } catch { /* ignore */ }
+    modal.classList.add('hidden');
+  };
+  el('btnRatingPromptKeepOff').onclick = () => finish(false);
+  el('btnRatingPromptClose').onclick = () => finish(false);
+  el('btnRatingPromptTurnOn').onclick = () => finish(true);
+  modal.classList.remove('hidden');
+}
 
 // Clickable Eval Graph
 el('evalGraph').onclick = (e) => {
@@ -1922,6 +2183,7 @@ populateLanguageSelect(el('langSelect'), () => {
 });
 applyDomTranslations(getStoredLanguage());
 loadParsedGame(parsePgnText(SAMPLE_TRICKY_PGN));
+setTimeout(maybeShowRatingAdjustedPrompt, 300);
 
 engine
   .init()

@@ -2974,7 +2974,32 @@ def build_app_stylesheet(
         QCheckBox, QRadioButton {{
             color: {p['fg']};
             background: transparent;
-            spacing: 6px;
+            spacing: 8px;
+        }}
+        QCheckBox::indicator {{
+            width: 15px;
+            height: 15px;
+            border: 1.5px solid {p['fg']};
+            border-radius: 3px;
+            background-color: {ctrl_bg};
+        }}
+        QCheckBox::indicator:hover {{
+            border-color: {p['accent']};
+        }}
+        QCheckBox::indicator:checked {{
+            background-color: {p['accent']};
+            border-color: {p['accent']};
+        }}
+        QRadioButton::indicator {{
+            width: 14px;
+            height: 14px;
+            border: 1.5px solid {p['fg']};
+            border-radius: 7px;
+            background-color: {ctrl_bg};
+        }}
+        QRadioButton::indicator:checked {{
+            background-color: {p['accent']};
+            border-color: {p['accent']};
         }}
         QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox, QPlainTextEdit, QTextEdit {{
             background-color: {ctrl_bg};

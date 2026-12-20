@@ -2,6 +2,8 @@ import io
 import os
 import sys
 
+import pytest
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import chess.pgn
 
@@ -475,6 +477,7 @@ def test_profile_rules_and_updater():
     assert not M.should_show_board_avatar("Holly", chess.BLACK, h)
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows-only updater cleanup")
 def test_windows_updater_validation_and_cleanup(tmp_path):
     import updater
     import winutil
@@ -1023,7 +1026,7 @@ def test_black_white_default_inkwell_dark_slate_changelogs_and_summary_tabs():
     win = M.MainWindow()
     win.setAttribute(Qt.WA_DontShowOnScreen, True)
     try:
-        assert win.summary_tabs.count() == 2
+        assert win.summary_tabs.count() == 3
         g = chess.pgn.read_game(io.StringIO('[White "Me"]\n[Black "Opp"]\n\n1. e4 e5 *\n'))
         win.game = g
         win.settings.player_name = "Me"

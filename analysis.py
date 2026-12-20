@@ -1,6 +1,7 @@
 """Game analysis pipeline (GUI independent)."""
 import os
 import re
+import shutil
 import subprocess
 import sys
 from dataclasses import dataclass, field
@@ -139,7 +140,11 @@ def extract_game_clocks(game) -> dict:
     while node.variations:
         nxt = node.variations[0]
         mover = b.turn
-        clk_sec, emt_sec = parse_clk_comment(nxt.comment or "")
+        raw_comment = getattr(nxt, "comment", None)
+        if raw_comment is None:
+            comments = getattr(nxt, "comments", None) or []
+            raw_comment = " ".join(str(c) for c in comments if c)
+        clk_sec, emt_sec = parse_clk_comment(raw_comment or "")
         if clk_sec is not None or emt_sec is not None:
             has_any_clk = True
         if clk_sec is not None and first_clk[mover] is None:
@@ -326,17 +331,56 @@ class MoveResult:
     explanation: str = ""
 
 
+_ELO_KV_RE = re.compile(
+    r"(?:\[\s*(WhiteElo|BlackElo|WhiteRating|BlackRating|Elo|Rating)\s+\"(\d{3,4})\"\s*\]|"
+    r"\b(WhiteElo|BlackElo|WhiteRating|BlackRating|Elo|Rating)\s*[:=]\s*(\d{3,4})\b)",
+    re.IGNORECASE,
+)
+
+
+def _valid_elo_int(raw) -> Optional[int]:
+    s = str(raw or "").strip()
+    if not s or s == "?":
+        return None
+    try:
+        v = int(float(s))
+    except (TypeError, ValueError):
+        return None
+    return v if 100 <= v <= 3500 else None
+
+
+def extract_player_elos(headers, raw_text: str = "") -> Tuple[Optional[int], Optional[int]]:
+    """Extract (white_elo, black_elo) from PGN headers and/or annotated FEN metadata."""
+    w_elo = None
+    b_elo = None
+    if headers:
+        w_elo = _valid_elo_int(headers.get("WhiteElo") or headers.get("WhiteRating"))
+        b_elo = _valid_elo_int(headers.get("BlackElo") or headers.get("BlackRating"))
+    if (w_elo is None or b_elo is None) and raw_text:
+        single_elo = None
+        for m in _ELO_KV_RE.finditer(str(raw_text)):
+            key = (m.group(1) or m.group(3) or "").lower()
+            val = _valid_elo_int(m.group(2) or m.group(4))
+            if val is None:
+                continue
+            if key in ("whiteelo", "whiterating") and w_elo is None:
+                w_elo = val
+            elif key in ("blackelo", "blackrating") and b_elo is None:
+                b_elo = val
+            elif key in ("elo", "rating") and single_elo is None:
+                single_elo = val
+        if single_elo is not None:
+            if w_elo is None:
+                w_elo = single_elo
+            if b_elo is None:
+                b_elo = single_elo
+    return w_elo, b_elo
+
+
 def extract_average_elo(headers) -> int:
     """Return average valid WhiteElo/BlackElo from PGN headers, defaulting to 2000."""
-    if not headers:
-        return 2000
-    vals = []
-    for key in ("WhiteElo", "BlackElo"):
-        raw = str(headers.get(key, "") or "").strip()
-        if raw.isdigit():
-            v = int(raw)
-            if 400 <= v <= 3500:
-                vals.append(v)
+    w_elo, b_elo = extract_player_elos(headers)
+    vals = [v for v in (w_elo, b_elo) if v is not None]
     if not vals:
         return 2000
     return int(round(sum(vals) / len(vals)))
@@ -377,8 +421,19 @@ def find_engine(settings: Settings) -> str:
     if settings.engine_path and os.path.exists(settings.engine_path):
         return settings.engine_path
     p = resource_path(os.path.join("assets", "stockfish.exe"))
-    if os.path.exists(p):
+    if sys.platform == "win32" and os.path.exists(p):
         return p
+    if sys.platform != "win32":
+        for cand in (
+            shutil.which("stockfish"),
+            "/usr/games/stockfish",
+            "/usr/bin/stockfish",
+            "/usr/local/bin/stockfish",
+        ):
+            if cand and os.path.exists(cand) and os.access(cand, os.X_OK):
+                return cand
+        if os.path.exists(p) and os.access(p, os.X_OK):
+            return p
     raise FileNotFoundError("Stockfish not found")
 
 
@@ -504,7 +559,23 @@ def analyse_game(game, settings: Settings, engine, book: Optional[OpeningBook] =
         return all_scope or boards[i].turn in tracked
 
     full_cache = {}
-    game_elo = extract_average_elo(game.headers) if getattr(settings, "rating_adjusted_annotations", False) else 2000
+    rating_adj_on = bool(getattr(settings, "rating_adjusted_annotations", False))
+    w_elo_hdr, b_elo_hdr = extract_player_elos(game.headers)
+    avg_elo = extract_average_elo(game.headers)
+
+    def _elo_for(mover_color: bool) -> float:
+        if not rating_adj_on:
+            return 2000.0
+        if mover_color == chess.WHITE:
+            return float(w_elo_hdr if w_elo_hdr is not None else (b_elo_hdr if b_elo_hdr is not None else 2000))
+        return float(b_elo_hdr if b_elo_hdr is not None else (w_elo_hdr if w_elo_hdr is not None else 2000))
+
+    def _prob_for(cp_val, mover_color: bool = chess.WHITE):
+        if settings.annotation_system == "modern":
+            return C.expected_points_pct(cp_val, _elo_for(mover_color))
+        return C.win_pct(cp_val)
+
+    game_elo = avg_elo if rating_adj_on else 2000
     prob_fn = (
         (lambda cp: C.expected_points_pct(cp, game_elo))
         if settings.annotation_system == "modern"
@@ -656,11 +727,13 @@ def analyse_game(game, settings: Settings, engine, book: Optional[OpeningBook] =
             ):
                 is_best = True
                 after_cp = best_cp
-            best_wp, after_wp = prob_fn(best_cp), prob_fn(after_cp)
+            mover_elo = _elo_for(mover)
+            mover_prob = lambda cp: _prob_for(cp, mover)
+            best_wp, after_wp = mover_prob(best_cp), mover_prob(after_cp)
             loss = 0.0 if is_best else max(0.0, best_wp - after_wp)
             second_cp = _norm_cp(C.cp_of(before[1]["score"].pov(mover))) if len(before) > 1 else None
             r.second_cp = second_cp
-            second_wp = prob_fn(second_cp) if second_cp is not None else None
+            second_wp = mover_prob(second_cp) if second_cp is not None else None
 
             if i == 0 and C.is_standard_start(b):
                 before_cp = 0
@@ -668,7 +741,7 @@ def analyse_game(game, settings: Settings, engine, book: Optional[OpeningBook] =
             elif i > 0 and results[i - 1].eval_before is not None:
                 prev_w = results[i - 1].eval_before
                 before_cp = prev_w if mover == chess.WHITE else -prev_w
-                wp_before = prob_fn(before_cp)
+                wp_before = mover_prob(before_cp)
             else:
                 before_cp = best_cp
                 wp_before = best_wp
@@ -734,7 +807,7 @@ def analyse_game(game, settings: Settings, engine, book: Optional[OpeningBook] =
                     b, mv, boards[i + 1],
                     null_cp=null_cp, null_san=null_san, after_cp=after_cp,
                     best_null_cp=best_null_cp, opp_second_drop_wp=opp_d2,
-                    opp_third_drop_wp=opp_d3, opp_captures_moved=opp_caps_moved, elo=game_elo,
+                    opp_third_drop_wp=opp_d3, opp_captures_moved=opp_caps_moved, elo=mover_elo,
                 )
                 if tricky_type:
                     tricky_threat = null_san
@@ -761,9 +834,10 @@ def analyse_game(game, settings: Settings, engine, book: Optional[OpeningBook] =
                 is_tricky=bool(tricky_type),
                 tricky_type=tricky_type,
                 mat_diff_before=mat_diff_before,
-                elo=game_elo,
+                elo=mover_elo,
                 is_checkmate=boards[i + 1].is_checkmate(),
                 second_cp=second_cp,
+                rating_adjusted=rating_adj_on,
             )
             in_scope = tracked_mover(i) or _scope_allows(sym, mover, tracked, settings.scope)
             if r.book:

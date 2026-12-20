@@ -2,6 +2,7 @@ import dataclasses
 import ctypes
 import getpass
 import hashlib
+import html
 import io
 import json
 import math
@@ -42,6 +43,7 @@ import styles
 import icons
 import winutil
 import accuracy as ACC
+import fairplay as FP
 import library as LIB
 import themes
 import updater
@@ -5002,28 +5004,86 @@ class LibraryDialog(QDialog):
 
 
 def parse_input(text):
-    """Return list of chess.pgn.Game from PGN text or a single FEN."""
+    """Return list of chess.pgn.Game from PGN text or a single FEN (preserving ratings)."""
     text = text.strip()
     if not text:
         return []
-    first = text.splitlines()[0]
-    if "[" not in text and "/" in first and len(first.split()) >= 2 and not any(c.isdigit() and "." in first for c in first[:3]):
-        try:
-            b = chess.Board(first.strip())
-            g = chess.pgn.Game()
-            g.setup(b)
-            g.headers["Event"] = "FEN position"
-            return [g]
-        except ValueError:
-            pass
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    first = lines[0]
+    if ("/" in first and len(first.split()) >= 2 and not any(c.isdigit() and "." in first for c in first[:3])):
+        # Extract pure FEN tokens before any trailing metadata like WhiteElo=1500
+        toks = first.split()
+        fen_candidate = " ".join(toks[:6]) if len(toks) >= 6 else first
+        for n_tok in (6, 4, 2):
+            if len(toks) >= n_tok:
+                cand = " ".join(toks[:n_tok])
+                try:
+                    b = chess.Board(cand)
+                    g = chess.pgn.Game()
+                    g.setup(b)
+                    g.headers["Event"] = "FEN position"
+                    w_elo, b_elo = A.extract_player_elos(None, text)
+                    if w_elo is not None:
+                        g.headers["WhiteElo"] = str(w_elo)
+                    if b_elo is not None:
+                        g.headers["BlackElo"] = str(b_elo)
+                    return [g]
+                except ValueError:
+                    continue
     stream = io.StringIO(text)
     games = []
     while True:
         g = chess.pgn.read_game(stream)
         if g is None:
             break
+        w_elo, b_elo = A.extract_player_elos(g.headers)
+        if w_elo is not None:
+            g.headers["WhiteElo"] = str(w_elo)
+        if b_elo is not None:
+            g.headers["BlackElo"] = str(b_elo)
         games.append(g)
     return games
+
+
+class RatingAdjustedPromptDialog(QDialog):
+    """One-time first-launch dialog asking whether to enable Rating-Adjusted Annotations."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.choice_enabled = False
+        self.setWindowTitle(i18n.tr("prompt.rating_adj_title"))
+        self.setModal(True)
+        self.setMinimumWidth(420)
+        lay = QVBoxLayout(self)
+        lay.setSpacing(14)
+        lay.setContentsMargins(18, 18, 18, 16)
+
+        title = QLabel(f"<b style='font-size:15px;'>{i18n.tr('prompt.rating_adj_title')}</b>")
+        title.setTextFormat(Qt.RichText)
+        lay.addWidget(title)
+
+        body = QLabel(i18n.tr("prompt.rating_adj_body"))
+        body.setWordWrap(True)
+        lay.addWidget(body)
+
+        btn_row = QHBoxLayout()
+        btn_row.addStretch(1)
+        self.btn_keep_off = QPushButton(i18n.tr("prompt.rating_adj_keep_off"))
+        self.btn_keep_off.setDefault(True)
+        self.btn_turn_on = QPushButton(i18n.tr("prompt.rating_adj_turn_on"))
+        self.btn_keep_off.clicked.connect(self._pick_off)
+        self.btn_turn_on.clicked.connect(self._pick_on)
+        btn_row.addWidget(self.btn_keep_off)
+        btn_row.addWidget(self.btn_turn_on)
+        lay.addLayout(btn_row)
+
+    def _pick_off(self):
+        self.choice_enabled = False
+        self.accept()
+
+    def _pick_on(self):
+        self.choice_enabled = True
+        self.accept()
 
 
 # ---------------------------------------------------------------- main window
@@ -5204,7 +5264,7 @@ class MainWindow(QMainWindow):
         self.table.setSelectionMode(QAbstractItemView.SingleSelection)
         hh = self.table.horizontalHeader()
         hh.setSectionResizeMode(QHeaderView.Stretch)
-        for i, w in ((0, 36), (2, 40), (3, 56), (4, 54), (6, 54)):
+        for i, w in ((0, 36), (2, 40), (3, 56), (4, 54), (6, 74)):
             hh.setSectionResizeMode(i, QHeaderView.Fixed); self.table.setColumnWidth(i, w)
         self.table.cellClicked.connect(lambda r, _c: self.goto(r))
         right.addWidget(self.table, 3)
@@ -5350,12 +5410,13 @@ class MainWindow(QMainWindow):
         self.pv_bar.setVisible(False)
         right.addWidget(self.pv_bar)
         self.summary_tabs = QTabWidget()
-        self.summary_tabs.setMaximumHeight(185)
+        self.summary_tabs.setMaximumHeight(225)
         acc_page = QWidget()
         acc_lay = QVBoxLayout(acc_page)
         acc_lay.setContentsMargins(6, 6, 6, 6)
         self.acc_label = QLabel("")
         self.acc_label.setTextFormat(Qt.RichText)
+        self.acc_label.setWordWrap(True)
         acc_lay.addWidget(self.acc_label)
         acc_lay.addStretch(1)
         self.summary_tabs.addTab(acc_page, i18n.tr("acc.tab_accuracy"))
@@ -5378,6 +5439,21 @@ class MainWindow(QMainWindow):
         gm_hh.setSectionResizeMode(2, QHeaderView.ResizeToContents)
         mv_lay.addWidget(self.game_moves_table)
         self.summary_tabs.addTab(moves_page, i18n.tr("acc.tab_moves"))
+
+        cheater_scroll = QScrollArea()
+        cheater_scroll.setWidgetResizable(True)
+        cheater_scroll.setFrameShape(QFrame.NoFrame)
+        cheater_inner = QWidget()
+        ch_lay = QVBoxLayout(cheater_inner)
+        ch_lay.setContentsMargins(8, 6, 8, 6)
+        self.cheater_label = QLabel("")
+        self.cheater_label.setTextFormat(Qt.RichText)
+        self.cheater_label.setWordWrap(True)
+        self.cheater_label.setAlignment(Qt.AlignTop | Qt.AlignLeft)
+        ch_lay.addWidget(self.cheater_label)
+        ch_lay.addStretch(1)
+        cheater_scroll.setWidget(cheater_inner)
+        self.summary_tabs.addTab(cheater_scroll, i18n.tr("acc.tab_cheater"))
         right.addWidget(self.summary_tabs)
         self.progress = QProgressBar(); self.progress.setVisible(False)
         right.addWidget(self.progress)
@@ -5444,6 +5520,49 @@ class MainWindow(QMainWindow):
             elif self.settings.auto_update:
                 self._startup_update_timer.timeout.connect(lambda: self.check_updates(silent=True))
                 self._startup_update_timer.start(1400)
+
+        self._rating_prompt_timer = QTimer(self)
+        self._rating_prompt_timer.setSingleShot(True)
+        if (
+            ("--test-first-launch-prompt" in sys.argv)
+            or ("--selftest" not in sys.argv and "pytest" not in sys.modules)
+        ):
+            self._rating_prompt_timer.timeout.connect(self.maybe_prompt_rating_adjusted)
+            self._rating_prompt_timer.start(350)
+
+    def maybe_prompt_rating_adjusted(self, force: bool = False):
+        """Show the one-time prompt for Rating-Adjusted Annotations and persist user's choice."""
+        shown = bool(self.qs.value("rating_adj_prompt_v117_shown", False, type=bool))
+        if shown and not force:
+            return False
+        dlg = RatingAdjustedPromptDialog(self)
+        dlg.exec()
+        enabled = bool(dlg.choice_enabled)
+        self.settings.rating_adjusted_annotations = enabled
+        self.qs.setValue("rating_adjusted_annotations", enabled)
+        self.qs.setValue("rating_adj_prompt_v117_shown", True)
+        self.qs.sync()
+        if enabled and self.game and not (self.job and self.job.running):
+            self.restart_all()
+        return True
+
+    def _format_cheater_factor(self, fac: dict) -> str:
+        code = fac.get("code", "")
+        if code == "ipr_spike":
+            return i18n.tr("cheater.f_ipr_spike", ipr=fac.get("ipr", "–"), elo=fac.get("elo", "–"))
+        if code == "high_match":
+            return i18n.tr("cheater.f_high_match", pct=fac.get("pct", 0), exp=fac.get("exp", 0))
+        if code == "toggle_streak":
+            return i18n.tr("cheater.f_toggle_streak", len=fac.get("len", 0), pct=fac.get("pct", 0))
+        if code == "flat_clock":
+            return i18n.tr("cheater.f_flat_clock", cv=fac.get("cv", 0))
+        if code == "relay_band":
+            return i18n.tr("cheater.f_relay_band", med=fac.get("med", 0))
+        if code == "clock_mismatch":
+            return i18n.tr("cheater.f_clock_mismatch")
+        if code == "human_errors":
+            return i18n.tr("cheater.f_human_errors", n=fac.get("n", 0))
+        return code
 
     # ------------------------------------------------------------ loading
     def ensure_book(self):
@@ -5551,6 +5670,8 @@ class MainWindow(QMainWindow):
         self.graph.set_values([], [], [])
         self.acc_label.setText("")
         self.acc_label.setToolTip("")
+        if hasattr(self, "cheater_label"):
+            self.cheater_label.setText("")
         if hasattr(self, "game_moves_table"):
             self.game_moves_table.setRowCount(0)
         self.opening_label.setText(i18n.tr("lbl.opening", name="–"))
@@ -5689,7 +5810,10 @@ class MainWindow(QMainWindow):
             self.update_save_button(False)
             return
         h = self.game.headers
-        base = "%s  vs  %s   %s" % (h.get("White", "?"), h.get("Black", "?"), h.get("Result", ""))
+        w_elo, b_elo = A.extract_player_elos(h)
+        w_lbl = f"{h.get('White', '?')} ({w_elo})" if w_elo is not None else h.get("White", "?")
+        b_lbl = f"{h.get('Black', '?')} ({b_elo})" if b_elo is not None else h.get("Black", "?")
+        base = "%s  vs  %s   %s" % (w_lbl, b_lbl, h.get("Result", ""))
         if self.job.title and self.job.title != f"{h.get('White', '?')} vs {h.get('Black', '?')}":
             text = f"<b>{self.job.title}</b> &nbsp; <span style='color:#aaa;'>({base})</span>"
         else:
@@ -5861,10 +5985,13 @@ class MainWindow(QMainWindow):
             job.results.clear()          # (re)starting this game's analysis
         prev = len(job.results)
         job.results.append(r)
-        if job is not self.job:
+        if job is not self.job or self.results is not job.results:
+            return
+        idx = len(self.results) - 1
+        if not (0 <= idx < len(self.basic)):
             return
         frontier = self.cur >= prev       # the user is viewing the newest loaded position
-        self.set_row(len(self.results) - 1)
+        self.set_row(idx)
         self.refresh_graph()
         self.update_accuracy(final=False)
         if self._alt_route is None and self._pv_state is None:
@@ -5881,8 +6008,8 @@ class MainWindow(QMainWindow):
         self.refresh_combo(job)
         if job is self.job:
             self.progress.setVisible(any(j.running for j in self.jobs))
-            if ok:
-                for k in range(len(job.results)):
+            if ok and self.results is job.results:
+                for k in range(min(len(job.results), len(self.basic))):
                     self.set_row(k)
                 self.refresh_graph()
                 self.update_accuracy(final=True)
@@ -5926,20 +6053,34 @@ class MainWindow(QMainWindow):
         if not self.results:
             self.acc_label.setText("")
             self.acc_label.setToolTip("")
+            if hasattr(self, "cheater_label"):
+                self.cheater_label.setText("")
             if hasattr(self, "game_moves_table"):
                 self.game_moves_table.setRowCount(0)
             return
         h = self.game.headers if self.game else {}
+        w_elo, b_elo = A.extract_player_elos(h)
         elo = A.extract_average_elo(h)
         summ = ACC.summarize(self.results, elo=elo)
         fmt = lambda v: "–" if v is None else "%.1f%%" % v
         rows = ""
         tip_lines = []
-        for color, nm in ((chess.WHITE, h.get("White", "White")), (chess.BLACK, h.get("Black", "Black"))):
+        for color, nm, actual_elo in (
+            (chess.WHITE, h.get("White", "White"), w_elo),
+            (chess.BLACK, h.get("Black", "Black"), b_elo),
+        ):
             d = summ[color]
-            rating = "–" if d["rating"] is None else str(d["rating"])
-            rows += ("<tr><td><b>%s</b></td><td>%s</td><td>%s</td><td>%s</td><td><b>%s</b></td><td><b>%s</b></td></tr>"
-                     % (nm, fmt(d["opening"]), fmt(d["middlegame"]), fmt(d["endgame"]), fmt(d["overall"]), rating))
+            est_txt = "–" if d["rating"] is None else i18n.tr("acc.est_short", val=d["rating"])
+            if actual_elo is not None:
+                est_nobr = est_txt.replace(" ", "&nbsp;")
+                rating_cell = (
+                    f"<b>{actual_elo}</b><br/>"
+                    f"<span style='color:#9ca3af;font-size:11px;'>({est_nobr})</span>"
+                )
+            else:
+                rating_cell = f"<b>{est_txt.replace(' ', '&nbsp;')}</b>"
+            rows += ("<tr><td><b>%s</b></td><td>%s</td><td>%s</td><td>%s</td><td><b>%s</b></td><td>%s</td></tr>"
+                     % (nm, fmt(d["opening"]), fmt(d["middlegame"]), fmt(d["endgame"]), fmt(d["overall"]), rating_cell))
             bp = d.get("by_piece") or {}
             piece_parts = [
                 f"{lbl} {bp[lbl]:.0f}%"
@@ -5959,11 +6100,64 @@ class MainWindow(QMainWindow):
                 i18n.tr("acc.middlegame"),
                 i18n.tr("acc.endgame"),
                 i18n.tr("acc.overall"),
-                i18n.tr("acc.est_rating"),
+                i18n.tr("acc.rating_col"),
                 rows,
             )
         )
         self.acc_label.setToolTip("\n".join(tip_lines))
+
+        if hasattr(self, "cheater_label"):
+            fp_res = FP.compute_cheater_probability(self.results, headers=h, white_elo=w_elo, black_elo=b_elo)
+            blocks = []
+            for color, nm in ((chess.WHITE, h.get("White", "White")), (chess.BLACK, h.get("Black", "Black"))):
+                info = fp_res[color]
+                prob = info.get("probability")
+                r_lbl = (
+                    i18n.tr("cheater.rating_lbl", elo=info["actual_elo"])
+                    if info.get("actual_elo") is not None
+                    else i18n.tr("cheater.unrated")
+                )
+                if prob is None:
+                    nm_h = html.escape(str(nm))
+                    r_h = html.escape(str(r_lbl))
+                    ins_h = html.escape(str(i18n.tr("cheater.insufficient")))
+                    blocks.append(
+                        f"<div style='margin-bottom:8px;padding:6px 8px;background:rgba(255,255,255,0.04);border-left:3px solid #6b7280;'>"
+                        f"<b>{nm_h}</b> <span style='color:#9ca3af;font-size:11px;'>({r_h})</span><br/>"
+                        f"<span style='color:#9ca3af;font-size:17px;font-weight:700;'>—</span> "
+                        f"<span style='color:#9ca3af;font-size:11px;'>{ins_h}</span>"
+                        f"</div>"
+                    )
+                else:
+                    risk_key = f"cheater.risk_{info.get('risk_level', 'low')}"
+                    risk_txt = html.escape(str(i18n.tr(risk_key)))
+                    match_txt = html.escape(str(i18n.tr("cheater.match", pct=info["top1_match_pct"], exp=info["expected_top1_pct"])))
+                    ipr_txt = html.escape(str(i18n.tr("cheater.ipr", ipr=info["ipr"])))
+                    timing_count = info.get("timing_count", 0) or 0
+                    if info.get("timing_available"):
+                        clk_raw = i18n.tr("cheater.clock_cv", cv=f"{info['timing_cv']:.2f}")
+                    elif timing_count > 0:
+                        clk_raw = i18n.tr("cheater.few_clock_moves", n=timing_count, min=6)
+                    else:
+                        clk_raw = i18n.tr("cheater.no_clock")
+                    clk_txt = html.escape(str(clk_raw))
+                    dec_txt = html.escape(str(i18n.tr("cheater.decisions", n=info["decision_moves"])))
+                    facs = [html.escape(str(self._format_cheater_factor(f))) for f in info.get("factors", [])]
+                    fac_html = f"<br/><span style='color:#cbd5e1;font-size:11px;'>{' · '.join(facs)}</span>" if facs else ""
+                    nm_h = html.escape(str(nm))
+                    r_h = html.escape(str(r_lbl))
+                    blocks.append(
+                        f"<div style='margin-bottom:8px;padding:6px 8px;background:rgba(255,255,255,0.04);border-left:3px solid #ef4444;'>"
+                        f"<table width='100%' cellspacing='0' cellpadding='0'><tr>"
+                        f"<td><b>{nm_h}</b> <span style='color:#9ca3af;font-size:11px;'>({r_h})</span></td>"
+                        f"<td align='right'><span style='color:#ef4444;font-size:18px;font-weight:800;'>{prob:.1f}%</span> "
+                        f"<span style='color:#fca5a5;font-size:11px;'>{risk_txt}</span></td>"
+                        f"</tr></table>"
+                        f"<span style='color:#9ca3af;font-size:11px;'>{dec_txt} · {match_txt} · {ipr_txt} · {clk_txt}</span>"
+                        f"{fac_html}"
+                        f"</div>"
+                    )
+            self.cheater_label.setText("".join(blocks))
 
         if hasattr(self, "game_moves_table"):
             uc, _matched = LIB.resolve_user_color(
@@ -6010,6 +6204,13 @@ class MainWindow(QMainWindow):
 
     def fill_table(self):
         rows = self.basic
+        for old_r in range(self.table.rowCount()):
+            old_w = self.table.cellWidget(old_r, 6)
+            if old_w is not None:
+                self.table.removeCellWidget(old_r, 6)
+                old_w.hide()
+                old_w.deleteLater()
+        self.table.clearContents()
         self.table.setRowCount(len(rows) + 1)
         self.table.setItem(0, 1, QTableWidgetItem(i18n.tr("lbl.start_position")))
         for c in (0, 2, 3, 4, 5):
@@ -6029,6 +6230,8 @@ class MainWindow(QMainWindow):
         return None
 
     def set_row(self, k):
+        if k < 0 or k >= len(self.basic):
+            return
         ply, color, san, mv, fen = self.basic[k]
         row = k + 1
         r = self.results[k] if k < len(self.results) else None
@@ -6106,7 +6309,11 @@ class MainWindow(QMainWindow):
             if r.opening:
                 last_open = (r.eco, r.opening)
             if parts:
-                node.comment = " ".join(parts)
+                comment_text = " ".join(parts)
+                if hasattr(node, "comments"):
+                    node.comments = [comment_text]
+                else:
+                    node.comment = comment_text
         if last_open:
             copy.headers["ECO"], copy.headers["Opening"] = last_open
         copy.headers["Annotator"] = "%s (Stockfish, depth %d)" % (APP_TITLE, self.settings.depth)
@@ -6498,10 +6705,11 @@ class MainWindow(QMainWindow):
         w_clk, b_clk = positions[idx]
         top_color = chess.WHITE if self.board.flipped else chess.BLACK
         fallback = "black" if self.board.flipped else "white"
+        w_elo, b_elo = A.extract_player_elos(h)
         for bar, color in ((self.top_player_bar, top_color), (self.bottom_player_bar, not top_color)):
             nm = h.get("White" if color else "Black", "White" if color else "Black")
-            rt = h.get("WhiteElo" if color else "BlackElo", "")
-            rt = "" if rt in ("?", "") else rt
+            rt_val = w_elo if color else b_elo
+            rt = str(rt_val) if rt_val is not None else ""
             show = bool(self.game) and should_show_board_avatar(
                 self.settings.player_name, color, h, fallback)
             bar.set_player(color, nm, rt, w_clk if color else b_clk, show_avatar=show)
@@ -6549,6 +6757,8 @@ class MainWindow(QMainWindow):
         if hasattr(self, "summary_tabs"):
             self.summary_tabs.setTabText(0, i18n.tr("acc.tab_accuracy"))
             self.summary_tabs.setTabText(1, i18n.tr("acc.tab_moves"))
+            if self.summary_tabs.count() >= 3:
+                self.summary_tabs.setTabText(2, i18n.tr("acc.tab_cheater"))
         self._sync_alt_route_ui()
         if self.game:
             if self.table.rowCount() > 0:

@@ -8,18 +8,17 @@ import tempfile
 import urllib.request
 from typing import Callable, Optional, Tuple
 
-APP_VERSION = "v1.16.0"
+APP_VERSION = "v1.17.0-beta.1"
 GITHUB_REPO = "Flopper1-1/chess-analyzer"
 RELEASES_LATEST_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 RELEASES_LIST_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases"
 
 CURRENT_CHANGELOG = (
-    "Holly's Chess Analyzer v1.16.0\n\n"
-    "• Web App & Mobile Analyzer: Run Stockfish 19 WASM directly in your browser on mobile or desktop, linked right from the main website with a localStorage Library notice and smooth mobile move stepping (no viewport scroll jumping).\n"
-    "• Full 16-Language Parity: Translated the entire website and companion Web App (UI, FAQ, classification descriptions, move explanations, and outcomes) across all 16 languages, with localized parenthetical language names (e.g. English (Anglais) in French).\n"
-    "• Report a Bug Links: Added direct GitHub Issues bug-reporting links across both websites and the desktop toolbar.\n"
-    "• Default Board & Inkwell Dark Slate: Added Inkwell Dark Slate (#8b93a6 / #363d4d) and set Black & White as the default board.\n"
-    "• Updates Tab Changelogs & Summary Tabs: View release changelogs directly inside Settings → Updates, and switch the summary panel between Final Accuracy and You vs Opponent Moves counts."
+    "Holly's Chess Analyzer v1.17.0-beta.1 (Pre-Release)\n\n"
+    "• Fair-Play Cheater Probability Tab: Added a dedicated Cheater Probability tab right next to Moves on both desktop and web. Combines Elo-adjusted performance rating (IPR), non-book top-1 engine correlation, critical move precision, selective toggle-streak detection, move-time/clock cadence analysis ([%clk]/[%emt]), and Bayesian sample-size shrinkage, displayed in bold red percentages.\n"
+    "• Actual PGN & FEN Ratings: Reads real White/Black ratings from PGN headers and annotated FEN strings and displays them across player bars and the Final Accuracy summary alongside estimated performance ratings.\n"
+    "• Rating-Adjusted Annotations (Off by Default + First-Launch Prompt): Smoothly scales classification thresholds based on each player's rating when enabled, stays off by default, and asks once on first launch whether to keep it off or turn it on.\n"
+    "• Full 16-Language Parity: Added localized labels for Cheater Probability, factor explanations, ratings, and the first-launch prompt across all 16 supported languages."
 )
 
 
