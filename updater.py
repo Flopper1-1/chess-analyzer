@@ -8,18 +8,21 @@ import tempfile
 import urllib.request
 from typing import Callable, Optional, Tuple
 
-APP_VERSION = "v1.18.0-beta.1"
+APP_VERSION = "v1.18.0"
 GITHUB_REPO = "Flopper1-1/chess-analyzer"
 RELEASES_LATEST_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 RELEASES_LIST_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases"
 
 CURRENT_CHANGELOG = (
-    "Holly's Chess Analyzer v1.18.0-beta.1 (Pre-Release)\n\n"
-    "• Multi-Platform Elo Rating Calibration (Chess.com Default): Added calibrated conversion curves for Chess.com, Lichess, FIDE/OTB, and USCF rating scales. Estimated Game Ratings are now anchored realistically to player/opponent ratings and game length instead of jumping wildly on short games.\n"
-    "• Auto-Detect Rating System from PGN + One-Time Platform Prompt: Automatically detects Chess.com, Lichess, FIDE, or USCF from PGN [Site]/[Link]/[Event] headers (toggleable in Settings). First launch prompts you once to pick Chess.com or Lichess.\n"
-    "• Upgraded Fair-Play Cheater Probability Engine: Normalized across rating platforms, filters obvious recaptures, weights quiet hard engine moves, suppresses human tail-error false positives, adds smooth toggle-streak and human→engine regime-shift detection, and applies time-control-aware clock cadence checks (Bullet vs. Blitz vs. Rapid).\n"
-    "• Web App Blank Start: The browser app now starts on a clean blank board with an empty PGN dialog instead of pre-loading the example game (still available via the optional button inside File).\n"
-    "• Full 16-Language Parity: Added localized labels for rating system settings, the Chess.com/Lichess prompt, and new fair-play factors across all 16 languages."
+    "Holly's Chess Analyzer v1.18.0\n\n"
+    "• Classic Toggle Buttons Restored: Reverted checkbox and radio button styling back to the classic native look across Settings and Profile.\n"
+    "• Cheater Probability Disclaimer: Added a clear statistical estimate disclaimer underneath the Cheater Probability panel on both desktop and web across all 16 languages.\n"
+    "• Multi-Platform Elo Rating Calibration (Chess.com Default): Calibrated conversion curves for Chess.com, Lichess, FIDE/OTB, and USCF scales, with anchored Estimated Game Ratings and automatic PGN header detection.\n"
+    "• First-Launch Prompts: One-time prompt to choose Chess.com or Lichess ratings, chained cleanly with the optional Rating-Adjusted Annotations prompt (off by default).\n"
+    "• Actual PGN & FEN Ratings: Reads and displays real White/Black ratings from PGN headers and annotated FEN strings alongside calibrated estimated performance ratings.\n"
+    "• Upgraded Fair-Play Cheater Probability Tab: Platform-normalized Elo baselines, recapture filtering, quiet hard-move weighting, human tail-error dampening, smooth toggle-streak & regime-shift detection, and time-control-aware clock checks (Bullet vs. Blitz vs. Rapid).\n"
+    "• Web App Blank Start: Opens onto a clean blank board and empty PGN dialog instead of pre-loading the example game (still available via the button inside File).\n"
+    "• Full 16-Language Parity: Localized all new settings, prompts, fair-play factors, and disclaimer across all 16 supported languages."
 )
 
 

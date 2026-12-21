@@ -1,5 +1,5 @@
 import { Chess } from '../vendor/chess.js';
-import { trWeb } from './web_i18n.js?v=1.18.0';
+import { trWeb } from './web_i18n.js?v=1.18.1';
 
 // -----------------------------------------------------------------------------
 // 1:1 port of ratings.py: Multi-platform Elo conversion & PGN auto-detection

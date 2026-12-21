@@ -6267,6 +6267,12 @@ class MainWindow(QMainWindow):
                         f"{fac_html}"
                         f"</div>"
                     )
+            disc_h = html.escape(str(i18n.tr("cheater.disclaimer")))
+            blocks.append(
+                f"<div style='margin-top:4px;padding:6px 8px;border-radius:4px;"
+                f"background:rgba(255,255,255,0.03);color:#9ca3af;font-size:11px;line-height:1.4;'>"
+                f"{disc_h}</div>"
+            )
             self.cheater_label.setText("".join(blocks))
 
         if hasattr(self, "game_moves_table"):

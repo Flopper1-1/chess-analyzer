@@ -20,10 +20,10 @@ import {
   resolveRatingSystem,
   summarizeAccuracy,
   toCanonicalElo,
-} from './classify.js?v=1.18.0';
-import { StockfishWasmEngine } from './engine.js?v=1.18.0';
-import { WebGameLibrary } from './library.js?v=1.18.0';
-import { applyDomTranslations, getStoredLanguage, populateLanguageSelect, trWeb } from './web_i18n.js?v=1.18.0';
+} from './classify.js?v=1.18.1';
+import { StockfishWasmEngine } from './engine.js?v=1.18.1';
+import { WebGameLibrary } from './library.js?v=1.18.1';
+import { applyDomTranslations, getStoredLanguage, populateLanguageSelect, trWeb } from './web_i18n.js?v=1.18.1';
 
 const SAMPLE_TRICKY_PGN = `[Event "Blackburne Shilling Trap Demo"]
 [Site "Holly's Chess Analyzer Web"]
@@ -1132,6 +1132,10 @@ function renderCheaterPanel() {
     empty.className = 'cheater-empty';
     empty.textContent = trWeb('cheater.not_analyzed');
     pane.appendChild(empty);
+    const disc = document.createElement('div');
+    disc.className = 'cheater-disclaimer';
+    disc.textContent = trWeb('cheater.disclaimer');
+    pane.appendChild(disc);
     return;
   }
   const { wElo, bElo } = extractPlayerElos(state.headers, state.pgnText);
@@ -1217,6 +1221,10 @@ function renderCheaterPanel() {
     }
     pane.appendChild(card);
   }
+  const disc = document.createElement('div');
+  disc.className = 'cheater-disclaimer';
+  disc.textContent = trWeb('cheater.disclaimer');
+  pane.appendChild(disc);
 }
 
 function renderSummaryAndGraph() {
