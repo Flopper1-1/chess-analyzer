@@ -145,3 +145,43 @@ def test_cheater_probability_few_clock_moves_reports_count():
     w = res[chess.WHITE]
     assert w["timing_available"] is False
     assert w["timing_count"] == 4
+
+
+def test_cheater_probability_lichess_vs_chesscom_elo_normalization():
+    moves = [
+        _mk_move(i * 2 + 1, chess.WHITE, symbol="+++", loss=0.2, move_time=5.0 + (i % 6) * 2.5, eval_before=30, second_cp=-60)
+        for i in range(20)
+    ]
+    r_chess = FP.compute_cheater_probability(moves, headers={"Site": "Chess.com", "WhiteElo": "1600"})[chess.WHITE]
+    r_lich = FP.compute_cheater_probability(moves, headers={"Site": "https://lichess.org/game", "WhiteElo": "1600"})[chess.WHITE]
+    assert r_lich["rating_system"] == "lichess"
+    assert r_lich["rating_system_auto"] is True
+    assert r_lich["canonical_elo"] < r_chess["canonical_elo"]
+    assert r_lich["probability"] >= r_chess["probability"]
+
+
+def test_cheater_probability_clean_human_with_tail_errors_dampened():
+    # Simulates a real beginner/intermediate clean win (~90% acc) that still has ~22% tail errors and avg_loss ~2.2
+    moves = []
+    for i in range(24):
+        if i % 4 == 0:
+            moves.append(_mk_move(i * 2 + 1, chess.WHITE, symbol="?!", loss=5.5, move_time=2.0 + (i % 5) * 4.0, eval_before=60, second_cp=20))
+        elif i % 3 == 0:
+            moves.append(_mk_move(i * 2 + 1, chess.WHITE, symbol="+", loss=2.4, move_time=12.0 + i, eval_before=40, second_cp=10))
+        else:
+            moves.append(_mk_move(i * 2 + 1, chess.WHITE, symbol="+++", loss=0.1, move_time=1.8 + (i % 4) * 3.5, eval_before=30, second_cp=5))
+    res = FP.compute_cheater_probability(moves, headers={"WhiteElo": "1150", "TimeControl": "600+0"})
+    assert res[chess.WHITE]["probability"] < 35.0
+
+
+def test_cheater_probability_selective_regime_shift_detected():
+    moves = []
+    # First 7 moves weak human play
+    for i in range(7):
+        moves.append(_mk_move(i * 2 + 1, chess.WHITE, symbol="+", loss=3.6, move_time=5.0 + (i % 4) * 4.0, eval_before=10, second_cp=-20))
+    # Then 12 moves full engine precision with sharp choices
+    for i in range(7, 19):
+        moves.append(_mk_move(i * 2 + 1, chess.WHITE, symbol="+++", loss=0.1, move_time=4.0 + (i % 3) * 2.5, eval_before=40, second_cp=-80))
+    res = FP.compute_cheater_probability(moves, headers={"WhiteElo": "1250", "TimeControl": "600+0"})
+    assert res[chess.WHITE]["toggle_detected"] is True
+    assert res[chess.WHITE]["probability"] >= 60.0

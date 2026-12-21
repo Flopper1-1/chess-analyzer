@@ -17,11 +17,13 @@ import {
   isSacrifice,
   lookupOpening,
   ratingFromAccuracy,
+  resolveRatingSystem,
   summarizeAccuracy,
-} from './classify.js?v=1.17.1';
-import { StockfishWasmEngine } from './engine.js?v=1.17.1';
-import { WebGameLibrary } from './library.js?v=1.17.1';
-import { applyDomTranslations, getStoredLanguage, populateLanguageSelect, trWeb } from './web_i18n.js?v=1.17.1';
+  toCanonicalElo,
+} from './classify.js?v=1.18.0';
+import { StockfishWasmEngine } from './engine.js?v=1.18.0';
+import { WebGameLibrary } from './library.js?v=1.18.0';
+import { applyDomTranslations, getStoredLanguage, populateLanguageSelect, trWeb } from './web_i18n.js?v=1.18.0';
 
 const SAMPLE_TRICKY_PGN = `[Event "Blackburne Shilling Trap Demo"]
 [Site "Holly's Chess Analyzer Web"]
@@ -52,6 +54,7 @@ const PIECE_ASSET = {
 };
 
 const SETTINGS_KEY = 'holly_chess_analyzer_web_settings_v1';
+const RATING_SYSTEM_PROMPT_KEY = 'hca_rating_system_prompt_v118_shown';
 const RATING_PROMPT_KEY = 'hca_rating_adj_prompt_v117_shown';
 
 const ELO_KV_RE = /(?:\[\s*(WhiteElo|BlackElo|WhiteRating|BlackRating|Elo|Rating)\s+"(\d{3,4})"\s*\]|\b(WhiteElo|BlackElo|WhiteRating|BlackRating|Elo|Rating)\s*[:=]\s*(\d{3,4})\b)/gi;
@@ -170,6 +173,8 @@ const DEFAULT_SETTINGS = {
   annotationSystem: 'modern',
   lenientBrilliant: false,
   ratingAdjustedAnnotations: false,
+  ratingSystem: 'chesscom',
+  autoDetectRatingSystem: true,
   soundEnabled: true,
 };
 
@@ -413,7 +418,7 @@ function loadParsedGame(parsed, { savedRecord = null } = {}) {
   sfx.play('Game_load', settings.soundEnabled);
 }
 
-function resetToBlankBoard() {
+function resetToBlankBoard({ silent = false } = {}) {
   stopAnalysis();
   exitAltMode(false);
   state.headers = { White: 'White', Black: 'Black', Result: '*' };
@@ -424,7 +429,7 @@ function resetToBlankBoard() {
   state.cur = 0;
   clearSelection(false);
   renderAll();
-  showToast(trWeb('toast.reset_board'));
+  if (!silent) showToast(trWeb('toast.reset_board'));
 }
 
 function currentBoardAndMove() {
@@ -896,7 +901,11 @@ function renderEvalAndCoach() {
   // Player bars
   const topCol = state.flipped ? 'w' : 'b';
   const botCol = state.flipped ? 'b' : 'w';
-  const acc = summarizeAccuracy(state.moves);
+  const acc = summarizeAccuracy(state.moves, {
+    headers: state.headers,
+    ratingSystem: settings.ratingSystem,
+    autoDetect: settings.autoDetectRatingSystem,
+  });
   const fillBar = (prefix, col) => {
     const isW = col === 'w';
     const rawName = isW ? state.headers.White : state.headers.Black;
@@ -1104,6 +1113,7 @@ function formatCheaterFactor(fac) {
   const code = fac?.code || '';
   if (code === 'ipr_spike') return trWeb('cheater.f_ipr_spike', { ipr: fac.ipr, elo: fac.elo });
   if (code === 'high_match') return trWeb('cheater.f_high_match', { pct: fac.pct, exp: fac.exp });
+  if (code === 'hard_moves') return trWeb('cheater.f_hard_moves', { pct: fac.pct, n: fac.n });
   if (code === 'toggle_streak') return trWeb('cheater.f_toggle_streak', { len: fac.len, pct: fac.pct });
   if (code === 'flat_clock') return trWeb('cheater.f_flat_clock', { cv: Number(fac.cv || 0).toFixed(2) });
   if (code === 'relay_band') return trWeb('cheater.f_relay_band', { med: fac.med });
@@ -1125,7 +1135,14 @@ function renderCheaterPanel() {
     return;
   }
   const { wElo, bElo } = extractPlayerElos(state.headers, state.pgnText);
-  const fp = computeCheaterProbability(state.moves, state.headers, wElo, bElo);
+  const fp = computeCheaterProbability(
+    state.moves,
+    state.headers,
+    wElo,
+    bElo,
+    settings.ratingSystem,
+    settings.autoDetectRatingSystem,
+  );
   for (const col of ['w', 'b']) {
     const info = fp[col];
     const isW = col === 'w';
@@ -1172,9 +1189,12 @@ function renderCheaterPanel() {
     if (info.probability == null) {
       meta.textContent = trWeb('cheater.insufficient');
     } else {
+      const timingCount = info.timingCount || 0;
       const clkTxt = info.timingAvailable
         ? trWeb('cheater.clock_cv', { cv: Number(info.timingCv || 0).toFixed(2) })
-        : trWeb('cheater.no_clock');
+        : (timingCount > 0
+            ? trWeb('cheater.few_clock_moves', { n: timingCount, min: 6 })
+            : trWeb('cheater.no_clock'));
       meta.textContent = [
         trWeb('cheater.decisions', { n: info.decisionMoves }),
         trWeb('cheater.match', { pct: info.top1MatchPct, exp: info.expectedTop1Pct }),
@@ -1200,8 +1220,14 @@ function renderCheaterPanel() {
 }
 
 function renderSummaryAndGraph() {
-  const acc = summarizeAccuracy(state.moves);
   const { wElo, bElo } = extractPlayerElos(state.headers, state.pgnText);
+  const acc = summarizeAccuracy(state.moves, {
+    headers: state.headers,
+    whiteElo: wElo,
+    blackElo: bElo,
+    ratingSystem: settings.ratingSystem,
+    autoDetect: settings.autoDetectRatingSystem,
+  });
   el('sumWhiteAcc').textContent = acc.w.overall != null ? `${acc.w.overall.toFixed(1)}%` : '—';
   el('sumBlackAcc').textContent = acc.b.overall != null ? `${acc.b.overall.toFixed(1)}%` : '—';
   el('sumWhiteRat').textContent = wElo != null
@@ -1424,7 +1450,13 @@ async function classifyEvaluatedMove({
   }
 
   const rawElo = mover === 'w' ? rawWElo : rawBElo;
-  const classElo = settings.ratingAdjustedAnnotations ? rawElo : 2000;
+  const [resolvedSys] = resolveRatingSystem(
+    state.headers,
+    settings.ratingSystem,
+    settings.autoDetectRatingSystem,
+    state.pgnText,
+  );
+  const classElo = settings.ratingAdjustedAnnotations ? toCanonicalElo(rawElo, resolvedSys) : 2000;
   const ep = (v) => (useModern ? expectedPointsPct(v, classElo) : 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * v)) - 1));
 
   const bestWp = ep(bestCp);
@@ -2087,6 +2119,8 @@ el('btnSettings').onclick = () => {
   el('setAnnoSystem').value = settings.annotationSystem;
   el('setLenient').checked = settings.lenientBrilliant;
   el('setRatingAdjusted').checked = settings.ratingAdjustedAnnotations;
+  el('setRatingSystem').value = settings.ratingSystem || 'chesscom';
+  el('setAutoDetectRating').checked = settings.autoDetectRatingSystem !== false;
   el('setSound').checked = settings.soundEnabled;
   el('modalSettings').classList.remove('hidden');
 };
@@ -2103,6 +2137,8 @@ el('btnSaveSettings').onclick = () => {
   settings.annotationSystem = el('setAnnoSystem').value;
   settings.lenientBrilliant = el('setLenient').checked;
   settings.ratingAdjustedAnnotations = el('setRatingAdjusted').checked;
+  settings.ratingSystem = el('setRatingSystem').value || 'chesscom';
+  settings.autoDetectRatingSystem = el('setAutoDetectRating').checked;
   settings.soundEnabled = el('setSound').checked;
   saveSettings(settings);
   applyTheme(settings.theme);
@@ -2128,6 +2164,36 @@ const setActiveSideTab = (tab) => {
 el('tabMovesBtn').onclick = () => setActiveSideTab('moves');
 el('tabCheaterBtn').onclick = () => setActiveSideTab('cheater');
 el('tabSummaryBtn').onclick = () => setActiveSideTab('summary');
+
+// One-time First-Launch Rating System Prompt (Chess.com vs Lichess), chained into Rating-Adjusted prompt
+function maybeShowRatingSystemPrompt() {
+  try {
+    if (localStorage.getItem(RATING_SYSTEM_PROMPT_KEY) === '1') {
+      maybeShowRatingAdjustedPrompt();
+      return;
+    }
+  } catch {
+    maybeShowRatingAdjustedPrompt();
+    return;
+  }
+  const modal = el('modalRatingSystemPrompt');
+  if (!modal) {
+    maybeShowRatingAdjustedPrompt();
+    return;
+  }
+  const finish = (sys) => {
+    settings.ratingSystem = sys === 'lichess' ? 'lichess' : 'chesscom';
+    saveSettings(settings);
+    try { localStorage.setItem(RATING_SYSTEM_PROMPT_KEY, '1'); } catch { /* ignore */ }
+    modal.classList.add('hidden');
+    renderAll(false);
+    setTimeout(maybeShowRatingAdjustedPrompt, 120);
+  };
+  el('btnRatingSysChesscom').onclick = () => finish('chesscom');
+  el('btnRatingSysPromptClose').onclick = () => finish('chesscom');
+  el('btnRatingSysLichess').onclick = () => finish('lichess');
+  modal.classList.remove('hidden');
+}
 
 // One-time First-Launch Rating-Adjusted Prompt
 function maybeShowRatingAdjustedPrompt() {
@@ -2194,8 +2260,8 @@ populateLanguageSelect(el('langSelect'), () => {
   if (!el('modalLibrary').classList.contains('hidden')) renderLibrary();
 });
 applyDomTranslations(getStoredLanguage());
-loadParsedGame(parsePgnText(SAMPLE_TRICKY_PGN));
-setTimeout(maybeShowRatingAdjustedPrompt, 300);
+resetToBlankBoard({ silent: true });
+setTimeout(maybeShowRatingSystemPrompt, 300);
 
 engine
   .init()

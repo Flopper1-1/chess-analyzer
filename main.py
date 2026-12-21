@@ -3879,6 +3879,17 @@ class SettingsDialog(QDialog):
         self.rating_adjusted = QCheckBox(i18n.tr("settings.rating_adjusted"))
         self.rating_adjusted.setChecked(bool(getattr(s, "rating_adjusted_annotations", False)))
         self.rating_adjusted.setToolTip(i18n.tr("settings.rating_adjusted_tip"))
+        self.rating_system = QComboBox()
+        self.rating_system.addItem(i18n.tr("settings.rating_sys_chesscom"), "chesscom")
+        self.rating_system.addItem(i18n.tr("settings.rating_sys_lichess"), "lichess")
+        self.rating_system.addItem(i18n.tr("settings.rating_sys_fide"), "fide")
+        self.rating_system.addItem(i18n.tr("settings.rating_sys_uscf"), "uscf")
+        self.rating_system.setCurrentIndex(
+            max(0, self.rating_system.findData(getattr(s, "rating_system", "chesscom")))
+        )
+        self.auto_detect_rating = QCheckBox(i18n.tr("settings.auto_detect_rating"))
+        self.auto_detect_rating.setChecked(bool(getattr(s, "auto_detect_rating_system", True)))
+        self.auto_detect_rating.setToolTip(i18n.tr("settings.auto_detect_rating_tip"))
         self.preset = QComboBox()
         preset_labels = {
             "custom": i18n.tr("settings.preset_custom"),
@@ -3906,6 +3917,8 @@ class SettingsDialog(QDialog):
         f.addRow(i18n.tr("settings.annotation_system"), self.annotation_system)
         f.addRow("", self.lenient)
         f.addRow("", self.rating_adjusted)
+        f.addRow(i18n.tr("settings.rating_system"), self.rating_system)
+        f.addRow("", self.auto_detect_rating)
         f.addRow(i18n.tr("settings.preset"), self.preset)
         f.addRow(i18n.tr("settings.depth"), srow)
         f.addRow(i18n.tr("settings.threads"), self.threads)
@@ -4275,6 +4288,8 @@ class SettingsDialog(QDialog):
             self.preset.currentData(),
             self.lenient.isChecked(),
             rating_adjusted_annotations=self.rating_adjusted.isChecked(),
+            rating_system=self.rating_system.currentData() or "chesscom",
+            auto_detect_rating_system=self.auto_detect_rating.isChecked(),
             eval_formula=self.eval_formula.currentData(),
             annotation_system=self.annotation_system.currentData(),
             language=self.language.currentData() or "en",
@@ -5045,6 +5060,47 @@ def parse_input(text):
     return games
 
 
+class RatingSystemPromptDialog(QDialog):
+    """One-time first-launch dialog asking whether to use Chess.com (default) or Lichess Elo scale."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.choice_system = "chesscom"
+        self.setWindowTitle(i18n.tr("prompt.rating_sys_title"))
+        self.setModal(True)
+        self.setMinimumWidth(440)
+        lay = QVBoxLayout(self)
+        lay.setSpacing(14)
+        lay.setContentsMargins(18, 18, 18, 16)
+
+        title = QLabel(f"<b style='font-size:15px;'>{i18n.tr('prompt.rating_sys_title')}</b>")
+        title.setTextFormat(Qt.RichText)
+        lay.addWidget(title)
+
+        body = QLabel(i18n.tr("prompt.rating_sys_body"))
+        body.setWordWrap(True)
+        lay.addWidget(body)
+
+        btn_row = QHBoxLayout()
+        btn_row.addStretch(1)
+        self.btn_lichess = QPushButton(i18n.tr("prompt.rating_sys_lichess"))
+        self.btn_chesscom = QPushButton(i18n.tr("prompt.rating_sys_chesscom"))
+        self.btn_chesscom.setDefault(True)
+        self.btn_chesscom.clicked.connect(self._pick_chesscom)
+        self.btn_lichess.clicked.connect(self._pick_lichess)
+        btn_row.addWidget(self.btn_lichess)
+        btn_row.addWidget(self.btn_chesscom)
+        lay.addLayout(btn_row)
+
+    def _pick_chesscom(self):
+        self.choice_system = "chesscom"
+        self.accept()
+
+    def _pick_lichess(self):
+        self.choice_system = "lichess"
+        self.accept()
+
+
 class RatingAdjustedPromptDialog(QDialog):
     """One-time first-launch dialog asking whether to enable Rating-Adjusted Annotations."""
 
@@ -5109,6 +5165,8 @@ class MainWindow(QMainWindow):
             qs.value("preset", "custom"),
             qs.value("lenient", False, type=bool),
             rating_adjusted_annotations=qs.value("rating_adjusted_annotations", False, type=bool),
+            rating_system=str(qs.value("rating_system", "chesscom") or "chesscom"),
+            auto_detect_rating_system=qs.value("auto_detect_rating_system", True, type=bool),
             eval_formula=qs.value("eval_formula", "improved"),
             annotation_system=qs.value("annotation_system", "modern"),
             language=qs.value("language", "en"),
@@ -5525,10 +5583,38 @@ class MainWindow(QMainWindow):
         self._rating_prompt_timer.setSingleShot(True)
         if (
             ("--test-first-launch-prompt" in sys.argv)
+            or ("--test-rating-system-prompt" in sys.argv)
             or ("--selftest" not in sys.argv and "pytest" not in sys.modules)
         ):
-            self._rating_prompt_timer.timeout.connect(self.maybe_prompt_rating_adjusted)
+            self._rating_prompt_timer.timeout.connect(self._run_startup_prompts)
             self._rating_prompt_timer.start(350)
+
+    def _run_startup_prompts(self):
+        """Run one-time startup prompts sequentially so they never overlap."""
+        if "--test-rating-system-prompt" in sys.argv:
+            self.maybe_prompt_rating_system(force=True)
+            return
+        if "--test-first-launch-prompt" in sys.argv:
+            self.maybe_prompt_rating_adjusted(force=True)
+            return
+        self.maybe_prompt_rating_system()
+        self.maybe_prompt_rating_adjusted()
+
+    def maybe_prompt_rating_system(self, force: bool = False):
+        """Show the one-time prompt asking the user to choose Chess.com or Lichess ratings."""
+        shown = bool(self.qs.value("rating_system_prompt_v118_shown", False, type=bool))
+        if shown and not force:
+            return False
+        dlg = RatingSystemPromptDialog(self)
+        dlg.exec()
+        chosen = dlg.choice_system if dlg.choice_system in ("chesscom", "lichess") else "chesscom"
+        self.settings.rating_system = chosen
+        self.qs.setValue("rating_system", chosen)
+        self.qs.setValue("rating_system_prompt_v118_shown", True)
+        self.qs.sync()
+        if self.game and self.results:
+            self.update_accuracy(final=bool(self.job and self.job.done))
+        return True
 
     def maybe_prompt_rating_adjusted(self, force: bool = False):
         """Show the one-time prompt for Rating-Adjusted Annotations and persist user's choice."""
@@ -5552,6 +5638,8 @@ class MainWindow(QMainWindow):
             return i18n.tr("cheater.f_ipr_spike", ipr=fac.get("ipr", "–"), elo=fac.get("elo", "–"))
         if code == "high_match":
             return i18n.tr("cheater.f_high_match", pct=fac.get("pct", 0), exp=fac.get("exp", 0))
+        if code == "hard_moves":
+            return i18n.tr("cheater.f_hard_moves", pct=fac.get("pct", 0), n=fac.get("n", 0))
         if code == "toggle_streak":
             return i18n.tr("cheater.f_toggle_streak", len=fac.get("len", 0), pct=fac.get("pct", 0))
         if code == "flat_clock":
@@ -6061,7 +6149,21 @@ class MainWindow(QMainWindow):
         h = self.game.headers if self.game else {}
         w_elo, b_elo = A.extract_player_elos(h)
         elo = A.extract_average_elo(h)
-        summ = ACC.summarize(self.results, elo=elo)
+        pref_sys = getattr(self.settings, "rating_system", "chesscom")
+        auto_sys = bool(getattr(self.settings, "auto_detect_rating_system", True))
+        summ = ACC.summarize(
+            self.results,
+            elo=elo,
+            headers=h,
+            white_elo=w_elo,
+            black_elo=b_elo,
+            rating_system=pref_sys,
+            auto_detect=auto_sys,
+        )
+        res_sys = summ[chess.WHITE].get("rating_system", "chesscom")
+        res_auto = bool(summ[chess.WHITE].get("rating_system_auto", False))
+        sys_name = {"chesscom": "Chess.com", "lichess": "Lichess", "fide": "FIDE", "uscf": "USCF"}.get(res_sys, "Chess.com")
+        sys_badge = f"{sys_name} ({i18n.tr('acc.auto_tag')})" if res_auto else sys_name
         fmt = lambda v: "–" if v is None else "%.1f%%" % v
         rows = ""
         tip_lines = []
@@ -6091,10 +6193,11 @@ class MainWindow(QMainWindow):
                 tip_lines.append(f"{nm} by piece: {' · '.join(piece_parts)}")
         title = i18n.tr("acc.final") if final else i18n.tr("acc.live")
         self.acc_label.setText(
-            "<b>%s</b><table cellspacing='6'><tr><th align='left'>%s</th><th>%s</th><th>%s</th>"
+            "<b>%s</b> <span style='color:#9ca3af;font-size:11px;'>[%s]</span><table cellspacing='6'><tr><th align='left'>%s</th><th>%s</th><th>%s</th>"
             "<th>%s</th><th>%s</th><th>%s</th></tr>%s</table>"
             % (
                 title,
+                html.escape(sys_badge),
                 i18n.tr("acc.player"),
                 i18n.tr("acc.opening"),
                 i18n.tr("acc.middlegame"),
@@ -6107,7 +6210,14 @@ class MainWindow(QMainWindow):
         self.acc_label.setToolTip("\n".join(tip_lines))
 
         if hasattr(self, "cheater_label"):
-            fp_res = FP.compute_cheater_probability(self.results, headers=h, white_elo=w_elo, black_elo=b_elo)
+            fp_res = FP.compute_cheater_probability(
+                self.results,
+                headers=h,
+                white_elo=w_elo,
+                black_elo=b_elo,
+                rating_system=pref_sys,
+                auto_detect=auto_sys,
+            )
             blocks = []
             for color, nm in ((chess.WHITE, h.get("White", "White")), (chess.BLACK, h.get("Black", "Black"))):
                 info = fp_res[color]
@@ -8877,6 +8987,8 @@ class MainWindow(QMainWindow):
             self.apply_keybinds()
             self.qs.setValue("lenient", s.lenient_brilliant)
             self.qs.setValue("rating_adjusted_annotations", s.rating_adjusted_annotations)
+            self.qs.setValue("rating_system", s.rating_system)
+            self.qs.setValue("auto_detect_rating_system", s.auto_detect_rating_system)
             self.evalbar.formula = s.eval_formula
             self.graph.formula = s.eval_formula
 
@@ -8893,6 +9005,8 @@ class MainWindow(QMainWindow):
                 or old.annotation_system != s.annotation_system
                 or old.lenient_brilliant != s.lenient_brilliant
                 or getattr(old, "rating_adjusted_annotations", False) != getattr(s, "rating_adjusted_annotations", False)
+                or getattr(old, "rating_system", "chesscom") != getattr(s, "rating_system", "chesscom")
+                or getattr(old, "auto_detect_rating_system", True) != getattr(s, "auto_detect_rating_system", True)
             )
             if engine_changed:
                 self.stop()

@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./web/css/app.css?v=1.17.0" />
+  <link rel="stylesheet" href="./web/css/app.css?v=1.18.0" />
 </head>
 <body>
   <div class="app-shell">
@@ -291,12 +291,43 @@
         <label class="chk-inline">
           <input type="checkbox" id="setRatingAdjusted" /> <span data-i18n="set.rating_adj">Rating-adjusted annotations (scales thresholds by PGN ratings)</span>
         </label>
+        <label class="set-row">
+          <span data-i18n="set.rating_system">Rating System</span>
+          <select id="setRatingSystem" class="lib-select">
+            <option value="chesscom" data-i18n="set.rating_sys_chesscom">Chess.com (Default)</option>
+            <option value="lichess" data-i18n="set.rating_sys_lichess">Lichess</option>
+            <option value="fide" data-i18n="set.rating_sys_fide">FIDE / OTB</option>
+            <option value="uscf" data-i18n="set.rating_sys_uscf">USCF</option>
+          </select>
+        </label>
+        <label class="chk-inline">
+          <input type="checkbox" id="setAutoDetectRating" checked /> <span data-i18n="set.auto_detect_rating">Auto-detect rating system from PGN headers</span>
+        </label>
         <label class="chk-inline">
           <input type="checkbox" id="setSound" checked /> <span data-i18n="set.sound">Enable move &amp; evaluation sound effects</span>
         </label>
       </div>
       <div class="modal-footer">
         <button class="primary-btn" id="btnSaveSettings" type="button" data-i18n="set.apply">Apply Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: One-Time Rating System Selection Prompt (Chess.com vs Lichess) -->
+  <div class="modal-backdrop hidden" id="modalRatingSystemPrompt" role="dialog" aria-modal="true" aria-labelledby="modalRatingSysPromptTitle">
+    <div class="modal" style="max-width:460px;">
+      <div class="modal-header">
+        <h2 id="modalRatingSysPromptTitle" data-i18n="prompt.rating_sys_title">Choose Your Rating System</h2>
+        <button class="modal-close" id="btnRatingSysPromptClose" type="button" aria-label="Close">×</button>
+      </div>
+      <div class="modal-body">
+        <p style="margin:0;color:var(--muted);font-size:14px;line-height:1.6;" data-i18n="prompt.rating_sys_body">
+          Chess.com and Lichess use very different Elo rating scales. Choose your default rating system below. When loading a PGN, auto-detect from site headers is enabled by default and can be changed anytime in Settings.
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button class="tb-btn" id="btnRatingSysLichess" type="button" data-i18n="prompt.rating_sys_lichess">Lichess</button>
+        <button class="primary-btn" id="btnRatingSysChesscom" type="button" data-i18n="prompt.rating_sys_chesscom">Chess.com (Default)</button>
       </div>
     </div>
   </div>
@@ -327,6 +358,6 @@
 
   <div class="toast hidden" id="toast"></div>
 
-  <script type="module" src="./web/js/app.js?v=1.17.1"></script>
+  <script type="module" src="./web/js/app.js?v=1.18.0"></script>
 </body>
 </html>

@@ -79,8 +79,8 @@ def test_accuracy():
     import accuracy as ACC
     assert ACC.move_accuracy(0) > 99
     assert ACC.move_accuracy(30) < 30
-    assert ACC.rating_from_accuracy(100) == 3000
-    assert 1200 < ACC.rating_from_accuracy(78) < 1400
+    assert ACC.rating_from_accuracy(100) == 2950
+    assert 1150 <= ACC.rating_from_accuracy(78) <= 1350
 
 
 

@@ -1,8 +1,9 @@
-"""Move accuracy, piece-type accuracy, and rating estimation."""
+"""Move accuracy, piece-type accuracy, and calibrated multi-platform rating estimation."""
 from typing import Dict, List, Optional
 import chess
 
 import classify as C
+import ratings as R
 
 PHASES = ("opening", "middlegame", "endgame")
 PIECE_TYPES = (chess.PAWN, chess.KNIGHT, chess.BISHOP, chess.ROOK, chess.QUEEN, chess.KING)
@@ -15,23 +16,35 @@ PIECE_LABELS = {
     chess.KING: "K",
 }
 
-# accuracy% -> estimated game rating
+# accuracy% -> unanchored canonical Chess.com game performance rating
 _ANCHORS = [
     (0, 100),
     (40, 250),
     (50, 400),
     (60, 550),
-    (68.0, 650),
-    (70.7, 700),
-    (71.4, 750),
-    (75, 1100),
-    (80, 1350),
-    (85, 1550),
-    (90, 1900),
-    (93, 2200),
-    (95, 2400),
-    (98, 2800),
-    (100, 3000),
+    (68.0, 700),
+    (75.0, 1050),
+    (80.0, 1300),
+    (85.0, 1600),
+    (90.0, 1950),
+    (93.0, 2200),
+    (95.0, 2400),
+    (97.0, 2625),
+    (99.0, 2825),
+    (100.0, 2950),
+]
+
+# Expected single-game accuracy% on the canonical Chess.com scale
+_EXPECTED_ACC_CANON = [
+    (400.0, 54.0),
+    (600.0, 60.0),
+    (1000.0, 68.5),
+    (1400.0, 76.0),
+    (1800.0, 82.5),
+    (2200.0, 88.0),
+    (2600.0, 92.5),
+    (2900.0, 94.8),
+    (3200.0, 96.0),
 ]
 
 # Calibrated expected-points loss (%) -> raw per-move accuracy score (can go negative on major blunders)
@@ -46,6 +59,25 @@ _RAW_ACC_ANCHORS = [
     (45.0, -60.0),
     (100.0, -150.0),
 ]
+
+
+def _clamp(v: float, lo: float, hi: float) -> float:
+    return lo if v < lo else (hi if v > hi else v)
+
+
+def _interp_curve(x: float, anchors) -> float:
+    if x <= anchors[0][0]:
+        return float(anchors[0][1])
+    for (x0, y0), (x1, y1) in zip(anchors, anchors[1:]):
+        if x <= x1:
+            t = (x - x0) / max(1e-9, x1 - x0)
+            return float(y0 + (y1 - y0) * t)
+    return float(anchors[-1][1])
+
+
+def expected_accuracy_for_canonical_elo(canon_elo: float) -> float:
+    """Typical single-game accuracy% for a player at `canon_elo` on the Chess.com scale."""
+    return _interp_curve(float(canon_elo), _EXPECTED_ACC_CANON)
 
 
 def raw_move_accuracy(
@@ -83,12 +115,56 @@ def move_accuracy(loss: float) -> float:
     return max(0.0, min(100.0, raw_move_accuracy(loss)))
 
 
-def rating_from_accuracy(acc):
-    for (a0, r0), (a1, r1) in zip(_ANCHORS, _ANCHORS[1:]):
-        if acc <= a1:
-            raw = r0 + (r1 - r0) * (acc - a0) / (a1 - a0)
-            return int(round(raw / 50.0) * 50)
-    return _ANCHORS[-1][1]
+def rating_from_accuracy(acc: float, system: str = "chesscom") -> int:
+    """Unanchored single-game performance rating estimate on the chosen rating system scale."""
+    acc_c = _clamp(float(acc), 0.0, 100.0)
+    canon = _interp_curve(acc_c, _ANCHORS)
+    return R.from_canonical_elo(canon, system=system, round_to=50)
+
+
+def estimated_game_rating(
+    overall_acc: float,
+    actual_elo: Optional[int] = None,
+    opp_elo: Optional[int] = None,
+    decision_moves: int = 20,
+    system: str = "chesscom",
+) -> int:
+    """Chess.com-style estimated game rating anchored to player/opponent rating and game length.
+
+    Short games stay closer to the player's actual rating so a 7-move trap doesn't jump to 3000.
+    Outputs on the resolved `system` scale rounded to the nearest 50.
+    """
+    acc_c = _clamp(float(overall_acc), 0.0, 100.0)
+    unanchored_canon = _interp_curve(acc_c, _ANCHORS)
+
+    valid_actual = actual_elo if (actual_elo is not None and 100 <= actual_elo <= 3500) else None
+    valid_opp = opp_elo if (opp_elo is not None and 100 <= opp_elo <= 3500) else None
+    if valid_actual is None and valid_opp is None:
+        return R.from_canonical_elo(unanchored_canon, system=system, round_to=50)
+
+    if valid_actual is not None and valid_opp is not None:
+        a_canon = R.to_canonical_elo(valid_actual, system)
+        o_canon = R.to_canonical_elo(valid_opp, system)
+        anchor_canon = 0.65 * a_canon + 0.35 * o_canon
+    elif valid_actual is not None:
+        anchor_canon = R.to_canonical_elo(valid_actual, system)
+    else:
+        anchor_canon = R.to_canonical_elo(valid_opp, system)
+
+    n_dec = max(0, int(decision_moves))
+    len_conf = _clamp(n_dec / (n_dec + 14.0), 0.15, 0.82)
+    exp_acc = expected_accuracy_for_canonical_elo(anchor_canon)
+    raw_perf = anchor_canon + (acc_c - exp_acc) * 28.0
+    bounded_perf = _clamp(raw_perf, anchor_canon - 650.0, anchor_canon + 750.0)
+    blend_w = len_conf * 0.55
+    blended_canon = (1.0 - blend_w) * anchor_canon + blend_w * bounded_perf
+
+    if (acc_c >= 96.0 or acc_c <= 45.0) and n_dec >= 18:
+        extreme_pull = _clamp((n_dec - 16.0) / 36.0, 0.0, 0.32)
+        blended_canon = (1.0 - extreme_pull) * blended_canon + extreme_pull * unanchored_canon
+
+    blended_canon = _clamp(blended_canon, 100.0, 3200.0)
+    return R.from_canonical_elo(blended_canon, system=system, round_to=50)
 
 
 def phase_of(board_before, is_book):
@@ -134,8 +210,32 @@ def _result_piece_type(r) -> int:
     return chess.PAWN
 
 
-def summarize(results, elo: int = 2000) -> Dict[bool, dict]:
-    """-> {color: {'opening':acc|None, ..., 'overall':acc|None, 'rating':int|None, 'by_piece': {...}}}"""
+def _valid_elo_opt(val) -> Optional[int]:
+    if val is None:
+        return None
+    try:
+        v = int(float(str(val).strip()))
+    except (TypeError, ValueError):
+        return None
+    return v if 100 <= v <= 3500 else None
+
+
+def summarize(
+    results,
+    elo: int = 2000,
+    headers: Optional[dict] = None,
+    white_elo: Optional[int] = None,
+    black_elo: Optional[int] = None,
+    rating_system: str = "chesscom",
+    auto_detect: bool = True,
+) -> Dict[bool, dict]:
+    """-> {color: {'opening':acc|None, ..., 'overall':acc|None, 'rating':int|None, 'by_piece': {...}, 'rating_system':str, 'rating_system_auto':bool}}"""
+    resolved_sys, was_auto = R.resolve_rating_system(headers, preferred=rating_system, auto_detect=auto_detect)
+    hdrs = headers or {}
+    w_elo = _valid_elo_opt(white_elo if white_elo is not None else (hdrs.get("WhiteElo") or hdrs.get("WhiteRating")))
+    b_elo = _valid_elo_opt(black_elo if black_elo is not None else (hdrs.get("BlackElo") or hdrs.get("BlackRating")))
+    canon_fallback_elo = R.to_canonical_elo(elo, resolved_sys)
+
     out = {}
     for color in (chess.WHITE, chess.BLACK):
         mine = [r for r in results if r.color == color and r.symbol != "forced"]
@@ -143,21 +243,29 @@ def summarize(results, elo: int = 2000) -> Dict[bool, dict]:
         d = {p: None for p in PHASES}
         d["overall"] = None
         d["rating"] = None
+        d["rating_system"] = resolved_sys
+        d["rating_system_auto"] = was_auto
         d["by_piece"] = {PIECE_LABELS[pt]: None for pt in PIECE_TYPES}
         if mine and len(done) >= 0.8 * len(mine):
+            actual_elo = w_elo if color == chess.WHITE else b_elo
+            opp_elo = b_elo if color == chess.WHITE else w_elo
+            ep_elo = R.to_canonical_elo(actual_elo, resolved_sys) if actual_elo is not None else canon_fallback_elo
             scored = []
+            decision_count = 0
             for r in done:
                 is_book = bool(getattr(r, "book", False) or getattr(r, "symbol", "") == "/")
+                if not is_book:
+                    decision_count += 1
                 eb = getattr(r, "eval_before", None)
                 ea = getattr(r, "eval_after", None)
                 ep_before = None
                 ep_after = None
                 if eb is not None:
                     cp_b = eb if color == chess.WHITE else -eb
-                    ep_before = C.expected_points_pct(cp_b, elo)
+                    ep_before = C.expected_points_pct(cp_b, ep_elo)
                 if ea is not None:
                     cp_a = ea if color == chess.WHITE else -ea
-                    ep_after = C.expected_points_pct(cp_a, elo)
+                    ep_after = C.expected_points_pct(cp_a, ep_elo)
                 sc = raw_move_accuracy(r.loss, ep_before=ep_before, ep_after=ep_after, is_book=is_book)
                 rpt = _result_piece_type(r)
                 scored.append((r, sc, rpt))
@@ -170,6 +278,12 @@ def summarize(results, elo: int = 2000) -> Dict[bool, dict]:
                 for pt in PIECE_TYPES
             }
             if d["overall"] is not None:
-                d["rating"] = rating_from_accuracy(d["overall"])
+                d["rating"] = estimated_game_rating(
+                    d["overall"],
+                    actual_elo=actual_elo,
+                    opp_elo=opp_elo,
+                    decision_moves=decision_count,
+                    system=resolved_sys,
+                )
         out[color] = d
     return out

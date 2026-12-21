@@ -12,6 +12,7 @@ import chess.engine
 
 import classify as C
 import explanations as EX
+import ratings as R
 from openings import OpeningBook, resource_path
 from accuracy import phase_of
 
@@ -225,6 +226,8 @@ class Settings:
     preset: str = "custom"
     lenient_brilliant: bool = False
     rating_adjusted_annotations: bool = False
+    rating_system: str = "chesscom"     # chesscom | lichess | fide | uscf
+    auto_detect_rating_system: bool = True
     eval_formula: str = "improved"      # improved | win_prob
     annotation_system: str = "modern"   # modern | legacy
     language: str = "en"
@@ -560,6 +563,11 @@ def analyse_game(game, settings: Settings, engine, book: Optional[OpeningBook] =
 
     full_cache = {}
     rating_adj_on = bool(getattr(settings, "rating_adjusted_annotations", False))
+    resolved_sys, _sys_auto = R.resolve_rating_system(
+        game.headers,
+        preferred=getattr(settings, "rating_system", "chesscom"),
+        auto_detect=bool(getattr(settings, "auto_detect_rating_system", True)),
+    )
     w_elo_hdr, b_elo_hdr = extract_player_elos(game.headers)
     avg_elo = extract_average_elo(game.headers)
 
@@ -567,15 +575,17 @@ def analyse_game(game, settings: Settings, engine, book: Optional[OpeningBook] =
         if not rating_adj_on:
             return 2000.0
         if mover_color == chess.WHITE:
-            return float(w_elo_hdr if w_elo_hdr is not None else (b_elo_hdr if b_elo_hdr is not None else 2000))
-        return float(b_elo_hdr if b_elo_hdr is not None else (w_elo_hdr if w_elo_hdr is not None else 2000))
+            raw_e = float(w_elo_hdr if w_elo_hdr is not None else (b_elo_hdr if b_elo_hdr is not None else 2000))
+        else:
+            raw_e = float(b_elo_hdr if b_elo_hdr is not None else (w_elo_hdr if w_elo_hdr is not None else 2000))
+        return R.to_canonical_elo(raw_e, resolved_sys)
 
     def _prob_for(cp_val, mover_color: bool = chess.WHITE):
         if settings.annotation_system == "modern":
             return C.expected_points_pct(cp_val, _elo_for(mover_color))
         return C.win_pct(cp_val)
 
-    game_elo = avg_elo if rating_adj_on else 2000
+    game_elo = R.to_canonical_elo(avg_elo, resolved_sys) if rating_adj_on else 2000.0
     prob_fn = (
         (lambda cp: C.expected_points_pct(cp, game_elo))
         if settings.annotation_system == "modern"
@@ -931,7 +941,16 @@ def reclassify_results(game, results: List[MoveResult], settings: Settings) -> N
     sac_threshold = 2
     max_loss = 5.0 if settings.lenient_brilliant else 2.5
     tracked = settings.tracked_colors(game.headers)
-    game_elo = extract_average_elo(game.headers) if getattr(settings, "rating_adjusted_annotations", False) else 2000
+    resolved_sys, _sys_auto = R.resolve_rating_system(
+        game.headers,
+        preferred=getattr(settings, "rating_system", "chesscom"),
+        auto_detect=bool(getattr(settings, "auto_detect_rating_system", True)),
+    )
+    game_elo = (
+        R.to_canonical_elo(extract_average_elo(game.headers), resolved_sys)
+        if getattr(settings, "rating_adjusted_annotations", False)
+        else 2000.0
+    )
     prob_fn = (
         (lambda cp: C.expected_points_pct(cp, game_elo))
         if settings.annotation_system == "modern"
@@ -1247,7 +1266,11 @@ def analyse_single_move(
             is_best = True
             after_cp = best_cp
 
-        class_elo = elo if getattr(settings, "rating_adjusted_annotations", False) else 2000
+        class_elo = (
+            R.to_canonical_elo(elo, getattr(settings, "rating_system", "chesscom"))
+            if getattr(settings, "rating_adjusted_annotations", False)
+            else 2000.0
+        )
         prob_fn = (
             (lambda cp: C.expected_points_pct(cp, class_elo))
             if settings.annotation_system == "modern"
