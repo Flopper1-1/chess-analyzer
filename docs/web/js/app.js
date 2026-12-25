@@ -20,10 +20,10 @@ import {
   resolveRatingSystem,
   summarizeAccuracy,
   toCanonicalElo,
-} from './classify.js?v=1.18.1';
-import { StockfishWasmEngine } from './engine.js?v=1.18.1';
-import { WebGameLibrary } from './library.js?v=1.18.1';
-import { applyDomTranslations, getStoredLanguage, populateLanguageSelect, trWeb } from './web_i18n.js?v=1.18.1';
+} from './classify.js?v=1.19.0';
+import { StockfishWasmEngine } from './engine.js?v=1.19.0';
+import { WebGameLibrary } from './library.js?v=1.19.0';
+import { applyDomTranslations, getStoredLanguage, populateLanguageSelect, trWeb } from './web_i18n.js?v=1.19.0';
 
 const SAMPLE_TRICKY_PGN = `[Event "Blackburne Shilling Trap Demo"]
 [Site "Holly's Chess Analyzer Web"]

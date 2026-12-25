@@ -1,5 +1,5 @@
 import { Chess } from '../vendor/chess.js';
-import { trWeb } from './web_i18n.js?v=1.18.1';
+import { trWeb } from './web_i18n.js?v=1.19.0';
 
 // -----------------------------------------------------------------------------
 // 1:1 port of ratings.py: Multi-platform Elo conversion & PGN auto-detection
@@ -258,6 +258,11 @@ export function formatEvalText(cp, mate = null) {
 }
 
 const RAW_ACC_ANCHORS = [
+  [0.0, 100.0], [2.0, 78.0], [5.0, 73.2], [10.0, 30.0],
+  [15.0, 7.2], [20.0, -15.8], [30.0, -43.5], [45.0, -78.0], [100.0, -165.0],
+];
+
+const FP_RAW_ACC_ANCHORS = [
   [0.0, 100.0], [2.0, 94.3], [5.0, 84.5], [10.0, 63.0],
   [15.0, 41.0], [20.0, 18.0], [30.0, -15.0], [45.0, -60.0], [100.0, -150.0],
 ];
@@ -278,7 +283,7 @@ export function rawMoveAccuracy(lossPct, epBefore = null, epAfter = null, isBook
   const alreadyWon =
     (epAfter != null && epAfter >= 95.0) ||
     (epBefore != null && epBefore >= 95.0 && epAfter != null && epAfter >= 85.0);
-  if (alreadyWon) score = Math.max(80.0, score);
+  if (alreadyWon) score = Math.max(55.0, score);
   return score;
 }
 
@@ -289,8 +294,9 @@ const RATING_ANCHORS = [
 ];
 
 const EXPECTED_ACC_CANON = [
-  [400, 54], [600, 60], [1000, 68.5], [1400, 76], [1800, 82.5],
-  [2200, 88], [2600, 92.5], [2900, 94.8], [3200, 96],
+  [400, 64.5], [600, 68.5], [800, 70.5], [1000, 72.5], [1200, 74.0],
+  [1400, 75.0], [1600, 76.0], [1800, 76.5], [2000, 77.2], [2200, 77.8],
+  [2400, 78.2], [2700, 79.5], [3000, 81.5],
 ];
 
 function interpRatingCurve(x, anchors) {
@@ -897,13 +903,13 @@ function interpCurve(x, anchors) {
 }
 
 const EXP_ACC_ANCHORS = [
-  [400, 52], [600, 58], [1000, 67.5], [1400, 74.5], [1800, 81], [2200, 86.5], [2600, 91.2], [2900, 93.8], [3200, 95.2],
+  [400, 64.123], [600, 69.77], [1000, 70.47], [1400, 77.91], [1800, 81.825], [2200, 83.805], [2600, 84.578], [2900, 85.078], [3200, 95.2],
 ];
 const ACC_SD_ANCHORS = [
-  [400, 12.5], [800, 11], [1200, 9.6], [1600, 8.2], [2000, 6.8], [2400, 5.5], [2800, 4.6], [3200, 4.2],
+  [400, 12.72], [800, 10.841], [1200, 9.319], [1600, 8.706], [2000, 7.284], [2400, 8.838], [2800, 9.595], [3200, 4.2],
 ];
 const EXP_TOP1_ANCHORS = [
-  [400, 0.21], [600, 0.26], [1000, 0.33], [1400, 0.40], [1800, 0.47], [2200, 0.54], [2600, 0.60], [2900, 0.64], [3200, 0.67],
+  [400, 0.273], [600, 0.35], [1000, 0.36], [1400, 0.414], [1800, 0.452], [2200, 0.466], [2600, 0.492], [2900, 0.531], [3200, 0.67],
 ];
 
 const clampFp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -1038,7 +1044,7 @@ function analyzeTimingFp(nonBookWithMeta, canonElo, decisionAcc, expAcc, speedCl
   const median = sv.length % 2 === 1 ? sv[mid] : 0.5 * (sv[mid - 1] + sv[mid]);
 
   const minMean = speedClass === 'rapid' ? 2.4 : 2.0;
-  const cvThresh = speedClass === 'rapid' ? 0.35 : 0.33;
+  const cvThresh = (speedClass === 'rapid' || speedClass === 'blitz') ? 0.42 : 0.30;
   const flatCadence = mean >= minMean && cv < cvThresh;
   const cvScore = mean >= minMean && cv < cvThresh + 0.07 ? clampFp(((cvThresh + 0.07) - cv) / 0.25, 0, 1) * 1.65 : 0;
 
@@ -1226,7 +1232,7 @@ function analyzeCheaterSide(moves, color, actualElo, resolvedSys, wasAuto, speed
   const wSum = Math.max(1e-6, weights.reduce((a, b) => a + b, 0));
   const losses = decisions.map(([r]) => Math.max(0, Number(r.loss || 0)));
   const decisionAcc = clampFp(
-    losses.reduce((acc, ls, idx) => acc + weights[idx] * rawMoveAccuracy(ls, null, null, false), 0) / wSum,
+    losses.reduce((acc, ls, idx) => acc + weights[idx] * interpCurve(clampFp(ls, 0, 100), FP_RAW_ACC_ANCHORS), 0) / wSum,
     0,
     100,
   );
@@ -1297,6 +1303,7 @@ function analyzeCheaterSide(moves, color, actualElo, resolvedSys, wasAuto, speed
     if (decisionAcc >= 94.5 && avgLoss <= 1.50 && tailErrorRate <= 0.15 && canonElo < 2000) {
       tailBonus = Math.max(tailBonus, (0.85 + 0.85 * clampFp((1.55 - avgLoss) / 0.90, 0, 1)) * eloWeight);
     }
+    tailBonus *= 1.446;
   }
 
   let [toggleDetected, toggleLen, toggleMatchPct, toggleStrength, regimeShift] = detectToggleStreakFp(decisions, canonElo);
@@ -1307,8 +1314,8 @@ function analyzeCheaterSide(moves, color, actualElo, resolvedSys, wasAuto, speed
     toggleStrength *= 0.20;
   }
   const ef = clampFp((2250 - canonElo) / 900, 0.35, 1.35);
-  let toggleBonus = 2.45 * ef * toggleStrength;
-  if (regimeShift) toggleBonus = Math.max(toggleBonus, 1.95 * ef);
+  let toggleBonus = 1.93 * ef * toggleStrength;
+  if (regimeShift) toggleBonus = Math.max(toggleBonus, 1.732 * ef);
 
   const blunders = decisions.filter(([r]) => String(r.symbol || '').trim() === '??').length;
   const mistakes = decisions.filter(([r]) => String(r.symbol || '').trim() === '?').length;
@@ -1325,27 +1332,27 @@ function analyzeCheaterSide(moves, color, actualElo, resolvedSys, wasAuto, speed
     const tailEx = clampFp((tailErrorRate - 0.15) / 0.16, 0, 1);
     const lossEx = clampFp((avgLoss - 1.65) / 1.15, 0, 1);
     const clkScale = timing.timingAnomaly >= 0.8 ? 0.45 : 1.0;
-    humanNoiseDampen = (1.10 * tailEx + 1.15 * lossEx) * clkScale;
+    humanNoiseDampen = (1.10 * tailEx + 1.15 * lossEx) * clkScale * 1.63;
     if (hardTotal === 0 && timing.timingAnomaly < 0.25 && canonElo < 1100 && tailErrorRate >= 0.20 && avgLoss >= 1.85) {
-      humanNoiseDampen += 0.75;
+      humanNoiseDampen += 0.75 * 1.63;
     }
   }
 
-  const sampleConf = nEff / (nEff + 13.0);
-  const accContrib = Math.max(-1.6, zAcc * 1.10) * eloWeight;
-  const matchContrib = Math.max(-1.4, zMatch * 0.92) * eloWeight;
+  const sampleConf = nEff / (nEff + 10.57);
+  const accContrib = Math.max(-1.6, zAcc * 0.776) * eloWeight;
+  const matchContrib = Math.max(-1.4, zMatch * 1.10) * eloWeight;
   const iprBonus = iprGap >= 600 && decisionAcc >= 93 && avgLoss <= 1.65
     ? clampFp((iprGap - 550) / 600, 0, 1.25) * eloWeight
     : 0;
   const synergy = zAcc >= 2.0 && zMatch >= 1.9 && decisionAcc >= 91.5 && avgLoss <= 1.75 && top1Rate >= 0.58
-    ? 1.35 * eloWeight
+    ? 1.85 * eloWeight
     : 0;
 
   let rawEv = accContrib + matchContrib + iprBonus + hardBonus + sharpBonus + tailBonus + toggleBonus
-    + timing.timingAnomaly * 1.25 + synergy - blunderDampen - humanNoiseDampen;
+    + timing.timingAnomaly * 1.80 + synergy - blunderDampen - humanNoiseDampen;
   if (canonElo >= 2450 && !timing.flatCadence && !timing.complexityMismatch) rawEv -= 0.85;
 
-  const prob = clampFp(sigmoidFp(-3.45 + sampleConf * rawEv) * 100.0, 0.1, 99.5);
+  const prob = clampFp(sigmoidFp(-3.194 + sampleConf * rawEv) * 100.0, 0.1, 99.5);
   const factors = [];
   if (iprGap >= 500 && decisionAcc >= 86) factors.push({ code: 'ipr_spike', ipr: displayIpr, elo: Math.round(rawEff) });
   if (top1Rate - expTop1 >= 0.18) factors.push({ code: 'high_match', pct: Number((top1Rate * 100).toFixed(1)), exp: Number((expTop1 * 100).toFixed(1)) });

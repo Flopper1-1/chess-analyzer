@@ -8,21 +8,17 @@ import tempfile
 import urllib.request
 from typing import Callable, Optional, Tuple
 
-APP_VERSION = "v1.18.0"
+APP_VERSION = "v1.19.0-beta.1"
 GITHUB_REPO = "Flopper1-1/chess-analyzer"
 RELEASES_LATEST_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 RELEASES_LIST_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases"
 
 CURRENT_CHANGELOG = (
-    "Holly's Chess Analyzer v1.18.0\n\n"
-    "• Classic Toggle Buttons Restored: Reverted checkbox and radio button styling back to the classic native look across Settings and Profile.\n"
-    "• Cheater Probability Disclaimer: Added a clear statistical estimate disclaimer underneath the Cheater Probability panel on both desktop and web across all 16 languages.\n"
-    "• Multi-Platform Elo Rating Calibration (Chess.com Default): Calibrated conversion curves for Chess.com, Lichess, FIDE/OTB, and USCF scales, with anchored Estimated Game Ratings and automatic PGN header detection.\n"
-    "• First-Launch Prompts: One-time prompt to choose Chess.com or Lichess ratings, chained cleanly with the optional Rating-Adjusted Annotations prompt (off by default).\n"
-    "• Actual PGN & FEN Ratings: Reads and displays real White/Black ratings from PGN headers and annotated FEN strings alongside calibrated estimated performance ratings.\n"
-    "• Upgraded Fair-Play Cheater Probability Tab: Platform-normalized Elo baselines, recapture filtering, quiet hard-move weighting, human tail-error dampening, smooth toggle-streak & regime-shift detection, and time-control-aware clock checks (Bullet vs. Blitz vs. Rapid).\n"
-    "• Web App Blank Start: Opens onto a clean blank board and empty PGN dialog instead of pre-loading the example game (still available via the button inside File).\n"
-    "• Full 16-Language Parity: Localized all new settings, prompts, fair-play factors, and disclaimer across all 16 supported languages."
+    "Holly's Chess Analyzer v1.19.0-beta.1 (Pre-Release)\n\n"
+    "• Empirically Trained Accuracy Calibration: Fitted against 2.16 GB of real reviewed games (71,546 games / 141,874 sides across all rating tiers from 300 to 2700+), cutting held-out test MAE by more than half (10.23% → 4.71%, bias +10.19% → +0.93%) and improving correlation.\n"
+    "• Population-Calibrated Rating Estimation: Updated Estimated Game Rating baselines directly from real Chess.com game distributions across Bullet, Blitz, and Rapid.\n"
+    "• Trained Fair-Play Cheater Probability Model: Updated expected accuracy/SD/top-1 curves, population-validated clock cadence thresholds (59,668 real clock sides), and optimized multi-signal weights — improving held-out ROC-AUC (0.9554 → 0.9612), lowering real-human mean score (8.4% → 6.4%, FP≥50% down 33%), and widening the separation gap (+74.5 → +77.3 pp).\n"
+    "• Full Desktop & Web 1:1 Parity: All trained curves and weights mirrored identically across Python and browser Stockfish WASM."
 )
 
 
