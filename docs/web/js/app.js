@@ -248,6 +248,12 @@ const state = {
   altEvalRunning: false,
   posEvalCache: new Map(),
   drag: null,
+  setupMode: false,
+  setupGrid: {}, // sq -> 'wk', 'bp', etc.
+  setupTurn: 'w',
+  setupCastling: { K: false, Q: false, k: false, q: false },
+  setupBrush: 'wk',
+  setupPaletteDrag: null,
 };
 
 // DOM Elements
@@ -718,6 +724,49 @@ function addBadgeOverlay(sq, stem, corner = 'tr', animateHaloColor = null) {
 }
 
 function renderBoard(animateBadge = false) {
+  if (state.setupMode) {
+    boardEl.innerHTML = '';
+    badgesEl.innerHTML = '';
+    arrowsSvg.innerHTML = '';
+    for (let viewRow = 0; viewRow < 8; viewRow++) {
+      for (let viewCol = 0; viewCol < 8; viewCol++) {
+        const fIdx = state.flipped ? 7 - viewCol : viewCol;
+        const rIdx = state.flipped ? 7 - viewRow : viewRow;
+        const rankNum = 8 - rIdx;
+        const fileChar = 'abcdefgh'[fIdx];
+        const sq = `${fileChar}${rankNum}`;
+        const isLight = (fIdx + rankNum) % 2 === 1;
+
+        const sqDiv = document.createElement('div');
+        sqDiv.className = `sq ${isLight ? 'light' : 'dark'}`;
+        sqDiv.dataset.sq = sq;
+        if (viewCol === 0) {
+          const rk = document.createElement('span');
+          rk.className = 'sq-coord-rank';
+          rk.textContent = rankNum;
+          sqDiv.appendChild(rk);
+        }
+        if (viewRow === 7) {
+          const fl = document.createElement('span');
+          fl.className = 'sq-coord-file';
+          fl.textContent = fileChar;
+          sqDiv.appendChild(fl);
+        }
+        const pcode = state.setupGrid[sq];
+        if (pcode && PIECE_ASSET[pcode]) {
+          const img = document.createElement('img');
+          img.className = 'piece-img';
+          img.src = `./web/assets/pieces/${PIECE_ASSET[pcode]}`;
+          img.alt = pcode;
+          img.draggable = false;
+          sqDiv.appendChild(img);
+        }
+        boardEl.appendChild(sqDiv);
+      }
+    }
+    updateSetupFenReadout();
+    return;
+  }
   const { fen, lastMove, moveRec, altStep } = currentBoardAndMove();
   const c = new Chess(fen);
   const checkSq = (() => {
@@ -1931,10 +1980,75 @@ function squareFromPoint(clientX, clientY) {
 
 boardEl.addEventListener('dragstart', (e) => e.preventDefault());
 
+boardEl.addEventListener('contextmenu', (e) => {
+  if (!state.setupMode) return;
+  e.preventDefault();
+  const sq = squareFromPoint(e.clientX, e.clientY);
+  if (sq && state.setupGrid[sq]) {
+    delete state.setupGrid[sq];
+    renderBoard(false);
+  }
+});
+
+boardEl.addEventListener('dragover', (e) => {
+  if (!state.setupMode) return;
+  e.preventDefault();
+  const sq = squareFromPoint(e.clientX, e.clientY);
+  boardEl.querySelectorAll('.setup-drop-target').forEach((n) => n.classList.remove('setup-drop-target'));
+  if (sq) {
+    const target = boardEl.querySelector(`[data-sq="${sq}"]`);
+    if (target) target.classList.add('setup-drop-target');
+  }
+});
+
+boardEl.addEventListener('dragleave', () => {
+  boardEl.querySelectorAll('.setup-drop-target').forEach((n) => n.classList.remove('setup-drop-target'));
+});
+
+boardEl.addEventListener('drop', (e) => {
+  if (!state.setupMode) return;
+  e.preventDefault();
+  boardEl.querySelectorAll('.setup-drop-target').forEach((n) => n.classList.remove('setup-drop-target'));
+  const code = e.dataTransfer?.getData('text/plain') || state.setupPaletteDrag || '';
+  const sq = squareFromPoint(e.clientX, e.clientY);
+  state.setupPaletteDrag = null;
+  if (!sq) return;
+  if (code === 'erase') {
+    delete state.setupGrid[sq];
+  } else if (PIECE_ASSET[code]) {
+    state.setupGrid[sq] = code;
+  }
+  renderBoard(false);
+});
+
 boardEl.addEventListener('pointerdown', (e) => {
   if (e.button !== 0 && e.pointerType === 'mouse') return;
   const sq = squareFromPoint(e.clientX, e.clientY);
   if (!sq) return;
+
+  if (state.setupMode) {
+    const existing = state.setupGrid[sq];
+    if (existing) {
+      try { boardEl.setPointerCapture?.(e.pointerId); } catch { /* ignore */ }
+      state.drag = {
+        setupBoardDrag: true,
+        sq,
+        pcode: existing,
+        startX: e.clientX,
+        startY: e.clientY,
+        dragging: false,
+        ghost: null,
+      };
+      return;
+    }
+    if (state.setupBrush === 'erase') {
+      delete state.setupGrid[sq];
+    } else if (PIECE_ASSET[state.setupBrush]) {
+      state.setupGrid[sq] = state.setupBrush;
+    }
+    renderBoard(false);
+    return;
+  }
 
   if (state.selectedSq && state.legalTargets.has(sq)) {
     handleUserMoveChoice(state.legalTargets.get(sq));
@@ -1968,9 +2082,10 @@ boardEl.addEventListener('pointermove', (e) => {
   if (!d) return;
   if (!d.dragging && Math.hypot(e.clientX - d.startX, e.clientY - d.startY) >= 8) {
     d.dragging = true;
+    const pcode = d.setupBoardDrag ? d.pcode : (d.pc.color + d.pc.type);
     const ghost = document.createElement('img');
     ghost.className = 'drag-ghost';
-    ghost.src = `./web/assets/pieces/${PIECE_ASSET[d.pc.color + d.pc.type]}`;
+    ghost.src = `./web/assets/pieces/${PIECE_ASSET[pcode]}`;
     document.body.appendChild(ghost);
     d.ghost = ghost;
   }
@@ -1986,6 +2101,24 @@ const endDrag = (e) => {
   state.drag = null;
   if (d.ghost) d.ghost.remove();
   const dropSq = squareFromPoint(e.clientX, e.clientY);
+  if (d.setupBoardDrag) {
+    if (d.dragging) {
+      delete state.setupGrid[d.sq];
+      if (dropSq) state.setupGrid[dropSq] = d.pcode;
+      renderBoard(false);
+    } else if (state.setupBrush === 'erase') {
+      delete state.setupGrid[d.sq];
+      renderBoard(false);
+    } else if (PIECE_ASSET[state.setupBrush]) {
+      if (state.setupGrid[d.sq] === state.setupBrush) {
+        delete state.setupGrid[d.sq];
+      } else {
+        state.setupGrid[d.sq] = state.setupBrush;
+      }
+      renderBoard(false);
+    }
+    return;
+  }
   if (d.dragging) {
     if (dropSq && dropSq !== d.sq && state.legalTargets.has(dropSq)) {
       handleUserMoveChoice(state.legalTargets.get(dropSq));
@@ -2014,9 +2147,225 @@ el('btnLoadSample').onclick = () => {
 };
 
 el('btnBlankBoard').onclick = () => {
+  state.setupMode = false;
   resetToBlankBoard();
   el('modalFile').classList.add('hidden');
 };
+
+function setupGridFromFen(fenStr) {
+  const grid = {};
+  try {
+    const c = new Chess(fenStr);
+    const b = c.board();
+    for (let r = 0; r < 8; r++) {
+      for (let f = 0; f < 8; f++) {
+        const pc = b[r][f];
+        if (pc) {
+          grid[`${'abcdefgh'[f]}${8 - r}`] = `${pc.color}${pc.type}`;
+        }
+      }
+    }
+  } catch { /* empty */ }
+  return grid;
+}
+
+function buildSetupFen(sanitize = true) {
+  const rows = [];
+  for (let r = 8; r >= 1; r--) {
+    let row = '';
+    let empty = 0;
+    for (let f = 0; f < 8; f++) {
+      const sq = `${'abcdefgh'[f]}${r}`;
+      const pcode = state.setupGrid[sq];
+      if (!pcode) {
+        empty++;
+      } else {
+        if (empty) { row += empty; empty = 0; }
+        row += pcode[0] === 'w' ? pcode[1].toUpperCase() : pcode[1];
+      }
+    }
+    if (empty) row += empty;
+    rows.push(row);
+  }
+  const c = state.setupCastling;
+  let castle = '';
+  if (c.K && (!sanitize || (state.setupGrid.e1 === 'wk' && state.setupGrid.h1 === 'wr'))) castle += 'K';
+  if (c.Q && (!sanitize || (state.setupGrid.e1 === 'wk' && state.setupGrid.a1 === 'wr'))) castle += 'Q';
+  if (c.k && (!sanitize || (state.setupGrid.e8 === 'bk' && state.setupGrid.h8 === 'br'))) castle += 'k';
+  if (c.q && (!sanitize || (state.setupGrid.e8 === 'bk' && state.setupGrid.a8 === 'br'))) castle += 'q';
+  return `${rows.join('/')} ${state.setupTurn || 'w'} ${castle || '-'} - 0 1`;
+}
+
+function updateSetupFenReadout() {
+  const inp = el('setupFenInput');
+  if (inp) inp.value = buildSetupFen(true);
+}
+
+function buildSetupPalette() {
+  const wrap = el('setupPalette');
+  if (!wrap) return;
+  wrap.innerHTML = '';
+  const codes = ['wk', 'wq', 'wr', 'wb', 'wn', 'wp', 'bk', 'bq', 'br', 'bb', 'bn', 'bp'];
+  for (const code of codes) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'setup-piece-btn';
+    btn.dataset.piece = code;
+    btn.draggable = true;
+    if (state.setupBrush === code) btn.classList.add('active');
+    const img = document.createElement('img');
+    img.src = `./web/assets/pieces/${PIECE_ASSET[code]}`;
+    img.alt = code;
+    img.draggable = false;
+    btn.appendChild(img);
+    btn.onclick = () => {
+      state.setupBrush = code;
+      wrap.querySelectorAll('.setup-piece-btn').forEach((n) => n.classList.remove('active'));
+      el('btnSetupErase')?.classList.remove('active');
+      btn.classList.add('active');
+    };
+    btn.addEventListener('dragstart', (e) => {
+      state.setupPaletteDrag = code;
+      e.dataTransfer?.setData('text/plain', code);
+      btn.click();
+    });
+    btn.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse') return;
+      state.setupPaletteDrag = code;
+      const ghost = document.createElement('img');
+      ghost.className = 'drag-ghost';
+      ghost.src = `./web/assets/pieces/${PIECE_ASSET[code]}`;
+      ghost.style.left = `${e.clientX}px`;
+      ghost.style.top = `${e.clientY}px`;
+      document.body.appendChild(ghost);
+      const move = (ev) => {
+        ghost.style.left = `${ev.clientX}px`;
+        ghost.style.top = `${ev.clientY}px`;
+      };
+      const up = (ev) => {
+        ghost.remove();
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        const sq = squareFromPoint(ev.clientX, ev.clientY);
+        if (sq && state.setupMode) {
+          state.setupGrid[sq] = code;
+          renderBoard(false);
+        }
+        state.setupPaletteDrag = null;
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+    });
+    wrap.appendChild(btn);
+  }
+  const eraseBtn = el('btnSetupErase');
+  if (eraseBtn) {
+    eraseBtn.onclick = () => {
+      state.setupBrush = 'erase';
+      wrap.querySelectorAll('.setup-piece-btn').forEach((n) => n.classList.remove('active'));
+      eraseBtn.classList.add('active');
+    };
+  }
+}
+
+function enterSetupBoardMode(empty = true) {
+  state.setupMode = true;
+  state.altMode = false;
+  if (empty) {
+    state.setupGrid = {};
+    state.setupTurn = 'w';
+    state.setupCastling = { K: false, Q: false, k: false, q: false };
+    ['setupCastleK', 'setupCastleQ', 'setupCastlek', 'setupCastleq'].forEach((id) => {
+      const cb = el(id);
+      if (cb) cb.checked = false;
+    });
+    const ts = el('setupTurnSelect');
+    if (ts) ts.value = 'w';
+  } else {
+    state.setupGrid = setupGridFromFen(currentBoardAndMove().fen);
+  }
+  setActiveSideTab('setup');
+  buildSetupPalette();
+  renderBoard(false);
+}
+
+el('btnSetupBoard')?.addEventListener('click', () => {
+  el('modalFile').classList.add('hidden');
+  enterSetupBoardMode(true);
+});
+
+el('setupTurnSelect')?.addEventListener('change', (e) => {
+  state.setupTurn = e.target.value === 'b' ? 'b' : 'w';
+  updateSetupFenReadout();
+});
+
+[['setupCastleK', 'K'], ['setupCastleQ', 'Q'], ['setupCastlek', 'k'], ['setupCastleq', 'q']].forEach(([id, flag]) => {
+  el(id)?.addEventListener('change', (e) => {
+    state.setupCastling[flag] = Boolean(e.target.checked);
+    updateSetupFenReadout();
+  });
+});
+
+el('btnSetupClear')?.addEventListener('click', () => {
+  state.setupGrid = {};
+  state.setupCastling = { K: false, Q: false, k: false, q: false };
+  ['setupCastleK', 'setupCastleQ', 'setupCastlek', 'setupCastleq'].forEach((id) => {
+    const cb = el(id);
+    if (cb) cb.checked = false;
+  });
+  renderBoard(false);
+});
+
+el('btnSetupStart')?.addEventListener('click', () => {
+  state.setupGrid = setupGridFromFen(new Chess().fen());
+  state.setupTurn = 'w';
+  state.setupCastling = { K: true, Q: true, k: true, q: true };
+  const ts = el('setupTurnSelect');
+  if (ts) ts.value = 'w';
+  ['setupCastleK', 'setupCastleQ', 'setupCastlek', 'setupCastleq'].forEach((id) => {
+    const cb = el(id);
+    if (cb) cb.checked = true;
+  });
+  renderBoard(false);
+});
+
+el('btnSetupAnalyze')?.addEventListener('click', () => {
+  const vals = Object.values(state.setupGrid);
+  const wk = vals.filter((v) => v === 'wk').length;
+  const bk = vals.filter((v) => v === 'bk').length;
+  if (wk !== 1) {
+    showToast(trWeb('setup.err_white_king'));
+    return;
+  }
+  if (bk !== 1) {
+    showToast(trWeb('setup.err_black_king'));
+    return;
+  }
+  const fen = buildSetupFen(true);
+  try {
+    const test = new Chess(fen);
+    // Flip check: make sure side NOT to move isn't attacked by side to move
+    const parts = fen.split(' ');
+    parts[1] = parts[1] === 'w' ? 'b' : 'w';
+    const oppTest = new Chess(parts.join(' '));
+    if (oppTest.inCheck()) {
+      showToast(trWeb('setup.err_opp_in_check'));
+      return;
+    }
+    state.setupMode = false;
+    const parsed = parsePgnText(test.fen());
+    if (parsed) {
+      loadParsedGame(parsed);
+      setActiveSideTab('moves');
+    }
+  } catch {
+    showToast(trWeb('setup.err_white_king'));
+  }
+});
+
+el('btnSocials')?.addEventListener('click', () => {
+  el('modalSocials')?.classList.remove('hidden');
+});
 
 el('inputPgnFile').onchange = async (e) => {
   const file = e.target.files?.[0];
@@ -2165,13 +2514,27 @@ const setActiveSideTab = (tab) => {
   el('tabMovesBtn').classList.toggle('active', tab === 'moves');
   el('tabCheaterBtn').classList.toggle('active', tab === 'cheater');
   el('tabSummaryBtn').classList.toggle('active', tab === 'summary');
+  el('tabSetupBtn')?.classList.toggle('active', tab === 'setup');
   el('paneMoves').classList.toggle('hidden', tab !== 'moves');
   el('paneCheater').classList.toggle('hidden', tab !== 'cheater');
   el('paneSummary').classList.toggle('hidden', tab !== 'summary');
+  el('paneSetup')?.classList.toggle('hidden', tab !== 'setup');
+  if (tab === 'setup') {
+    if (!state.setupMode) {
+      state.setupMode = true;
+      state.setupGrid = setupGridFromFen(currentBoardAndMove().fen);
+      buildSetupPalette();
+      renderBoard(false);
+    }
+  } else if (state.setupMode) {
+    state.setupMode = false;
+    renderBoard(false);
+  }
 };
 el('tabMovesBtn').onclick = () => setActiveSideTab('moves');
 el('tabCheaterBtn').onclick = () => setActiveSideTab('cheater');
 el('tabSummaryBtn').onclick = () => setActiveSideTab('summary');
+el('tabSetupBtn')?.addEventListener('click', () => setActiveSideTab('setup'));
 
 // One-time First-Launch Rating System Prompt (Chess.com vs Lichess), chained into Rating-Adjusted prompt
 function maybeShowRatingSystemPrompt() {

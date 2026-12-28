@@ -22,10 +22,10 @@ except ImportError:
 
 import chess
 import chess.pgn
-from PySide6.QtCore import Qt, QThread, Signal, QSettings, QRect, QRectF, QPoint, QPointF, QSize, QEvent, QTimer, QUrl
+from PySide6.QtCore import Qt, QThread, Signal, QSettings, QRect, QRectF, QPoint, QPointF, QSize, QEvent, QTimer, QUrl, QMimeData
 from PySide6.QtGui import (
     QPainter, QPainterPath, QColor, QFont, QFontMetrics, QPen, QBrush, QShortcut, QKeySequence, QIcon, QPixmap,
-    QDesktopServices, QRadialGradient, QLinearGradient, QPolygonF,
+    QDesktopServices, QRadialGradient, QLinearGradient, QPolygonF, QDrag,
 )
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QTableWidget, QTableWidgetItem,
@@ -56,6 +56,56 @@ ISSUES_URL = "https://github.com/Flopper1-1/chess-analyzer/issues"
 SURVEY_URL = "https://forms.gle/qeVYFdKAeZpdAWW97"
 COMPATIBILITY_FORM_URL = "https://forms.gle/NyNHs2tAn8jYpRP76"
 CRASH_FORM_URL = COMPATIBILITY_FORM_URL
+SOCIAL_LINKS = (
+    ("instagram", "Instagram", "@hollyschessanalyzer", "https://www.instagram.com/hollyschessanalyzer/"),
+    ("x", "X", "@HollysChess", "https://x.com/HollysChess"),
+    ("tiktok", "TikTok", "@hollyschessanalyzer", "https://www.tiktok.com/@hollyschessanalyzer"),
+    ("youtube", "YouTube", "Holly's Chess Analyzer", "https://www.youtube.com/channel/UCzLolSwpRwZAObt2s7olgSQ"),
+)
+SETUP_PIECE_MIME = "application/x-hca-chess-piece"
+
+
+def validate_and_build_setup_fen(
+    board: chess.Board,
+    turn: bool = chess.WHITE,
+    castling_flags: str = "",
+) -> tuple:
+    """Validate a custom board setup and return (fen, error_i18n_key).
+
+    Sanitizes castling flags so rights are only kept when the corresponding king
+    and rook occupy their standard starting squares.
+    """
+    wk_sqs = list(board.pieces(chess.KING, chess.WHITE))
+    bk_sqs = list(board.pieces(chess.KING, chess.BLACK))
+    if len(wk_sqs) != 1:
+        return (None, "setup.err_white_king")
+    if len(bk_sqs) != 1:
+        return (None, "setup.err_black_king")
+    wk, bk = wk_sqs[0], bk_sqs[0]
+    opp_king = bk if turn == chess.WHITE else wk
+    if board.is_attacked_by(turn, opp_king):
+        return (None, "setup.err_opp_in_check")
+
+    # Sanitize castling rights against actual king/rook positions
+    clean_castling = ""
+    flags = castling_flags or ""
+    if "K" in flags and wk == chess.E1 and board.piece_at(chess.H1) == chess.Piece(chess.ROOK, chess.WHITE):
+        clean_castling += "K"
+    if "Q" in flags and wk == chess.E1 and board.piece_at(chess.A1) == chess.Piece(chess.ROOK, chess.WHITE):
+        clean_castling += "Q"
+    if "k" in flags and bk == chess.E8 and board.piece_at(chess.H8) == chess.Piece(chess.ROOK, chess.BLACK):
+        clean_castling += "k"
+    if "q" in flags and bk == chess.E8 and board.piece_at(chess.A8) == chess.Piece(chess.ROOK, chess.BLACK):
+        clean_castling += "q"
+
+    tmp = chess.Board(None)
+    tmp.set_piece_map(board.piece_map())
+    tmp.turn = bool(turn)
+    tmp.set_castling_fen(clean_castling or "-")
+    tmp.ep_square = None
+    tmp.halfmove_clock = 0
+    tmp.fullmove_number = 1
+    return (tmp.fen(), "")
 
 _CRASH_REPORTED = False
 
@@ -360,6 +410,7 @@ LEGACY_END = {
 
 class BoardWidget(QWidget):
     move_played = Signal(object)
+    setup_board_changed = Signal()
 
     def __init__(self):
         super().__init__()
@@ -371,6 +422,9 @@ class BoardWidget(QWidget):
         self.end_badges = []
         self.flipped = False
         self.interactive = True
+        self.setup_mode = False
+        self.setup_brush = None  # None, "erase", or chess.Piece
+        self._drop_hover_sq = None
         self._selected_sq = None
         self._legal_targets = {}
         self._dragging = False
@@ -396,6 +450,7 @@ class BoardWidget(QWidget):
         self.anim_timer = QTimer(self)
         self.anim_timer.setInterval(16)
         self.anim_timer.timeout.connect(self._tick_anim)
+        self.setAcceptDrops(True)
         self.setMinimumSize(380, 380)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
 
@@ -511,7 +566,87 @@ class BoardWidget(QWidget):
             return True
         return False
 
+    @staticmethod
+    def _parse_setup_piece_code(code: str):
+        code = (code or "").strip()
+        if code == "erase":
+            return "erase"
+        if len(code) == 2 and code[0] in ("w", "b") and code[1].upper() in ("K", "Q", "R", "B", "N", "P"):
+            sym = code[1].upper() if code[0] == "w" else code[1].lower()
+            return chess.Piece.from_symbol(sym)
+        return None
+
+    def dragEnterEvent(self, e):
+        if self.setup_mode and e.mimeData().hasFormat(SETUP_PIECE_MIME):
+            e.acceptProposedAction()
+            self._drop_hover_sq = self._square_at(e.position())
+            self.update()
+            return
+        super().dragEnterEvent(e)
+
+    def dragMoveEvent(self, e):
+        if self.setup_mode and e.mimeData().hasFormat(SETUP_PIECE_MIME):
+            e.acceptProposedAction()
+            sq = self._square_at(e.position())
+            if sq != self._drop_hover_sq:
+                self._drop_hover_sq = sq
+                self.update()
+            return
+        super().dragMoveEvent(e)
+
+    def dragLeaveEvent(self, e):
+        if self._drop_hover_sq is not None:
+            self._drop_hover_sq = None
+            self.update()
+        super().dragLeaveEvent(e)
+
+    def dropEvent(self, e):
+        if self.setup_mode and e.mimeData().hasFormat(SETUP_PIECE_MIME):
+            self._drop_hover_sq = None
+            raw = bytes(e.mimeData().data(SETUP_PIECE_MIME)).decode("utf-8", errors="ignore")
+            brush = self._parse_setup_piece_code(raw)
+            sq = self._square_at(e.position())
+            if sq is not None and self.board is not None:
+                if brush == "erase":
+                    self.board.remove_piece_at(sq)
+                elif isinstance(brush, chess.Piece):
+                    self.board.set_piece_at(sq, brush)
+                self.setup_board_changed.emit()
+                self.update()
+            e.acceptProposedAction()
+            return
+        super().dropEvent(e)
+
     def mousePressEvent(self, e):
+        if self.setup_mode and self.board is not None:
+            pos = e.position()
+            sq = self._square_at(pos)
+            if e.button() == Qt.RightButton:
+                if sq is not None and self.board.piece_at(sq) is not None:
+                    self.board.remove_piece_at(sq)
+                    self.setup_board_changed.emit()
+                    self.update()
+                return
+            if e.button() == Qt.LeftButton:
+                if sq is None:
+                    return
+                pc = self.board.piece_at(sq)
+                if pc is not None:
+                    self._drag_sq = sq
+                    self._drag_piece = pc
+                    self._drag_start_pos = pos
+                    self._drag_pos = pos
+                    self._dragging = False
+                    return
+                if self.setup_brush == "erase":
+                    self.board.remove_piece_at(sq)
+                    self.setup_board_changed.emit()
+                    self.update()
+                elif isinstance(self.setup_brush, chess.Piece):
+                    self.board.set_piece_at(sq, self.setup_brush)
+                    self.setup_board_changed.emit()
+                    self.update()
+                return
         if e.button() != Qt.LeftButton or not self.interactive or self.board is None:
             super().mousePressEvent(e)
             return
@@ -549,6 +684,39 @@ class BoardWidget(QWidget):
             self.update()
 
     def mouseReleaseEvent(self, e):
+        if self.setup_mode and e.button() == Qt.LeftButton and self._drag_sq is not None:
+            was_dragging = self._dragging
+            drag_sq = self._drag_sq
+            drag_piece = self._drag_piece
+            drop_sq = self._square_at(e.position())
+            self._dragging = False
+            self._drag_sq = None
+            self._drag_piece = None
+            self._drag_start_pos = None
+            self._drag_pos = None
+            if was_dragging and self.board is not None:
+                if drop_sq is None:
+                    self.board.remove_piece_at(drag_sq)
+                    self.setup_board_changed.emit()
+                elif drop_sq != drag_sq:
+                    self.board.remove_piece_at(drag_sq)
+                    self.board.set_piece_at(drop_sq, drag_piece)
+                    self.setup_board_changed.emit()
+                self.update()
+                return
+            if self.board is not None:
+                if self.setup_brush == "erase":
+                    self.board.remove_piece_at(drag_sq)
+                    self.setup_board_changed.emit()
+                elif isinstance(self.setup_brush, chess.Piece):
+                    cur_pc = self.board.piece_at(drag_sq)
+                    if cur_pc == self.setup_brush:
+                        self.board.remove_piece_at(drag_sq)
+                    else:
+                        self.board.set_piece_at(drag_sq, self.setup_brush)
+                    self.setup_board_changed.emit()
+                self.update()
+            return
         if e.button() != Qt.LeftButton or self._drag_sq is None:
             super().mouseReleaseEvent(e)
             return
@@ -870,6 +1038,11 @@ class BoardWidget(QWidget):
                 p.fillRect(sq_rect, hl)
             if self._selected_sq == sq:
                 p.fillRect(sq_rect, QColor(38, 198, 218, 118))
+            if self.setup_mode and self._drop_hover_sq == sq:
+                p.fillRect(sq_rect, QColor(92, 141, 94, 125))
+                p.setPen(QPen(QColor(163, 230, 53, 220), max(2.0, s * 0.05)))
+                p.setBrush(Qt.NoBrush)
+                p.drawRect(sq_rect.adjusted(1.5, 1.5, -1.5, -1.5))
 
         if is_aero_board and s > 0:
             # Diagonal Windows 7 Aero glass sheen streaks across the board (behind pieces)
@@ -1424,7 +1597,7 @@ class MoveEvalWorker(QThread):
 
 class UpdateCheckWorker(QThread):
     finished_check = Signal(dict)
-    failed = Signal(str)
+    failed = Signal(dict)
 
     def __init__(self, current_version: str = APP_VERSION):
         super().__init__()
@@ -1435,13 +1608,13 @@ class UpdateCheckWorker(QThread):
             info = updater.check_for_updates(self.current_version)
             self.finished_check.emit(info)
         except Exception as e:
-            self.failed.emit(str(e))
+            self.failed.emit(updater.classify_update_error(e))
 
 
 class UpdateDownloadWorker(QThread):
     progress = Signal(int, int)
     finished_download = Signal(str)
-    failed = Signal(str)
+    failed = Signal(dict)
 
     def __init__(self, download_url: str, dest_path: str):
         super().__init__()
@@ -1457,12 +1630,12 @@ class UpdateDownloadWorker(QThread):
             )
             self.finished_download.emit(out)
         except Exception as e:
-            self.failed.emit(str(e))
+            self.failed.emit(updater.classify_update_error(e))
 
 
 class ChannelCheckWorker(QThread):
     finished_channels = Signal(dict)
-    failed = Signal(str)
+    failed = Signal(dict)
 
     def __init__(self, current_version: str = APP_VERSION):
         super().__init__()
@@ -1473,7 +1646,7 @@ class ChannelCheckWorker(QThread):
             info = updater.check_release_channels(self.current_version)
             self.finished_channels.emit(info)
         except Exception as e:
-            self.failed.emit(str(e))
+            self.failed.emit(updater.classify_update_error(e))
 
 
 class PlayerBarWidget(QFrame):
@@ -4044,8 +4217,24 @@ class SettingsDialog(QDialog):
         l3.addLayout(chk_row)
         self.update_status_lbl = QLabel(i18n.tr("settings.checking_channels"))
         self.update_status_lbl.setWordWrap(True)
+        self.update_status_lbl.setTextInteractionFlags(Qt.TextSelectableByMouse)
         self.update_status_lbl.setStyleSheet("font-size:12px;")
         l3.addWidget(self.update_status_lbl)
+
+        self._last_update_error = None
+        self.upd_err_row = QWidget()
+        ue_lay = QHBoxLayout(self.upd_err_row)
+        ue_lay.setContentsMargins(0, 0, 0, 0)
+        ue_lay.setSpacing(6)
+        self.btn_copy_upd_err = QPushButton(i18n.tr("upd.btn_copy_error"))
+        self.btn_copy_upd_err.clicked.connect(self._copy_update_error)
+        self.btn_view_upd_fix = QPushButton(i18n.tr("upd.btn_view_fix"))
+        self.btn_view_upd_fix.clicked.connect(self._show_update_error_dialog)
+        ue_lay.addWidget(self.btn_copy_upd_err)
+        ue_lay.addWidget(self.btn_view_upd_fix)
+        ue_lay.addStretch(1)
+        self.upd_err_row.setVisible(False)
+        l3.addWidget(self.upd_err_row)
 
         self.changelog_box = QGroupBox(i18n.tr("upd.changelog_box"))
         chg_lay = QVBoxLayout(self.changelog_box)
@@ -4114,6 +4303,7 @@ class SettingsDialog(QDialog):
         l_lang.addStretch(1)
 
         self._restart_requested = False
+        self._restart_discard_settings = False
         foot = QHBoxLayout()
         self.btn_restart_app = QPushButton(i18n.tr("settings.btn_restart_app"))
         self.btn_restart_app.setToolTip(i18n.tr("settings.btn_restart_tip"))
@@ -4130,25 +4320,58 @@ class SettingsDialog(QDialog):
             self.main_win.check_channels(self._on_channels_loaded)
 
     def _request_restart(self):
-        if _shift_held() or QMessageBox.question(
-            self,
-            APP_TITLE,
-            i18n.tr("settings.restart_prompt"),
-            QMessageBox.Yes | QMessageBox.No,
-            QMessageBox.Yes,
-        ) == QMessageBox.Yes:
+        if _shift_held():
             self._restart_requested = True
+            self._restart_discard_settings = False
             self.accept()
+            return
+        box = QMessageBox(self)
+        box.setWindowTitle(APP_TITLE)
+        box.setIcon(QMessageBox.Question)
+        box.setText(i18n.tr("settings.restart_prompt_v2"))
+        btn_save = box.addButton(i18n.tr("settings.restart_save"), QMessageBox.AcceptRole)
+        btn_discard = box.addButton(i18n.tr("settings.restart_no_save"), QMessageBox.DestructiveRole)
+        btn_cancel = box.addButton(i18n.tr("btn.cancel"), QMessageBox.RejectRole)
+        box.setDefaultButton(btn_save)
+        box.setEscapeButton(btn_cancel)
+        box.exec()
+        clicked = box.clickedButton()
+        if clicked is btn_save:
+            self._restart_requested = True
+            self._restart_discard_settings = False
+            self.accept()
+        elif clicked is btn_discard:
+            self._restart_requested = True
+            self._restart_discard_settings = True
+            self.reject()
+
+    def _copy_update_error(self):
+        if not self._last_update_error:
+            return
+        txt = self._last_update_error.get("clipboard_text") or updater.format_error_clipboard(self._last_update_error)
+        QApplication.clipboard().setText(txt)
+        self.btn_copy_upd_err.setText(i18n.tr("upd.btn_copied"))
+        QTimer.singleShot(1800, lambda: self.btn_copy_upd_err.setText(i18n.tr("upd.btn_copy_error")))
+
+    def _show_update_error_dialog(self):
+        if not self._last_update_error:
+            return
+        UpdateErrorDialog(self._last_update_error, self).exec()
 
     def _on_changelog_selected(self, idx: int):
         txt = self.changelog_combo.itemData(idx) if hasattr(self, "changelog_combo") else ""
         if hasattr(self, "changelog_view"):
             self.changelog_view.setPlainText(txt or i18n.tr("upd.no_notes"))
 
-    def _on_channels_loaded(self, data: dict, err: str = ""):
+    def _on_channels_loaded(self, data: dict, err=None):
         if err:
-            self.update_status_lbl.setText(i18n.tr("upd.err_channels", err=err))
+            err_info = err if isinstance(err, dict) else updater.classify_update_error(err)
+            self._last_update_error = err_info
+            self.update_status_lbl.setText(f"[{err_info['code']}] {err_info['summary']}")
+            self.upd_err_row.setVisible(True)
             return
+        self._last_update_error = None
+        self.upd_err_row.setVisible(False)
         releases = data.get("releases") or []
         if releases and hasattr(self, "changelog_combo"):
             self.changelog_combo.blockSignals(True)
@@ -4213,9 +4436,15 @@ class SettingsDialog(QDialog):
             self.btn_check_updates.setEnabled(False)
             self.main_win.check_updates(silent=False, status_callback=self._on_update_check_done)
 
-    def _on_update_check_done(self, msg: str):
+    def _on_update_check_done(self, msg: str, err_info=None):
         self.btn_check_updates.setEnabled(True)
         self.update_status_lbl.setText(msg)
+        if err_info:
+            self._last_update_error = err_info if isinstance(err_info, dict) else updater.classify_update_error(err_info)
+            self.upd_err_row.setVisible(True)
+        else:
+            self._last_update_error = None
+            self.upd_err_row.setVisible(False)
 
     # ---- presets / slider
     def apply_preset(self):
@@ -4333,6 +4562,7 @@ class OpenOrPasteDialog(QDialog):
         self.resize(580, 470)
         self.file_path = ""
         self.blank_board_requested = False
+        self.setup_board_requested = False
         l = QVBoxLayout(self)
 
         # Section 1: Open / Paste
@@ -4340,6 +4570,9 @@ class OpenOrPasteDialog(QDialog):
         ol = QVBoxLayout(open_box)
         top = QHBoxLayout()
         top.addWidget(QLabel(i18n.tr("file_dlg.open_hint")), 1)
+        self.btn_setup_board = QPushButton(i18n.tr("file.setup_board"))
+        self.btn_setup_board.clicked.connect(self._request_setup_board)
+        top.addWidget(self.btn_setup_board)
         self.btn_blank_board = QPushButton(i18n.tr("file_dlg.new_blank_board"))
         self.btn_blank_board.clicked.connect(self._request_blank_board)
         top.addWidget(self.btn_blank_board)
@@ -4389,6 +4622,10 @@ class OpenOrPasteDialog(QDialog):
         i18n.localize_button_box(bb)
         bb.rejected.connect(self.reject)
         l.addWidget(bb)
+
+    def _request_setup_board(self):
+        self.setup_board_requested = True
+        self.accept()
 
     def _request_blank_board(self):
         self.blank_board_requested = True
@@ -5142,6 +5379,192 @@ class RatingAdjustedPromptDialog(QDialog):
         self.accept()
 
 
+class UpdateErrorDialog(QDialog):
+    """Shows a failed update error code, technical details, copy button, and fix instructions."""
+
+    def __init__(self, err_info: dict, parent=None):
+        super().__init__(parent)
+        self.err_info = dict(err_info or {})
+        code = self.err_info.get("code") or "UPD-UNKNOWN"
+        summary = self.err_info.get("summary") or ""
+        details = self.err_info.get("details") or ""
+        fix_steps = self.err_info.get("fix_steps") or []
+        self._clipboard_text = self.err_info.get("clipboard_text") or updater.format_error_clipboard(self.err_info)
+
+        self.setWindowTitle(i18n.tr("upd.err_dlg_title"))
+        self.setModal(True)
+        self.resize(520, 420)
+        lay = QVBoxLayout(self)
+        lay.setSpacing(10)
+
+        code_lbl = QLabel(f"<b>{html.escape(i18n.tr('upd.err_code_label'))}</b> <code>{html.escape(code)}</code>")
+        code_lbl.setTextFormat(Qt.RichText)
+        code_lbl.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        code_lbl.setStyleSheet("font-size:14px;")
+        lay.addWidget(code_lbl)
+
+        sum_lbl = QLabel(summary)
+        sum_lbl.setWordWrap(True)
+        sum_lbl.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        lay.addWidget(sum_lbl)
+
+        if fix_steps:
+            fix_box = QGroupBox(i18n.tr("upd.err_fix_box"))
+            fix_lay = QVBoxLayout(fix_box)
+            fix_txt = "\n".join(f"{idx}. {step}" for idx, step in enumerate(fix_steps, 1))
+            fix_lbl = QLabel(fix_txt)
+            fix_lbl.setWordWrap(True)
+            fix_lbl.setTextInteractionFlags(Qt.TextSelectableByMouse)
+            fix_lay.addWidget(fix_lbl)
+            lay.addWidget(fix_box)
+        else:
+            no_fix = QLabel(i18n.tr("upd.err_unknown_hint"))
+            no_fix.setWordWrap(True)
+            no_fix.setStyleSheet("font-size:12px;color:#aaa;")
+            lay.addWidget(no_fix)
+
+        det_lbl = QLabel(i18n.tr("upd.err_details_label"))
+        lay.addWidget(det_lbl)
+        self.details_edit = QPlainTextEdit()
+        self.details_edit.setReadOnly(True)
+        self.details_edit.setPlainText(self._clipboard_text)
+        self.details_edit.setMinimumHeight(105)
+        lay.addWidget(self.details_edit, 1)
+
+        btn_row = QHBoxLayout()
+        self.btn_copy = QPushButton(i18n.tr("upd.btn_copy_error"))
+        self.btn_copy.clicked.connect(self._copy_details)
+        btn_row.addWidget(self.btn_copy)
+
+        self.btn_releases = QPushButton(i18n.tr("upd.btn_open_releases"))
+        self.btn_releases.clicked.connect(self._open_releases)
+        btn_row.addWidget(self.btn_releases)
+
+        btn_row.addStretch(1)
+        self.btn_close = QPushButton(i18n.tr("btn.close"))
+        self.btn_close.setDefault(True)
+        self.btn_close.clicked.connect(self.accept)
+        btn_row.addWidget(self.btn_close)
+        lay.addLayout(btn_row)
+
+    def _copy_details(self):
+        QApplication.clipboard().setText(self._clipboard_text)
+        self.btn_copy.setText(i18n.tr("upd.btn_copied"))
+        QTimer.singleShot(1800, lambda: self.btn_copy.setText(i18n.tr("upd.btn_copy_error")))
+
+    def _open_releases(self):
+        url = updater.RELEASES_PAGE_URL
+        if not QDesktopServices.openUrl(QUrl(url)):
+            webbrowser.open(url)
+
+
+class SocialsDialog(QDialog):
+    """Dialog showing official Holly's Chess Analyzer social media links."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.main_win = parent
+        self.setWindowTitle(i18n.tr("socials.title"))
+        self.setModal(True)
+        self.setMinimumWidth(400)
+        lay = QVBoxLayout(self)
+        lay.setSpacing(10)
+        lay.setContentsMargins(18, 18, 18, 16)
+
+        title = QLabel(f"<b style='font-size:15px;'>{html.escape(i18n.tr('socials.title'))}</b>")
+        title.setTextFormat(Qt.RichText)
+        lay.addWidget(title)
+
+        sub = QLabel(i18n.tr("socials.subtitle"))
+        sub.setWordWrap(True)
+        sub.setStyleSheet("font-size:12px;color:#b8b8b8;")
+        lay.addWidget(sub)
+
+        for _sid, label, handle, url in SOCIAL_LINKS:
+            btn = QPushButton(f"{label}  —  {handle}")
+            btn.setMinimumHeight(38)
+            btn.setCursor(Qt.PointingHandCursor)
+            btn.setToolTip(url)
+            btn.clicked.connect(lambda _=False, u=url: self._open(u))
+            lay.addWidget(btn)
+
+        btn_row = QHBoxLayout()
+        btn_row.addStretch(1)
+        close_btn = QPushButton(i18n.tr("btn.close"))
+        close_btn.clicked.connect(self.accept)
+        btn_row.addWidget(close_btn)
+        lay.addLayout(btn_row)
+
+    def _open(self, url: str):
+        if self.main_win and hasattr(self.main_win, "_open_url"):
+            self.main_win._open_url(url)
+        elif not QDesktopServices.openUrl(QUrl(url)):
+            webbrowser.open(url)
+
+
+class SetupPieceButton(QPushButton):
+    """Palette piece button that supports both click-to-select brush and drag-and-drop."""
+
+    def __init__(self, code: str, board_widget: BoardWidget, parent=None):
+        super().__init__(parent)
+        self.piece_code = code
+        self.board_widget = board_widget
+        self.piece = BoardWidget._parse_setup_piece_code(code)
+        self._press_pos = None
+        self.setCheckable(True)
+        self.setFixedSize(36, 36)
+        self.setIconSize(QSize(28, 28))
+        self.setCursor(Qt.OpenHandCursor)
+        self.refresh_icon()
+
+    def refresh_icon(self):
+        if isinstance(self.piece, chess.Piece) and self.board_widget is not None:
+            pm = self.board_widget._piece_pixmap(self.piece, 28)
+            if pm is not None and not pm.isNull():
+                self.setText("")
+                self.setIcon(QIcon(pm))
+                return
+            self.setIcon(QIcon())
+            self.setText(PIECES.get(self.piece.symbol().lower(), self.piece.symbol()))
+            f = self.font()
+            f.setPointSize(16)
+            self.setFont(f)
+        else:
+            self.setIcon(QIcon())
+            self.setText("⌫")
+
+    def mousePressEvent(self, e):
+        if e.button() == Qt.LeftButton:
+            self._press_pos = e.position()
+        super().mousePressEvent(e)
+
+    def mouseMoveEvent(self, e):
+        if (
+            self._press_pos is not None
+            and (e.buttons() & Qt.LeftButton)
+            and (e.position() - self._press_pos).manhattanLength() >= 4
+        ):
+            self._press_pos = None
+            drag = QDrag(self)
+            mime = QMimeData()
+            mime.setData(SETUP_PIECE_MIME, self.piece_code.encode("utf-8"))
+            drag.setMimeData(mime)
+            if isinstance(self.piece, chess.Piece) and self.board_widget is not None:
+                pm = self.board_widget._piece_pixmap(self.piece, 44)
+                if pm is not None and not pm.isNull():
+                    drag.setPixmap(pm)
+                    drag.setHotSpot(QPoint(pm.width() // 2, pm.height() // 2))
+            self.setChecked(True)
+            self.clicked.emit(True)
+            drag.exec(Qt.CopyAction)
+            return
+        super().mouseMoveEvent(e)
+
+    def mouseReleaseEvent(self, e):
+        self._press_pos = None
+        super().mouseReleaseEvent(e)
+
+
 # ---------------------------------------------------------------- main window
 class MainWindow(QMainWindow):
     COLS = ["#", "Move", "", "Eval", "Time", "Opening", ""]
@@ -5278,6 +5701,7 @@ class MainWindow(QMainWindow):
         self.evalbar.formula = self.settings.eval_formula
         self.board = BoardWidget()
         self.board.move_played.connect(self._on_board_move_played)
+        self.board.setup_board_changed.connect(self._on_setup_board_changed)
         bh.addWidget(self.evalbar); bh.addWidget(self.board, 1)
         left.addLayout(bh, 1)
 
@@ -5468,7 +5892,7 @@ class MainWindow(QMainWindow):
         self.pv_bar.setVisible(False)
         right.addWidget(self.pv_bar)
         self.summary_tabs = QTabWidget()
-        self.summary_tabs.setMaximumHeight(225)
+        self.summary_tabs.setMaximumHeight(260)
         acc_page = QWidget()
         acc_lay = QVBoxLayout(acc_page)
         acc_lay.setContentsMargins(6, 6, 6, 6)
@@ -5512,6 +5936,83 @@ class MainWindow(QMainWindow):
         ch_lay.addStretch(1)
         cheater_scroll.setWidget(cheater_inner)
         self.summary_tabs.addTab(cheater_scroll, i18n.tr("acc.tab_cheater"))
+
+        setup_scroll = QScrollArea()
+        setup_scroll.setWidgetResizable(True)
+        setup_scroll.setFrameShape(QFrame.NoFrame)
+        setup_inner = QWidget()
+        su_lay = QVBoxLayout(setup_inner)
+        su_lay.setContentsMargins(6, 6, 6, 6)
+        su_lay.setSpacing(6)
+
+        pal_wrap = QHBoxLayout()
+        pal_grid = QGridLayout()
+        pal_grid.setSpacing(3)
+        self._setup_piece_buttons = {}
+        self._setup_btn_group = QButtonGroup(self)
+        self._setup_btn_group.setExclusive(True)
+        for row_idx, prefix in ((0, "w"), (1, "b")):
+            for col_idx, pchar in enumerate(("K", "Q", "R", "B", "N", "P")):
+                code = f"{prefix}{pchar}"
+                btn = SetupPieceButton(code, self.board, setup_inner)
+                btn.setToolTip(i18n.tr("setup.palette_tip"))
+                btn.clicked.connect(lambda _=False, c=code: self._select_setup_brush(c))
+                self._setup_btn_group.addButton(btn)
+                pal_grid.addWidget(btn, row_idx, col_idx)
+                self._setup_piece_buttons[code] = btn
+        pal_wrap.addLayout(pal_grid)
+
+        self.btn_setup_erase = QPushButton("⌫")
+        self.btn_setup_erase.setCheckable(True)
+        self.btn_setup_erase.setFixedSize(36, 75)
+        self.btn_setup_erase.setToolTip(i18n.tr("setup.erase_tip"))
+        self.btn_setup_erase.clicked.connect(lambda _=False: self._select_setup_brush("erase"))
+        self._setup_btn_group.addButton(self.btn_setup_erase)
+        pal_wrap.addWidget(self.btn_setup_erase)
+        pal_wrap.addStretch(1)
+        su_lay.addLayout(pal_wrap)
+
+        ctrl_row = QHBoxLayout()
+        ctrl_row.setSpacing(5)
+        self.setup_turn_combo = QComboBox()
+        self.setup_turn_combo.addItem(i18n.tr("setup.white_to_move"), chess.WHITE)
+        self.setup_turn_combo.addItem(i18n.tr("setup.black_to_move"), chess.BLACK)
+        self.setup_turn_combo.currentIndexChanged.connect(lambda _=0: self._update_setup_fen_readout())
+        ctrl_row.addWidget(self.setup_turn_combo)
+        self.setup_castle_checks = {}
+        for flag in ("K", "Q", "k", "q"):
+            cb = QCheckBox(flag)
+            cb.toggled.connect(lambda _=False: self._update_setup_fen_readout())
+            self.setup_castle_checks[flag] = cb
+            ctrl_row.addWidget(cb)
+        ctrl_row.addStretch(1)
+        su_lay.addLayout(ctrl_row)
+
+        act_row = QHBoxLayout()
+        act_row.setSpacing(5)
+        self.btn_setup_clear = QPushButton(i18n.tr("setup.btn_clear"))
+        self.btn_setup_clear.clicked.connect(self._setup_clear_board)
+        self.btn_setup_start = QPushButton(i18n.tr("setup.btn_start"))
+        self.btn_setup_start.clicked.connect(self._setup_start_pos)
+        self.btn_setup_analyze = QPushButton(i18n.tr("setup.btn_analyze"))
+        self.btn_setup_analyze.clicked.connect(self._apply_setup_position_and_analyze)
+        act_row.addWidget(self.btn_setup_clear)
+        act_row.addWidget(self.btn_setup_start)
+        act_row.addWidget(self.btn_setup_analyze, 1)
+        su_lay.addLayout(act_row)
+
+        self.setup_fen_edit = QLineEdit()
+        self.setup_fen_edit.setReadOnly(True)
+        self.setup_fen_edit.setPlaceholderText("FEN")
+        self.setup_fen_edit.setStyleSheet("font-family:Consolas,monospace;font-size:11px;")
+        su_lay.addWidget(self.setup_fen_edit)
+
+        setup_scroll.setWidget(setup_inner)
+        self.summary_tabs.addTab(setup_scroll, i18n.tr("acc.tab_setup"))
+        self._setup_tab_index = 3
+        self._setup_saved_board = None
+        self.summary_tabs.currentChanged.connect(self._on_summary_tab_changed)
+
         right.addWidget(self.summary_tabs)
         self.progress = QProgressBar(); self.progress.setVisible(False)
         right.addWidget(self.progress)
@@ -5546,6 +6047,8 @@ class MainWindow(QMainWindow):
         self.game_combo_act.setVisible(False)
         rep_act = tb.addAction(i18n.tr("tb.report_issue"), self.report_issue)
         self._tb_actions["report"] = ("tb.report_issue", rep_act)
+        socials_act = tb.addAction(i18n.tr("tb.socials"), self.open_socials)
+        self._tb_actions["socials"] = ("tb.socials", socials_act)
 
         spacer = QWidget()
         spacer.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
@@ -5725,12 +6228,176 @@ class MainWindow(QMainWindow):
     def open_or_paste(self):
         d = OpenOrPasteDialog(self)
         if d.exec():
-            if getattr(d, "blank_board_requested", False):
+            if getattr(d, "setup_board_requested", False):
+                self.enter_setup_position_mode()
+            elif getattr(d, "blank_board_requested", False):
                 self.reset_to_blank_board()
             elif d.file_path:
                 self.load_path(d.file_path)
             else:
                 self.load_text(d.text.toPlainText())
+
+    def _current_setup_castling_flags(self) -> str:
+        checks = getattr(self, "setup_castle_checks", {}) or {}
+        return "".join(f for f in ("K", "Q", "k", "q") if checks.get(f) and checks[f].isChecked())
+
+    def _current_setup_turn(self) -> bool:
+        combo = getattr(self, "setup_turn_combo", None)
+        if combo is None:
+            return chess.WHITE
+        val = combo.currentData()
+        return chess.WHITE if val is None else bool(val)
+
+    def _update_setup_fen_readout(self):
+        if not hasattr(self, "setup_fen_edit") or not getattr(self, "board", None) or self.board.board is None:
+            return
+        tmp = chess.Board(None)
+        tmp.set_piece_map(self.board.board.piece_map())
+        tmp.turn = self._current_setup_turn()
+        flags = self._current_setup_castling_flags()
+        wk_sqs = list(tmp.pieces(chess.KING, chess.WHITE))
+        bk_sqs = list(tmp.pieces(chess.KING, chess.BLACK))
+        clean = ""
+        if "K" in flags and wk_sqs == [chess.E1] and tmp.piece_at(chess.H1) == chess.Piece(chess.ROOK, chess.WHITE):
+            clean += "K"
+        if "Q" in flags and wk_sqs == [chess.E1] and tmp.piece_at(chess.A1) == chess.Piece(chess.ROOK, chess.WHITE):
+            clean += "Q"
+        if "k" in flags and bk_sqs == [chess.E8] and tmp.piece_at(chess.H8) == chess.Piece(chess.ROOK, chess.BLACK):
+            clean += "k"
+        if "q" in flags and bk_sqs == [chess.E8] and tmp.piece_at(chess.A8) == chess.Piece(chess.ROOK, chess.BLACK):
+            clean += "q"
+        tmp.set_castling_fen(clean or "-")
+        self.setup_fen_edit.setText(tmp.fen())
+
+    def _refresh_setup_palette_icons(self):
+        for btn in getattr(self, "_setup_piece_buttons", {}).values():
+            btn.refresh_icon()
+
+    def _select_setup_brush(self, code: str):
+        self.board.setup_brush = BoardWidget._parse_setup_piece_code(code)
+
+    def _on_setup_board_changed(self):
+        self._update_setup_fen_readout()
+
+    def _setup_clear_board(self):
+        empty = chess.Board(None)
+        self.board.set_position(empty, animate=False, tactical_arrows=[])
+        for cb in getattr(self, "setup_castle_checks", {}).values():
+            cb.blockSignals(True)
+            cb.setChecked(False)
+            cb.blockSignals(False)
+        self._update_setup_fen_readout()
+
+    def _setup_start_pos(self):
+        self.board.set_position(chess.Board(), animate=False, tactical_arrows=[])
+        if hasattr(self, "setup_turn_combo"):
+            self.setup_turn_combo.setCurrentIndex(0)
+        for cb in getattr(self, "setup_castle_checks", {}).values():
+            cb.blockSignals(True)
+            cb.setChecked(True)
+            cb.blockSignals(False)
+        self._update_setup_fen_readout()
+
+    def _on_summary_tab_changed(self, idx: int):
+        is_setup = (idx == getattr(self, "_setup_tab_index", 3))
+        if is_setup:
+            if not self.board.setup_mode:
+                self._setup_saved_board = self.board.board.copy() if self.board.board is not None else chess.Board()
+                self.board.setup_mode = True
+                self.board.clear_selection(redraw=False)
+                self.board.alt_move = None
+                self.board.tactical_arrows = []
+                self.board.badge = ""
+                self.board.last_move = None
+                self.board.end_badges = []
+                if self.board.board is None:
+                    self.board.board = chess.Board(None)
+                else:
+                    self.board.board = self.board.board.copy()
+                self._update_setup_fen_readout()
+                self.board.update()
+        else:
+            if self.board.setup_mode:
+                self.board.setup_mode = False
+                self.board._drop_hover_sq = None
+                self.board.clear_selection(redraw=False)
+                if self.game:
+                    self.goto(self.cur, animate=False, play_sound=False)
+                elif self._setup_saved_board is not None:
+                    self.board.set_position(self._setup_saved_board, animate=False, tactical_arrows=[])
+                self._setup_saved_board = None
+
+    def enter_setup_position_mode(self):
+        """Clear to an empty board and switch directly into Set Up Board Position mode."""
+        self.stop()
+        if self._alt_route is not None:
+            self._exit_alt_route(navigate=False)
+        self._alt_route_token += 1
+        self._alt_route = None
+        self._hide_best_lines_panel()
+        self.games = []
+        self.jobs = []
+        self.job = None
+        self.game = None
+        self.basic = []
+        self.results = []
+        self.cur = 0
+        self.clock_data = {"plies": [], "positions": [("--:--", "--:--")]}
+        self.game_combo.blockSignals(True)
+        self.game_combo.clear()
+        self.game_combo.blockSignals(False)
+        self.game_combo_act.setVisible(False)
+        self.table.setRowCount(0)
+        self.evalbar.set_eval(0, "0.0", is_start=True)
+        self.graph.set_values([], [], [])
+        self.acc_label.setText("")
+        if hasattr(self, "cheater_label"):
+            self.cheater_label.setText("")
+        if hasattr(self, "game_moves_table"):
+            self.game_moves_table.setRowCount(0)
+        self.opening_label.setText(i18n.tr("lbl.opening", name="–"))
+        self.update_players_header()
+        self.update_player_bars()
+        self._sync_alt_route_ui()
+
+        empty = chess.Board(None)
+        self._setup_saved_board = empty.copy()
+        self.board.setup_mode = True
+        self.board.set_position(empty, animate=False, tactical_arrows=[])
+        if hasattr(self, "setup_turn_combo"):
+            self.setup_turn_combo.setCurrentIndex(0)
+        for cb in getattr(self, "setup_castle_checks", {}).values():
+            cb.blockSignals(True)
+            cb.setChecked(False)
+            cb.blockSignals(False)
+        if hasattr(self, "summary_tabs"):
+            self.summary_tabs.setCurrentIndex(getattr(self, "_setup_tab_index", 3))
+        if "wK" in getattr(self, "_setup_piece_buttons", {}):
+            self._setup_piece_buttons["wK"].setChecked(True)
+            self._select_setup_brush("wK")
+        self._update_setup_fen_readout()
+        self.status.setText(i18n.tr("setup.status_ready"))
+
+    def _apply_setup_position_and_analyze(self):
+        fen, err_key = validate_and_build_setup_fen(
+            self.board.board,
+            turn=self._current_setup_turn(),
+            castling_flags=self._current_setup_castling_flags(),
+        )
+        if err_key or not fen:
+            QMessageBox.warning(self, APP_TITLE, i18n.tr(err_key or "setup.err_white_king"))
+            return
+        self.board.setup_mode = False
+        self.board._drop_hover_sq = None
+        self._setup_saved_board = None
+        if hasattr(self, "summary_tabs"):
+            self.summary_tabs.blockSignals(True)
+            self.summary_tabs.setCurrentIndex(0)
+            self.summary_tabs.blockSignals(False)
+        self.load_text(fen)
+
+    def open_socials(self):
+        SocialsDialog(self).exec()
 
     def reset_to_blank_board(self):
         """Clear the currently loaded game and reset the UI back to a fresh blank starting board."""
@@ -6875,6 +7542,18 @@ class MainWindow(QMainWindow):
             self.summary_tabs.setTabText(1, i18n.tr("acc.tab_moves"))
             if self.summary_tabs.count() >= 3:
                 self.summary_tabs.setTabText(2, i18n.tr("acc.tab_cheater"))
+            if self.summary_tabs.count() >= 4:
+                self.summary_tabs.setTabText(3, i18n.tr("acc.tab_setup"))
+        if hasattr(self, "setup_turn_combo"):
+            self.setup_turn_combo.setItemText(0, i18n.tr("setup.white_to_move"))
+            self.setup_turn_combo.setItemText(1, i18n.tr("setup.black_to_move"))
+        if hasattr(self, "btn_setup_clear"):
+            self.btn_setup_clear.setText(i18n.tr("setup.btn_clear"))
+            self.btn_setup_start.setText(i18n.tr("setup.btn_start"))
+            self.btn_setup_analyze.setText(i18n.tr("setup.btn_analyze"))
+            self.btn_setup_erase.setToolTip(i18n.tr("setup.erase_tip"))
+            for btn in getattr(self, "_setup_piece_buttons", {}).values():
+                btn.setToolTip(i18n.tr("setup.palette_tip"))
         self._sync_alt_route_ui()
         if self.game:
             if self.table.rowCount() > 0:
@@ -7663,6 +8342,8 @@ class MainWindow(QMainWindow):
             disable_holidays=dis_hol,
         )
         self.board.set_piece_theme(piece_tpl)
+        if hasattr(self, "_refresh_setup_palette_icons"):
+            self._refresh_setup_palette_icons()
 
         # 5. Annotation Template
         anno_tpl = themes.get_annotation_template(
@@ -7802,9 +8483,17 @@ class MainWindow(QMainWindow):
                 if status_callback:
                     status_callback(msg)
 
-        def failed(m):
+        def failed(err_info):
+            info = err_info if isinstance(err_info, dict) else updater.classify_update_error(err_info)
+            msg = f"[{info['code']}] {info['summary']}"
+            self.status.setText(msg)
             if status_callback:
-                status_callback("Update check failed: " + m)
+                try:
+                    status_callback(msg, info)
+                except TypeError:
+                    status_callback(msg)
+            if not silent:
+                UpdateErrorDialog(info, self).exec()
 
         w.finished_check.connect(done)
         w.failed.connect(failed)
@@ -7815,7 +8504,7 @@ class MainWindow(QMainWindow):
             return
         w = ChannelCheckWorker(APP_VERSION)
         self.channel_worker = w
-        w.finished_channels.connect(lambda data: callback(data, ""))
+        w.finished_channels.connect(lambda data: callback(data, None))
         w.failed.connect(lambda err: callback({}, err))
         w.start()
 
@@ -7980,17 +8669,23 @@ class MainWindow(QMainWindow):
                 t.daemon = True
                 t.start()
             else:
-                msg = i18n.tr("upd.apply_fail", path=path)
-                self.status.setText(msg)
+                err_info = updater.classify_update_error(
+                    updater.UpdateError(
+                        "UPD-APPLY-FAILED",
+                        "Could not launch the automatic installer replacement step.",
+                        details=i18n.tr("upd.apply_fail", path=path),
+                    )
+                )
+                self.status.setText(f"[{err_info['code']}] {err_info['summary']}")
                 if confirm:
-                    QMessageBox.warning(self, APP_TITLE, msg)
+                    UpdateErrorDialog(err_info, self).exec()
 
-        def bad(m):
+        def bad(err_info):
             self.progress.setVisible(False)
-            msg = i18n.tr("upd.dl_fail", msg=m)
-            self.status.setText(msg)
+            info = err_info if isinstance(err_info, dict) else updater.classify_update_error(err_info)
+            self.status.setText(f"[{info['code']}] {info['summary']}")
             if confirm:
-                QMessageBox.warning(self, APP_TITLE, msg)
+                UpdateErrorDialog(info, self).exec()
 
         w.finished_download.connect(ok)
         w.failed.connect(bad)
@@ -8964,7 +9659,11 @@ class MainWindow(QMainWindow):
 
     def open_settings(self):
         d = SettingsDialog(self.settings, self)
-        if d.exec():
+        accepted = d.exec()
+        if getattr(d, "_restart_discard_settings", False):
+            self.restart_app(save_settings=False)
+            return
+        if accepted:
             old = self.settings
             s = d.result_settings()
             self.settings = s
@@ -8988,7 +9687,7 @@ class MainWindow(QMainWindow):
                 i18n.set_language(s.language)
                 self.retranslate_ui()
             if getattr(d, "_restart_requested", False):
-                self.restart_app()
+                self.restart_app(save_settings=True)
                 return
             self.apply_keybinds()
             self.qs.setValue("lenient", s.lenient_brilliant)
@@ -9036,8 +9735,8 @@ class MainWindow(QMainWindow):
                 self.evalbar.update()
                 self.graph.update()
 
-    def restart_app(self):
-        """Cleanly save state, release the single-instance lock, spawn a fresh instance, and exit."""
+    def restart_app(self, save_settings: bool = True):
+        """Cleanly optionally save state, release the single-instance lock, spawn a fresh instance, and exit."""
         import subprocess
         self._updating_exit = True
         try:
@@ -9046,10 +9745,11 @@ class MainWindow(QMainWindow):
             self._bg_effect_timer.stop()
         except Exception:
             pass
-        try:
-            self.qs.sync()
-        except Exception:
-            pass
+        if save_settings:
+            try:
+                self.qs.sync()
+            except Exception:
+                pass
         try:
             self.stop()
         except Exception:

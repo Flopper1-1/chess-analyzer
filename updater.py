@@ -1,25 +1,435 @@
-"""GitHub release auto-updater for Holly's Chess Analyzer (stable releases only)."""
+"""GitHub release auto-updater for Holly's Chess Analyzer."""
 import json
 import os
+import platform
 import re
+import shutil
+import ssl
 import subprocess
 import sys
 import tempfile
+import threading
+import time
+import urllib.error
 import urllib.request
-from typing import Callable, Optional, Tuple
+from typing import Callable, List, Optional, Tuple
 
-APP_VERSION = "v1.19.0-beta.1"
+try:
+    import certifi  # type: ignore
+except Exception:
+    certifi = None
+
+APP_VERSION = "v1.19.0"
 GITHUB_REPO = "Flopper1-1/chess-analyzer"
 RELEASES_LATEST_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 RELEASES_LIST_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases"
+RELEASES_PAGE_URL = f"https://github.com/{GITHUB_REPO}/releases/latest"
 
 CURRENT_CHANGELOG = (
-    "Holly's Chess Analyzer v1.19.0-beta.1 (Pre-Release)\n\n"
-    "• Empirically Trained Accuracy Calibration: Fitted against 2.16 GB of real reviewed games (71,546 games / 141,874 sides across all rating tiers from 300 to 2700+), cutting held-out test MAE by more than half (10.23% → 4.71%, bias +10.19% → +0.93%) and improving correlation.\n"
-    "• Population-Calibrated Rating Estimation: Updated Estimated Game Rating baselines directly from real Chess.com game distributions across Bullet, Blitz, and Rapid.\n"
-    "• Trained Fair-Play Cheater Probability Model: Updated expected accuracy/SD/top-1 curves, population-validated clock cadence thresholds (59,668 real clock sides), and optimized multi-signal weights — improving held-out ROC-AUC (0.9554 → 0.9612), lowering real-human mean score (8.4% → 6.4%, FP≥50% down 33%), and widening the separation gap (+74.5 → +77.3 pp).\n"
-    "• Full Desktop & Web 1:1 Parity: All trained curves and weights mirrored identically across Python and browser Stockfish WASM."
+    "Holly's Chess Analyzer v1.19.0\n\n"
+    "• Fixed Auto-Updater TLS Certificate Verification: Bundled up-to-date CA roots via certifi with verified Windows native Schannel fallback so updates work even when system root stores contain expired cross-signed certificates.\n"
+    "• Copyable Update Error Codes & Fix Instructions: Failed update checks and downloads now report structured error codes (UPD-*) with one-click copy support and clear troubleshooting instructions for known errors.\n"
+    "• Restart Without Saving Settings: Restarting from Settings now lets you choose between Save & Restart, Restart Without Saving, or Cancel.\n"
+    "• Set Up Board Position Mode: Added 'Set Up Board Position' in the File menu opening a blank board alongside a new 'Set Up Position' tab featuring a full 12-piece drag-and-drop palette, click-to-place brush, eraser, side-to-move, castling toggles, live FEN readout, and one-click Analyze Position (desktop & web).\n"
+    "• Socials Tab: Added a Socials tab at the top of the desktop app and website linking to Instagram, X, TikTok, and YouTube.\n"
+    "• Calibrated Accuracy & Fair-Play Models: Includes the empirically calibrated accuracy curves, population-calibrated rating estimation, and improved Cheater Probability model mirrored 1:1 across desktop and web."
 )
+
+
+class UpdateError(RuntimeError):
+    """Structured update error carrying a stable code, summary, and fix instructions."""
+
+    def __init__(
+        self,
+        code: str,
+        summary: str,
+        details: str = "",
+        fix_steps: Optional[List[str]] = None,
+    ):
+        super().__init__(f"[{code}] {summary}" + (f" ({details})" if details else ""))
+        self.code = code
+        self.summary = summary
+        self.details = details or summary
+        self.fix_steps = list(fix_steps or [])
+
+
+def _known_error_fixes(code: str) -> Tuple[str, List[str]]:
+    """Return (summary, fix_steps) for known update error codes."""
+    table = {
+        "UPD-SSL-EXPIRED": (
+            "A TLS/SSL certificate in the connection chain has expired.",
+            [
+                "Check that your Windows date, time, and time zone are set accurately (Settings > Time & language > Date & time > Sync now).",
+                "Run Windows Update to refresh system Root Certificates.",
+                "If you are on an older version of Holly's Chess Analyzer (v1.18.0 or earlier), download the latest release manually once from the Releases page.",
+                "If a VPN, proxy, or antivirus performs HTTPS scanning, temporarily disable it or allow Holly's Chess Analyzer.",
+            ],
+        ),
+        "UPD-SSL-VERIFY": (
+            "Could not verify the secure HTTPS certificate for GitHub.",
+            [
+                "Check that your system clock and date are accurate.",
+                "If using a corporate VPN, proxy, or antivirus HTTPS scanner, allow api.github.com and github.com or try another network.",
+                "You can download the latest release directly from the GitHub Releases page.",
+            ],
+        ),
+        "UPD-NET-TIMEOUT": (
+            "The connection to GitHub timed out.",
+            [
+                "Check your internet connection speed and stability.",
+                "Confirm no firewall or proxy is blocking api.github.com or github.com.",
+                "Wait a moment and click 'Check for Updates' again.",
+            ],
+        ),
+        "UPD-NET-OFFLINE": (
+            "Could not reach GitHub servers (offline or DNS error).",
+            [
+                "Verify you are connected to the internet and can open github.com in a browser.",
+                "If using a VPN or custom DNS, try reconnecting or flushing DNS (ipconfig /flushdns).",
+                "Check that Windows Firewall or antivirus software is not blocking the app.",
+            ],
+        ),
+        "UPD-HTTP-403-RATE": (
+            "GitHub API rate limit reached or request was forbidden (HTTP 403).",
+            [
+                "GitHub allows 60 unauthenticated update checks per hour per IP address.",
+                "Wait 15–60 minutes and retry 'Check for Updates'.",
+                "You can also download the latest release directly from the Releases page in your browser.",
+            ],
+        ),
+        "UPD-HTTP-404": (
+            "The requested release or installer file was not found (HTTP 404).",
+            [
+                "A new release may still be uploading. Wait a minute and try again.",
+                "Open the Releases page in your browser to see available versions.",
+            ],
+        ),
+        "UPD-HTTP-5XX": (
+            "GitHub returned a temporary server error (HTTP 5xx).",
+            [
+                "This is usually a temporary GitHub service outage.",
+                "Wait a few minutes and click 'Check for Updates' again.",
+            ],
+        ),
+        "UPD-DL-INVALID": (
+            "The downloaded update file was incomplete or invalid.",
+            [
+                "Click 'Check for Updates' to retry downloading the file.",
+                "Ensure you have enough free disk space in your temporary folder (%TEMP%).",
+                "If antivirus software quarantined the download, add an exclusion or download manually from the Releases page.",
+            ],
+        ),
+        "UPD-PERM-WRITE": (
+            "Windows denied permission to write or replace the executable file.",
+            [
+                "Move 'Holly's Chess Analyzer.exe' out of protected folders like Program Files into Downloads or Desktop.",
+                "Close any duplicate instances of Holly's Chess Analyzer in Task Manager.",
+                "Alternatively, download the latest .exe directly from the Releases page.",
+            ],
+        ),
+        "UPD-APPLY-FAILED": (
+            "Could not launch the automatic installer replacement step.",
+            [
+                "Close any other running copy of Holly's Chess Analyzer and ensure antivirus is not blocking temporary scripts.",
+                "Move the app to a writable folder (like Downloads or Desktop) and retry.",
+                "Or download the latest .exe manually from the GitHub Releases page.",
+            ],
+        ),
+    }
+    if code in table:
+        return table[code]
+    return ("An unexpected update error occurred.", [])
+
+
+def format_error_clipboard(err_info: dict) -> str:
+    """Format an error info dict into a clean copyable block for bug reports."""
+    code = err_info.get("code") or "UPD-UNKNOWN"
+    summary = err_info.get("summary") or ""
+    details = err_info.get("details") or ""
+    os_str = f"{platform.system()} {platform.release()} ({platform.machine()})"
+    lines = [
+        f"Error Code: {code}",
+        f"App Version: {APP_VERSION}",
+        f"OS: {os_str}",
+        f"Summary: {summary}",
+    ]
+    if details and details != summary:
+        lines.append(f"Details: {details}")
+    return "\n".join(lines)
+
+
+def classify_update_error(exc) -> dict:
+    """Classify an exception or error string into a structured dict with code and fix steps."""
+    if isinstance(exc, UpdateError):
+        summary, default_fixes = _known_error_fixes(exc.code)
+        known = exc.code != "UPD-UNKNOWN"
+        info = {
+            "code": exc.code,
+            "summary": exc.summary or summary,
+            "details": exc.details or str(exc),
+            "fix_steps": exc.fix_steps if exc.fix_steps else default_fixes,
+            "known": known,
+        }
+        info["clipboard_text"] = format_error_clipboard(info)
+        return info
+
+    raw = str(exc or "").strip()
+    low = raw.lower()
+    if isinstance(exc, urllib.error.URLError) and getattr(exc, "reason", None) is not None:
+        reason_str = str(exc.reason)
+        if reason_str and reason_str not in raw:
+            raw = f"{raw} ({reason_str})" if raw else reason_str
+            low = raw.lower()
+
+    code = "UPD-UNKNOWN"
+    if isinstance(exc, urllib.error.HTTPError):
+        if exc.code == 403 or "rate limit" in low:
+            code = "UPD-HTTP-403-RATE"
+        elif exc.code == 404:
+            code = "UPD-HTTP-404"
+        elif 500 <= exc.code < 600:
+            code = "UPD-HTTP-5XX"
+    elif (
+        "certificate has expired" in low
+        or "not yet valid" in low
+        or "notbefore" in low
+        or "notafter" in low
+    ):
+        code = "UPD-SSL-EXPIRED"
+    elif (
+        isinstance(exc, ssl.SSLError)
+        or (isinstance(exc, urllib.error.URLError) and isinstance(getattr(exc, "reason", None), ssl.SSLError))
+        or "certificate_verify_failed" in low
+        or "sslcertverificationerror" in low
+        or "schannel" in low and "cert" in low
+        or "self-signed certificate" in low
+        or "certificate verify failed" in low
+    ):
+        code = "UPD-SSL-VERIFY"
+    elif (
+        isinstance(exc, (TimeoutError,))
+        or "timed out" in low
+        or "operation timed out" in low
+        or "curl: (28)" in low
+    ):
+        code = "UPD-NET-TIMEOUT"
+    elif (
+        isinstance(exc, ConnectionRefusedError)
+        or "getaddrinfo failed" in low
+        or "name or service not known" in low
+        or "temporary failure in name resolution" in low
+        or "network is unreachable" in low
+        or "could not resolve host" in low
+        or "curl: (6)" in low
+        or "curl: (7)" in low
+        or "connection reset" in low
+    ):
+        code = "UPD-NET-OFFLINE"
+    elif "http error 403" in low or "rate limit" in low or "returned error: 403" in low:
+        code = "UPD-HTTP-403-RATE"
+    elif "http error 404" in low or "returned error: 404" in low:
+        code = "UPD-HTTP-404"
+    elif re.search(r"(http error|returned error:)\s*5\d\d", low):
+        code = "UPD-HTTP-5XX"
+    elif (
+        "incomplete download" in low
+        or "incompleteread" in low
+        or "not a valid windows executable" in low
+        or "contenttooshort" in low
+        or "downloaded file is empty" in low
+    ):
+        code = "UPD-DL-INVALID"
+    elif (
+        isinstance(exc, PermissionError)
+        or "permission denied" in low
+        or "access is denied" in low
+        or "winerror 5" in low
+        or "winerror 32" in low
+    ):
+        code = "UPD-PERM-WRITE"
+
+    summary, fix_steps = _known_error_fixes(code)
+    info = {
+        "code": code,
+        "summary": summary,
+        "details": raw or summary,
+        "fix_steps": fix_steps,
+        "known": code != "UPD-UNKNOWN",
+    }
+    info["clipboard_text"] = format_error_clipboard(info)
+    return info
+
+
+def _ssl_contexts() -> List[ssl.SSLContext]:
+    """Return verified SSL contexts: certifi CA bundle first, then system default store."""
+    ctxs: List[ssl.SSLContext] = []
+    if certifi is not None:
+        try:
+            cafile = certifi.where()
+            if cafile and os.path.isfile(cafile):
+                ctxs.append(ssl.create_default_context(cafile=cafile))
+        except Exception:
+            pass
+    try:
+        ctxs.append(ssl.create_default_context())
+    except Exception:
+        pass
+    return ctxs
+
+
+def _is_ssl_cert_error(exc: Exception) -> bool:
+    """Return True if exc indicates a TLS/SSL certificate verification failure."""
+    if isinstance(exc, ssl.SSLError):
+        return True
+    if isinstance(exc, urllib.error.URLError) and isinstance(getattr(exc, "reason", None), ssl.SSLError):
+        return True
+    low = str(exc or "").lower()
+    return any(
+        tok in low
+        for tok in (
+            "certificate_verify_failed",
+            "certificate verify failed",
+            "certificate has expired",
+            "sslcertverificationerror",
+            "sslerror",
+        )
+    )
+
+
+def _curl_exe_path() -> Optional[str]:
+    """Locate Windows native curl.exe (uses Schannel with full verified AIA chain)."""
+    if sys.platform != "win32":
+        return None
+    sys_curl = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "curl.exe")
+    if os.path.isfile(sys_curl):
+        return sys_curl
+    return shutil.which("curl.exe")
+
+
+def _curl_fetch_bytes(url: str, headers: dict, timeout: float = 15.0) -> bytes:
+    """Fetch URL bytes using Windows native curl.exe with verified Schannel TLS."""
+    curl = _curl_exe_path()
+    if not curl:
+        raise UpdateError("UPD-SSL-VERIFY", *_known_error_fixes("UPD-SSL-VERIFY"), details="curl.exe unavailable")
+    cmd = [
+        curl,
+        "--fail",
+        "--silent",
+        "--show-error",
+        "--location",
+        "--max-time",
+        str(max(5, int(round(timeout)))),
+    ]
+    for k, v in (headers or {}).items():
+        cmd.extend(["-H", f"{k}: {v}"])
+    cmd.append(url)
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
+    proc = subprocess.run(
+        cmd,
+        capture_output=True,
+        timeout=max(10.0, timeout + 5.0),
+        creationflags=flags,
+    )
+    if proc.returncode != 0:
+        err_txt = (proc.stderr or b"").decode("utf-8", errors="replace").strip()
+        raise RuntimeError(err_txt or f"curl exited with code {proc.returncode}")
+    return proc.stdout
+
+
+def _curl_download_file(
+    url: str,
+    dest_path: str,
+    headers: dict,
+    timeout: float = 120.0,
+    progress_cb: Optional[Callable[[int, int], None]] = None,
+) -> None:
+    """Download URL to dest_path using Windows native curl.exe with verified Schannel TLS."""
+    curl = _curl_exe_path()
+    if not curl:
+        raise UpdateError("UPD-SSL-VERIFY", *_known_error_fixes("UPD-SSL-VERIFY"), details="curl.exe unavailable")
+    cmd = [
+        curl,
+        "--fail",
+        "--silent",
+        "--show-error",
+        "--location",
+        "--max-time",
+        str(max(15, int(round(timeout)))),
+        "-o",
+        dest_path,
+    ]
+    for k, v in (headers or {}).items():
+        cmd.extend(["-H", f"{k}: {v}"])
+    cmd.append(url)
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
+    proc = subprocess.Popen(
+        cmd,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        creationflags=flags,
+    )
+    stop_poll = threading.Event()
+
+    def _poll():
+        last_sz = -1
+        while not stop_poll.wait(0.2):
+            try:
+                if os.path.exists(dest_path):
+                    sz = os.path.getsize(dest_path)
+                    if sz != last_sz and progress_cb:
+                        last_sz = sz
+                        progress_cb(sz, 0)
+            except OSError:
+                pass
+
+    poller = None
+    if progress_cb:
+        poller = threading.Thread(target=_poll, daemon=True)
+        poller.start()
+    try:
+        _, stderr_bytes = proc.communicate(timeout=max(20.0, timeout + 10.0))
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.communicate()
+        raise TimeoutError(f"Download timed out after {int(timeout)}s")
+    finally:
+        stop_poll.set()
+        if poller is not None:
+            poller.join(timeout=1.0)
+    if proc.returncode != 0:
+        err_txt = (stderr_bytes or b"").decode("utf-8", errors="replace").strip()
+        raise RuntimeError(err_txt or f"curl exited with code {proc.returncode}")
+    if progress_cb and os.path.exists(dest_path):
+        try:
+            final_sz = os.path.getsize(dest_path)
+            progress_cb(final_sz, final_sz)
+        except OSError:
+            pass
+
+
+def _urlopen_bytes(url: str, headers: Optional[dict] = None, timeout: float = 15.0) -> bytes:
+    """Perform a verified HTTPS GET returning raw bytes (certifi -> system SSL -> Windows Schannel)."""
+    hdrs = dict(headers or {})
+    req = urllib.request.Request(url, headers=hdrs)
+    last_exc: Optional[Exception] = None
+    all_ssl = True
+    ctxs = _ssl_contexts()
+    for ctx in ctxs:
+        try:
+            with urllib.request.urlopen(req, context=ctx, timeout=timeout) as resp:
+                return resp.read()
+        except Exception as exc:
+            last_exc = exc
+            if not _is_ssl_cert_error(exc):
+                all_ssl = False
+                # Do not swallow non-SSL errors like HTTP 403/404 or timeouts
+                if isinstance(exc, urllib.error.HTTPError):
+                    raise
+    if ctxs and all_ssl and sys.platform == "win32" and _curl_exe_path():
+        return _curl_fetch_bytes(url, hdrs, timeout=timeout)
+    if last_exc is not None:
+        raise last_exc
+    raise RuntimeError("No SSL contexts available")
 
 
 def parse_version(tag: str) -> Tuple[int, ...]:
@@ -137,21 +547,21 @@ def extract_release_info(release: dict, current_version: str = APP_VERSION) -> d
     }
 
 
-def _fetch_json(url: str, timeout: float = 8.0):
-    req = urllib.request.Request(
+def _fetch_json(url: str, timeout: float = 15.0):
+    raw = _urlopen_bytes(
         url,
         headers={
             "Accept": "application/vnd.github+json",
             "User-Agent": f"HollysChessAnalyzer/{APP_VERSION.lstrip('v')}",
         },
+        timeout=timeout,
     )
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return json.loads(resp.read().decode("utf-8", errors="replace"))
+    return json.loads(raw.decode("utf-8", errors="replace"))
 
 
 def check_for_updates(
     current_version: str = APP_VERSION,
-    timeout: float = 8.0,
+    timeout: float = 15.0,
     include_prereleases: Optional[bool] = None,
 ) -> dict:
     """Check GitHub for the newest update (pre-releases included when running a pre-release)."""
@@ -173,8 +583,13 @@ def check_for_updates(
         try:
             latest_data = _fetch_json(RELEASES_LATEST_URL, timeout=timeout)
             release = select_latest_stable_release(latest_data)
-        except Exception:
-            release = None
+        except Exception as exc:
+            # If the failure is not a missing latest endpoint, surface it when list also fails
+            try:
+                all_data = _fetch_json(RELEASES_LIST_URL, timeout=timeout)
+                release = select_latest_stable_release(all_data)
+            except Exception:
+                raise exc
 
         if release is None:
             all_data = _fetch_json(RELEASES_LIST_URL, timeout=timeout)
@@ -195,7 +610,7 @@ def check_for_updates(
     return extract_release_info(release, current_version=current_version)
 
 
-def check_release_channels(current_version: str = APP_VERSION, timeout: float = 8.0) -> dict:
+def check_release_channels(current_version: str = APP_VERSION, timeout: float = 15.0) -> dict:
     """Return the newest stable release, newest pre-release, and sorted release changelog list."""
     all_data = _fetch_json(RELEASES_LIST_URL, timeout=timeout)
     stable_rel = select_latest_stable_release(all_data)
@@ -232,34 +647,79 @@ def download_update(
     download_url: str,
     dest_path: str,
     progress_cb: Optional[Callable[[int, int], None]] = None,
-    timeout: float = 45.0,
+    timeout: float = 120.0,
 ) -> str:
-    """Download the release asset to dest_path, invoking progress_cb(downloaded, total)."""
-    req = urllib.request.Request(
-        download_url,
-        headers={"User-Agent": f"HollysChessAnalyzer/{APP_VERSION.lstrip('v')}"},
-    )
+    """Download the release asset to dest_path using verified HTTPS (certifi -> system -> Schannel)."""
+    headers = {"User-Agent": f"HollysChessAnalyzer/{APP_VERSION.lstrip('v')}"}
     part_path = f"{dest_path}.{os.getpid()}.part"
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            total = int(resp.headers.get("Content-Length") or 0)
-            downloaded = 0
-            chunk_size = 65536
-            with open(part_path, "wb") as out:
-                while True:
-                    chunk = resp.read(chunk_size)
-                    if not chunk:
-                        break
-                    out.write(chunk)
-                    downloaded += len(chunk)
-                    if progress_cb:
-                        progress_cb(downloaded, total)
-        if total > 0 and downloaded != total:
-            raise IOError(f"Incomplete download: got {downloaded} of {total} bytes")
+        req = urllib.request.Request(download_url, headers=headers)
+        downloaded_ok = False
+        last_exc: Optional[Exception] = None
+        all_ssl = True
+        ctxs = _ssl_contexts()
+        for ctx in ctxs:
+            try:
+                with urllib.request.urlopen(req, context=ctx, timeout=timeout) as resp:
+                    total = int(resp.headers.get("Content-Length") or 0)
+                    downloaded = 0
+                    chunk_size = 65536
+                    with open(part_path, "wb") as out:
+                        while True:
+                            chunk = resp.read(chunk_size)
+                            if not chunk:
+                                break
+                            out.write(chunk)
+                            downloaded += len(chunk)
+                            if progress_cb:
+                                progress_cb(downloaded, total)
+                if total > 0 and downloaded != total:
+                    raise UpdateError(
+                        "UPD-DL-INVALID",
+                        "Incomplete download.",
+                        details=f"Incomplete download: got {downloaded} of {total} bytes",
+                        fix_steps=_known_error_fixes("UPD-DL-INVALID")[1],
+                    )
+                downloaded_ok = True
+                break
+            except UpdateError:
+                raise
+            except Exception as exc:
+                last_exc = exc
+                if os.path.exists(part_path):
+                    try:
+                        os.remove(part_path)
+                    except OSError:
+                        pass
+                if not _is_ssl_cert_error(exc):
+                    all_ssl = False
+                    if isinstance(exc, urllib.error.HTTPError):
+                        raise
+
+        if not downloaded_ok:
+            if ctxs and all_ssl and sys.platform == "win32" and _curl_exe_path():
+                _curl_download_file(download_url, part_path, headers, timeout=timeout, progress_cb=progress_cb)
+            elif last_exc is not None:
+                raise last_exc
+            else:
+                raise RuntimeError("No SSL contexts available")
+
+        if not os.path.isfile(part_path) or os.path.getsize(part_path) == 0:
+            raise UpdateError(
+                "UPD-DL-INVALID",
+                "Downloaded file is empty.",
+                details="Downloaded file is empty (0 bytes)",
+                fix_steps=_known_error_fixes("UPD-DL-INVALID")[1],
+            )
         if dest_path.lower().endswith(".exe"):
             with open(part_path, "rb") as f:
                 if f.read(2) != b"MZ":
-                    raise IOError("Downloaded file is not a valid Windows executable")
+                    raise UpdateError(
+                        "UPD-DL-INVALID",
+                        "Downloaded file is not a valid Windows executable.",
+                        details="Downloaded file is not a valid Windows executable (missing MZ header)",
+                        fix_steps=_known_error_fixes("UPD-DL-INVALID")[1],
+                    )
         os.replace(part_path, dest_path)
     except Exception:
         try:

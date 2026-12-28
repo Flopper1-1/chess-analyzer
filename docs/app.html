@@ -31,6 +31,7 @@
         <button class="tb-btn" id="btnSave" type="button" title="Save to Library (Shift-click skips rename prompt)" data-i18n-title="tb.save_tip" data-i18n="tb.save">Save Game</button>
         <button class="tb-btn" id="btnSettings" type="button" data-i18n="tb.settings">Settings</button>
         <a class="tb-btn" id="btnReportBug" href="https://github.com/Flopper1-1/chess-analyzer/issues" target="_blank" rel="noopener" data-i18n="tb.report_bug">Report a Bug</a>
+        <button class="tb-btn" id="btnSocials" type="button" data-i18n="tb.socials">Socials</button>
         <select id="langSelect" class="lang-select" aria-label="Language"></select>
       </nav>
     </header>
@@ -119,6 +120,7 @@
           <button class="ptab active" id="tabMovesBtn" type="button" data-i18n="tab.moves">Moves</button>
           <button class="ptab" id="tabCheaterBtn" type="button" data-i18n="tab.cheater">Cheater Probability</button>
           <button class="ptab" id="tabSummaryBtn" type="button" data-i18n="tab.summary">Summary &amp; Graph</button>
+          <button class="ptab" id="tabSetupBtn" type="button" data-i18n="tab.setup">Set Up Position</button>
         </div>
 
         <div class="panel-pane" id="paneMoves">
@@ -161,6 +163,32 @@
 
           <div class="counts-card" id="summaryCounts"></div>
         </div>
+
+        <div class="panel-pane hidden" id="paneSetup">
+          <div class="setup-pane">
+            <div class="setup-palette-wrap">
+              <div class="setup-palette" id="setupPalette"></div>
+              <button class="setup-piece-btn setup-erase-btn" id="btnSetupErase" type="button" title="Erase piece" data-i18n-title="setup.erase_tip">⌫</button>
+            </div>
+            <div class="setup-controls">
+              <select id="setupTurnSelect" class="lib-select" aria-label="Side to move">
+                <option value="w" data-i18n="setup.white_to_move">White to move</option>
+                <option value="b" data-i18n="setup.black_to_move">Black to move</option>
+              </select>
+              <label class="chk-inline"><input type="checkbox" id="setupCastleK" /> K</label>
+              <label class="chk-inline"><input type="checkbox" id="setupCastleQ" /> Q</label>
+              <label class="chk-inline"><input type="checkbox" id="setupCastlek" /> k</label>
+              <label class="chk-inline"><input type="checkbox" id="setupCastleq" /> q</label>
+            </div>
+            <div class="setup-actions">
+              <button class="mini-btn" id="btnSetupClear" type="button" data-i18n="setup.btn_clear">Clear</button>
+              <button class="mini-btn" id="btnSetupStart" type="button" data-i18n="setup.btn_start">Start Pos</button>
+              <button class="primary-btn" id="btnSetupAnalyze" type="button" data-i18n="setup.btn_analyze">Analyze Position</button>
+            </div>
+            <input type="text" id="setupFenInput" class="lib-input setup-fen-input" readonly value="8/8/8/8/8/8/8/8 w - - 0 1" aria-label="Setup FEN" />
+            <p class="setup-hint" data-i18n="setup.hint">Drag a piece onto the board or tap a piece then tap squares. Right-click or drag off-board to remove.</p>
+          </div>
+        </div>
       </aside>
     </main>
   </div>
@@ -179,6 +207,7 @@
             <input type="file" id="inputPgnFile" accept=".pgn,.txt" hidden />
           </label>
           <button class="mini-btn" id="btnLoadSample" type="button" data-i18n="file.load_sample">Load Tricky Move Example</button>
+          <button class="mini-btn" id="btnSetupBoard" type="button" data-i18n="file.setup_board">Set Up Board Position</button>
           <button class="mini-btn" id="btnBlankBoard" type="button" data-i18n="file.blank_board">New Blank Board</button>
         </div>
         <textarea id="inputPgnText" class="pgn-textarea" rows="8" data-i18n-ph="file.pgn_ph" placeholder="Paste PGN movetext or a FEN position string here..."></textarea>
@@ -347,6 +376,28 @@
       <div class="modal-footer">
         <button class="tb-btn" id="btnRatingPromptKeepOff" type="button" data-i18n="prompt.rating_adj_keep_off">Keep Off (Default)</button>
         <button class="primary-btn" id="btnRatingPromptTurnOn" type="button" data-i18n="prompt.rating_adj_turn_on">Turn On</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Socials -->
+  <div class="modal-backdrop hidden" id="modalSocials" role="dialog" aria-modal="true" aria-labelledby="modalSocialsTitle">
+    <div class="modal" style="max-width:420px;">
+      <div class="modal-header">
+        <h2 id="modalSocialsTitle" data-i18n="socials.title">Socials</h2>
+        <button class="modal-close" data-close="modalSocials" type="button" aria-label="Close">×</button>
+      </div>
+      <div class="modal-body socials-modal-body">
+        <p style="margin:0;color:var(--muted);font-size:13.5px;" data-i18n="socials.subtitle">Follow Holly's Chess Analyzer updates, clips, and announcements:</p>
+        <div class="socials-links">
+          <a class="social-link-btn" href="https://www.instagram.com/hollyschessanalyzer/" target="_blank" rel="noopener"><span>Instagram</span><span class="social-handle">@hollyschessanalyzer</span></a>
+          <a class="social-link-btn" href="https://x.com/HollysChess" target="_blank" rel="noopener"><span>X</span><span class="social-handle">@HollysChess</span></a>
+          <a class="social-link-btn" href="https://www.tiktok.com/@hollyschessanalyzer" target="_blank" rel="noopener"><span>TikTok</span><span class="social-handle">@hollyschessanalyzer</span></a>
+          <a class="social-link-btn" href="https://www.youtube.com/channel/UCzLolSwpRwZAObt2s7olgSQ" target="_blank" rel="noopener"><span>YouTube</span><span class="social-handle">Holly's Chess Analyzer</span></a>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="tb-btn" data-close="modalSocials" type="button" data-i18n="lib.close">Close</button>
       </div>
     </div>
   </div>

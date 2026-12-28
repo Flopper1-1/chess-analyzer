@@ -205,6 +205,72 @@
       color: var(--ink);
       font-weight: 600;
     }
+    .nav-socials-btn {
+      background: transparent;
+      color: var(--ink-muted);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 6px 11px;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .nav-socials-btn:hover { color: var(--ink); border-color: var(--line-strong); }
+    .socials-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(8, 10, 13, 0.78);
+      backdrop-filter: blur(4px);
+      z-index: 90;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .socials-backdrop.hidden { display: none; }
+    .socials-modal {
+      width: 100%;
+      max-width: 400px;
+      background: var(--surface);
+      border: 1px solid var(--line-strong);
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+    }
+    .socials-modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+    .socials-modal-head h2 { margin: 0; font-size: 1.2rem; }
+    .socials-close {
+      background: transparent;
+      border: none;
+      color: var(--ink-muted);
+      font-size: 24px;
+      cursor: pointer;
+      line-height: 1;
+    }
+    .socials-close:hover { color: var(--ink); }
+    .socials-sub { margin: 0 0 14px; color: var(--ink-muted); font-size: 0.92rem; }
+    .socials-list { display: flex; flex-direction: column; gap: 8px; }
+    .social-link-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 11px 14px;
+      border-radius: 8px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--line);
+      color: var(--ink);
+      font-weight: 600;
+      text-decoration: none;
+      transition: border-color 0.14s ease, background 0.14s ease;
+    }
+    .social-link-btn:hover { border-color: var(--line-strong); text-decoration: none; }
+    .social-handle { color: var(--ink-muted); font-size: 0.9rem; font-weight: 500; }
     .lang-picker {
       background: var(--surface);
       color: var(--ink);
@@ -672,6 +738,7 @@
         <a href="https://github.com/Flopper1-1/chess-analyzer/releases" data-i18n="nav.downloads">Downloads</a>
         <a href="https://github.com/Flopper1-1/chess-analyzer" data-i18n="nav.github">GitHub</a>
         <a href="https://github.com/Flopper1-1/chess-analyzer/issues" target="_blank" rel="noopener" data-i18n="nav.report_bug">Report a Bug</a>
+        <button id="btnSocials" type="button" class="nav-socials-btn" data-i18n="nav.socials">Socials</button>
         <select id="langSelect" class="lang-picker" aria-label="Language"></select>
       </div>
     </div>
@@ -696,7 +763,7 @@
           <span class="dl-live-badge"><span class="dl-live-dot" aria-hidden="true"></span><span data-i18n="dl.live_label">Live</span></span>
           <span><strong id="dlTotalCount">134</strong> <span data-i18n="dl.total">total downloads</span></span>
           <span class="dl-sep" aria-hidden="true">·</span>
-          <span><span data-i18n="dl.latest_prefix">Latest</span> <code id="dlLatestTag">v1.16.0</code> <span id="dlLatestMeta" class="dl-meta"></span></span>
+          <span><span data-i18n="dl.latest_prefix">Latest</span> <code id="dlLatestTag">v1.19.0</code> <span id="dlLatestMeta" class="dl-meta"></span></span>
           <span class="dl-sep" aria-hidden="true">·</span>
           <a class="dl-releases-link" href="https://github.com/Flopper1-1/chess-analyzer/releases" data-i18n="dl.all_releases">All releases</a>
         </div>
@@ -949,8 +1016,23 @@
       </div>
     </footer>
   </main>
+  <div id="modalSocials" class="socials-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalSocialsTitle">
+    <div class="socials-modal">
+      <div class="socials-modal-head">
+        <h2 id="modalSocialsTitle" data-i18n="socials.title">Socials</h2>
+        <button id="btnSocialsClose" class="socials-close" type="button" aria-label="Close">×</button>
+      </div>
+      <p class="socials-sub" data-i18n="socials.subtitle">Follow Holly's Chess Analyzer updates, clips, and announcements:</p>
+      <div class="socials-list">
+        <a class="social-link-btn" href="https://www.instagram.com/hollyschessanalyzer/" target="_blank" rel="noopener"><span>Instagram</span><span class="social-handle">@hollyschessanalyzer</span></a>
+        <a class="social-link-btn" href="https://x.com/HollysChess" target="_blank" rel="noopener"><span>X</span><span class="social-handle">@HollysChess</span></a>
+        <a class="social-link-btn" href="https://www.tiktok.com/@hollyschessanalyzer" target="_blank" rel="noopener"><span>TikTok</span><span class="social-handle">@hollyschessanalyzer</span></a>
+        <a class="social-link-btn" href="https://www.youtube.com/channel/UCzLolSwpRwZAObt2s7olgSQ" target="_blank" rel="noopener"><span>YouTube</span><span class="social-handle">Holly's Chess Analyzer</span></a>
+      </div>
+    </div>
+  </div>
   <script type="module">
-    import { applyDomTranslations, getStoredLanguage, populateLanguageSelect } from './web/js/web_i18n.js?v=1.17.1';
+    import { applyDomTranslations, getStoredLanguage, populateLanguageSelect } from './web/js/web_i18n.js?v=1.19.0';
 
     const DL_CACHE_KEY = 'hca_live_downloads_v1';
     const RELEASES_API = 'https://api.github.com/repos/Flopper1-1/chess-analyzer/releases?per_page=100';
@@ -963,7 +1045,7 @@
 
     let currentStats = {
       total: 134,
-      latestTag: 'v1.16.0',
+      latestTag: 'v1.19.0',
       latestDownloads: null,
       latestSize: null,
       latestUrl: DEFAULT_WIN_URL,
@@ -1092,6 +1174,17 @@
     setInterval(() => {
       if (document.visibilityState === 'visible') fetchReleaseStats();
     }, 60000);
+
+    const socialsBtn = document.getElementById('btnSocials');
+    const socialsModal = document.getElementById('modalSocials');
+    const socialsClose = document.getElementById('btnSocialsClose');
+    if (socialsBtn && socialsModal) {
+      socialsBtn.addEventListener('click', () => socialsModal.classList.remove('hidden'));
+      socialsClose?.addEventListener('click', () => socialsModal.classList.add('hidden'));
+      socialsModal.addEventListener('click', (e) => {
+        if (e.target === socialsModal) socialsModal.classList.add('hidden');
+      });
+    }
   </script>
 </body>
 </html>
