@@ -107,6 +107,31 @@ def validate_and_build_setup_fen(
     tmp.fullmove_number = 1
     return (tmp.fen(), "")
 
+def generate_chess960_board(pos_id: Optional[int] = None) -> chess.Board:
+    """Return a valid randomized Chess960 (Fischer Random) starting board."""
+    idx = random.randint(0, 959) if pos_id is None else (int(pos_id) % 960)
+    return chess.Board.from_chess960_pos(idx)
+
+
+def relaunch_app_process() -> bool:
+    """Release the single-instance lock and spawn a fresh process of this app."""
+    import subprocess
+    winutil.release_single_instance()
+    try:
+        env = updater._clean_relaunch_env()
+        if getattr(sys, "frozen", False):
+            cmd = [sys.executable]
+            cwd = os.path.dirname(os.path.abspath(sys.executable))
+        else:
+            cmd = [sys.executable, os.path.abspath(__file__)]
+            cwd = os.path.dirname(os.path.abspath(__file__))
+        flags = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x00000200) if sys.platform == "win32" else 0
+        subprocess.Popen(cmd, env=env, cwd=cwd, creationflags=flags, close_fds=True)
+        return True
+    except Exception:
+        return False
+
+
 _CRASH_REPORTED = False
 
 
@@ -196,6 +221,7 @@ def show_crash_dialog(exc_type, exc_value, exc_tb):
         box.setDetailedText(f"Version: {APP_VERSION}\n\n{tb_text}")
 
         btn_report = box.addButton(i18n.tr("msg.report_form"), QMessageBox.AcceptRole)
+        btn_restart = box.addButton(i18n.tr("msg.crash_restart"), QMessageBox.ActionRole)
         btn_copy = box.addButton(i18n.tr("msg.crash_copy"), QMessageBox.ActionRole)
         btn_close = box.addButton(i18n.tr("btn.close"), QMessageBox.RejectRole)
         box.setDefaultButton(btn_report)
@@ -208,6 +234,9 @@ def show_crash_dialog(exc_type, exc_value, exc_tb):
                 if cb:
                     cb.setText(f"{APP_TITLE} {APP_VERSION} Crash Report:\n\n{tb_text}")
                 continue
+            if clicked is btn_restart:
+                relaunch_app_process()
+                break
             if clicked is btn_report:
                 if not QDesktopServices.openUrl(QUrl(COMPATIBILITY_FORM_URL)):
                     webbrowser.open(COMPATIBILITY_FORM_URL)
@@ -4552,6 +4581,51 @@ class SettingsDialog(QDialog):
         )
 
 
+class BoardSetupChoiceDialog(QDialog):
+    """Choice dialog asking which starting board to use for Set Up Board Position mode."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.chosen_mode = ""
+        self.setWindowTitle(i18n.tr("setup.choose_title"))
+        self.setModal(True)
+        self.setMinimumWidth(360)
+        lay = QVBoxLayout(self)
+        lay.setSpacing(10)
+        lay.setContentsMargins(18, 18, 18, 16)
+
+        title = QLabel(f"<b style='font-size:15px;'>{html.escape(i18n.tr('setup.choose_title'))}</b>")
+        title.setTextFormat(Qt.RichText)
+        lay.addWidget(title)
+
+        body = QLabel(i18n.tr("setup.choose_body"))
+        body.setWordWrap(True)
+        lay.addWidget(body)
+
+        self.btn_existing = QPushButton(i18n.tr("setup.choice_existing"))
+        self.btn_chess960 = QPushButton(i18n.tr("setup.choice_chess960"))
+        self.btn_blank = QPushButton(i18n.tr("setup.choice_blank"))
+        for b, mode in (
+            (self.btn_existing, "existing"),
+            (self.btn_chess960, "chess960"),
+            (self.btn_blank, "blank"),
+        ):
+            b.setMinimumHeight(36)
+            b.clicked.connect(lambda _=False, m=mode: self._pick(m))
+            lay.addWidget(b)
+
+        btn_row = QHBoxLayout()
+        btn_row.addStretch(1)
+        self.btn_cancel = QPushButton(i18n.tr("btn.cancel"))
+        self.btn_cancel.clicked.connect(self.reject)
+        btn_row.addWidget(self.btn_cancel)
+        lay.addLayout(btn_row)
+
+    def _pick(self, mode: str):
+        self.chosen_mode = mode
+        self.accept()
+
+
 class OpenOrPasteDialog(QDialog):
     """Unified single-screen File dialog: Open PGN, Paste PGN/FEN, and Copy/Extract PGN & FEN."""
 
@@ -4563,6 +4637,7 @@ class OpenOrPasteDialog(QDialog):
         self.file_path = ""
         self.blank_board_requested = False
         self.setup_board_requested = False
+        self.setup_board_mode = ""
         l = QVBoxLayout(self)
 
         # Section 1: Open / Paste
@@ -4573,9 +4648,6 @@ class OpenOrPasteDialog(QDialog):
         self.btn_setup_board = QPushButton(i18n.tr("file.setup_board"))
         self.btn_setup_board.clicked.connect(self._request_setup_board)
         top.addWidget(self.btn_setup_board)
-        self.btn_blank_board = QPushButton(i18n.tr("file_dlg.new_blank_board"))
-        self.btn_blank_board.clicked.connect(self._request_blank_board)
-        top.addWidget(self.btn_blank_board)
         self.btn_browse = QPushButton(i18n.tr("file_dlg.browse"))
         self.btn_browse.clicked.connect(self._browse_file)
         top.addWidget(self.btn_browse)
@@ -4624,8 +4696,11 @@ class OpenOrPasteDialog(QDialog):
         l.addWidget(bb)
 
     def _request_setup_board(self):
-        self.setup_board_requested = True
-        self.accept()
+        dlg = BoardSetupChoiceDialog(self)
+        if dlg.exec() and dlg.chosen_mode:
+            self.setup_board_mode = dlg.chosen_mode
+            self.setup_board_requested = True
+            self.accept()
 
     def _request_blank_board(self):
         self.blank_board_requested = True
@@ -5555,7 +5630,7 @@ class SetupPieceButton(QPushButton):
                     drag.setPixmap(pm)
                     drag.setHotSpot(QPoint(pm.width() // 2, pm.height() // 2))
             self.setChecked(True)
-            self.clicked.emit(True)
+            self.clicked.emit()
             drag.exec(Qt.CopyAction)
             return
         super().mouseMoveEvent(e)
@@ -6229,7 +6304,7 @@ class MainWindow(QMainWindow):
         d = OpenOrPasteDialog(self)
         if d.exec():
             if getattr(d, "setup_board_requested", False):
-                self.enter_setup_position_mode()
+                self.enter_setup_position_mode(mode=getattr(d, "setup_board_mode", "") or "blank")
             elif getattr(d, "blank_board_requested", False):
                 self.reset_to_blank_board()
             elif d.file_path:
@@ -6327,8 +6402,13 @@ class MainWindow(QMainWindow):
                     self.board.set_position(self._setup_saved_board, animate=False, tactical_arrows=[])
                 self._setup_saved_board = None
 
-    def enter_setup_position_mode(self):
-        """Clear to an empty board and switch directly into Set Up Board Position mode."""
+    def enter_setup_position_mode(self, mode: str = "blank"):
+        """Switch into Set Up Board Position mode from 'existing', 'chess960', or 'blank' board."""
+        prev_board = (
+            self.board.board.copy()
+            if (getattr(self, "board", None) and self.board.board is not None)
+            else chess.Board()
+        )
         self.stop()
         if self._alt_route is not None:
             self._exit_alt_route(navigate=False)
@@ -6360,15 +6440,28 @@ class MainWindow(QMainWindow):
         self.update_player_bars()
         self._sync_alt_route_ui()
 
-        empty = chess.Board(None)
-        self._setup_saved_board = empty.copy()
+        mode_norm = (mode or "blank").strip().lower()
+        if mode_norm == "existing":
+            start_board = prev_board
+            turn_val = prev_board.turn
+            castle_xfen = prev_board.castling_xfen()
+        elif mode_norm == "chess960":
+            start_board = generate_chess960_board()
+            turn_val = chess.WHITE
+            castle_xfen = ""
+        else:
+            start_board = chess.Board(None)
+            turn_val = chess.WHITE
+            castle_xfen = ""
+
+        self._setup_saved_board = start_board.copy()
         self.board.setup_mode = True
-        self.board.set_position(empty, animate=False, tactical_arrows=[])
+        self.board.set_position(start_board, animate=False, tactical_arrows=[])
         if hasattr(self, "setup_turn_combo"):
-            self.setup_turn_combo.setCurrentIndex(0)
-        for cb in getattr(self, "setup_castle_checks", {}).values():
+            self.setup_turn_combo.setCurrentIndex(0 if turn_val == chess.WHITE else 1)
+        for flag, cb in getattr(self, "setup_castle_checks", {}).items():
             cb.blockSignals(True)
-            cb.setChecked(False)
+            cb.setChecked(flag in castle_xfen)
             cb.blockSignals(False)
         if hasattr(self, "summary_tabs"):
             self.summary_tabs.setCurrentIndex(getattr(self, "_setup_tab_index", 3))

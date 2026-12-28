@@ -19,20 +19,18 @@ try:
 except Exception:
     certifi = None
 
-APP_VERSION = "v1.19.0"
+APP_VERSION = "v1.19.1"
 GITHUB_REPO = "Flopper1-1/chess-analyzer"
 RELEASES_LATEST_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 RELEASES_LIST_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases"
 RELEASES_PAGE_URL = f"https://github.com/{GITHUB_REPO}/releases/latest"
 
 CURRENT_CHANGELOG = (
-    "Holly's Chess Analyzer v1.19.0\n\n"
-    "• Fixed Auto-Updater TLS Certificate Verification: Bundled up-to-date CA roots via certifi with verified Windows native Schannel fallback so updates work even when system root stores contain expired cross-signed certificates.\n"
-    "• Copyable Update Error Codes & Fix Instructions: Failed update checks and downloads now report structured error codes (UPD-*) with one-click copy support and clear troubleshooting instructions for known errors.\n"
-    "• Restart Without Saving Settings: Restarting from Settings now lets you choose between Save & Restart, Restart Without Saving, or Cancel.\n"
-    "• Set Up Board Position Mode: Added 'Set Up Board Position' in the File menu opening a blank board alongside a new 'Set Up Position' tab featuring a full 12-piece drag-and-drop palette, click-to-place brush, eraser, side-to-move, castling toggles, live FEN readout, and one-click Analyze Position (desktop & web).\n"
-    "• Socials Tab: Added a Socials tab at the top of the desktop app and website linking to Instagram, X, TikTok, and YouTube.\n"
-    "• Calibrated Accuracy & Fair-Play Models: Includes the empirically calibrated accuracy curves, population-calibrated rating estimation, and improved Cheater Probability model mirrored 1:1 across desktop and web."
+    "Holly's Chess Analyzer v1.19.1\n\n"
+    "• Fixed Set Up Position Drag Crash: Resolved a PySide6 TypeError when dragging pieces out of the Set Up Position palette.\n"
+    "• Crash Menu Restart Option: Added a 'Restart App' button directly inside the crash report dialog so you can relaunch cleanly after an unexpected error.\n"
+    "• Merged Board Setup Menu (Desktop & Web): Combined 'Set Up Board Position' and 'New Blank Board' into one button in the File menu that lets you start from your Existing Board, a randomized Chess960 Board, or a Blank Board.\n"
+    "• 16-Language Parity: Added translations for all new crash-restart and setup-choice prompts across all 16 supported languages."
 )
 
 

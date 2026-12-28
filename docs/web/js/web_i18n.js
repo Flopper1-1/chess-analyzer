@@ -322,7 +322,12 @@ const DICT = {
     "setup.hint": "Drag a piece onto the board or tap a piece then tap squares. Right-click or drag off-board to remove.",
     "setup.err_white_king": "Place exactly one White King on the board before analyzing.",
     "setup.err_black_king": "Place exactly one Black King on the board before analyzing.",
-    "setup.err_opp_in_check": "The side not to move cannot already be in check."
+    "setup.err_opp_in_check": "The side not to move cannot already be in check.",
+    "setup.choose_title": "Set Up Board Position",
+    "setup.choose_body": "Choose which board to start from:",
+    "setup.choice_existing": "Existing Board",
+    "setup.choice_chess960": "Chess960 Board",
+    "setup.choice_blank": "Blank Board"
   },
   "ru": {
     "nav.web_app": "Открыть веб-версию",
@@ -644,7 +649,12 @@ const DICT = {
     "setup.hint": "Перетащите фигуру на доску или выберите её и нажмите клетку. ПКМ или перетаскивание за край — удалить.",
     "setup.err_white_king": "Перед анализом поставьте ровно одного белого короля.",
     "setup.err_black_king": "Перед анализом поставьте ровно одного чёрного короля.",
-    "setup.err_opp_in_check": "Сторона, не делающая ход, не может находиться под шахом."
+    "setup.err_opp_in_check": "Сторона, не делающая ход, не может находиться под шахом.",
+    "setup.choose_title": "Расставить позицию",
+    "setup.choose_body": "Выберите начальную доску:",
+    "setup.choice_existing": "Текущая доска",
+    "setup.choice_chess960": "Доска Chess960",
+    "setup.choice_blank": "Пустая доска"
   },
   "fr": {
     "nav.web_app": "Ouvrir l'app Web",
@@ -966,7 +976,12 @@ const DICT = {
     "setup.hint": "Glissez une pièce sur l'échiquier ou sélectionnez-la puis touchez une case. Clic droit ou hors plateau pour supprimer.",
     "setup.err_white_king": "Placez exactement un roi blanc avant d'analyser.",
     "setup.err_black_king": "Placez exactement un roi noir avant d'analyser.",
-    "setup.err_opp_in_check": "Le camp qui n'a pas le trait ne peut pas déjà être en échec."
+    "setup.err_opp_in_check": "Le camp qui n'a pas le trait ne peut pas déjà être en échec.",
+    "setup.choose_title": "Configurer la position",
+    "setup.choose_body": "Choisissez l'échiquier de départ :",
+    "setup.choice_existing": "Échiquier actuel",
+    "setup.choice_chess960": "Échiquier Chess960",
+    "setup.choice_blank": "Échiquier vide"
   },
   "es": {
     "nav.web_app": "Abrir App Web",
@@ -1288,7 +1303,12 @@ const DICT = {
     "setup.hint": "Arrastra una pieza al tablero o tócala y pulsa una casilla. Clic derecho o fuera del tablero para eliminar.",
     "setup.err_white_king": "Coloca exactamente un rey blanco antes de analizar.",
     "setup.err_black_king": "Coloca exactamente un rey negro antes de analizar.",
-    "setup.err_opp_in_check": "El bando que no mueve no puede estar ya en jaque."
+    "setup.err_opp_in_check": "El bando que no mueve no puede estar ya en jaque.",
+    "setup.choose_title": "Configurar posición",
+    "setup.choose_body": "Elige desde qué tablero empezar:",
+    "setup.choice_existing": "Tablero actual",
+    "setup.choice_chess960": "Tablero Chess960",
+    "setup.choice_blank": "Tablero vacío"
   },
   "de": {
     "nav.web_app": "Web-App starten",
@@ -1610,7 +1630,12 @@ const DICT = {
     "setup.hint": "Ziehe eine Figur aufs Brett oder tippe erst Figur, dann Feld. Rechtsklick oder rausziehen zum Entfernen.",
     "setup.err_white_king": "Platziere genau einen weißen König vor der Analyse.",
     "setup.err_black_king": "Platziere genau einen schwarzen König vor der Analyse.",
-    "setup.err_opp_in_check": "Die nicht ziehende Seite darf nicht bereits im Schach stehen."
+    "setup.err_opp_in_check": "Die nicht ziehende Seite darf nicht bereits im Schach stehen.",
+    "setup.choose_title": "Stellung aufbauen",
+    "setup.choose_body": "Wähle das Startbrett:",
+    "setup.choice_existing": "Aktuelles Brett",
+    "setup.choice_chess960": "Chess960-Brett",
+    "setup.choice_blank": "Leeres Brett"
   },
   "pt": {
     "nav.web_app": "Abrir App Web",
@@ -1932,7 +1957,12 @@ const DICT = {
     "setup.hint": "Arraste uma peça para o tabuleiro ou toque na peça e na casa. Botão direito ou arrastar para fora remove.",
     "setup.err_white_king": "Coloque exatamente um rei branco antes de analisar.",
     "setup.err_black_king": "Coloque exatamente um rei preto antes de analisar.",
-    "setup.err_opp_in_check": "O lado que não joga não pode já estar em xeque."
+    "setup.err_opp_in_check": "O lado que não joga não pode já estar em xeque.",
+    "setup.choose_title": "Montar posição",
+    "setup.choose_body": "Escolha qual tabuleiro usar para começar:",
+    "setup.choice_existing": "Tabuleiro atual",
+    "setup.choice_chess960": "Tabuleiro Chess960",
+    "setup.choice_blank": "Tabuleiro vazio"
   },
   "it": {
     "nav.web_app": "Apri Web App",
@@ -2254,7 +2284,12 @@ const DICT = {
     "setup.hint": "Trascina un pezzo sulla scacchiera o toccalo e scegli la casa. Tasto destro o fuori scacchiera per rimuovere.",
     "setup.err_white_king": "Posiziona esattamente un re bianco prima di analizzare.",
     "setup.err_black_king": "Posiziona esattamente un re nero prima di analizzare.",
-    "setup.err_opp_in_check": "La parte che non muove non può essere già sotto scacco."
+    "setup.err_opp_in_check": "La parte che non muove non può essere già sotto scacco.",
+    "setup.choose_title": "Imposta posizione",
+    "setup.choose_body": "Scegli da quale scacchiera iniziare:",
+    "setup.choice_existing": "Scacchiera attuale",
+    "setup.choice_chess960": "Scacchiera Chess960",
+    "setup.choice_blank": "Scacchiera vuota"
   },
   "pl": {
     "nav.web_app": "Uruchom Web App",
@@ -2576,7 +2611,12 @@ const DICT = {
     "setup.hint": "Przeciągnij bierkę na szachownicę lub wybierz i kliknij pole. Prawy przycisk lub poza planszą usuwa.",
     "setup.err_white_king": "Ustaw dokładnie jednego białego króla przed analizą.",
     "setup.err_black_king": "Ustaw dokładnie jednego czarnego króla przed analizą.",
-    "setup.err_opp_in_check": "Strona niebędąca na ruchu nie może być już w szachu."
+    "setup.err_opp_in_check": "Strona niebędąca na ruchu nie może być już w szachu.",
+    "setup.choose_title": "Ustaw pozycję",
+    "setup.choose_body": "Wybierz szachownicę startową:",
+    "setup.choice_existing": "Obecna szachownica",
+    "setup.choice_chess960": "Szachownica Chess960",
+    "setup.choice_blank": "Pusta szachownica"
   },
   "nl": {
     "nav.web_app": "Open Web App",
@@ -2898,7 +2938,12 @@ const DICT = {
     "setup.hint": "Sleep een stuk op het bord of tik eerst het stuk en dan een veld. Rechtsklik of van het bord slepen verwijdert.",
     "setup.err_white_king": "Plaats precies één witte koning vóór de analyse.",
     "setup.err_black_king": "Plaats precies één zwarte koning vóór de analyse.",
-    "setup.err_opp_in_check": "De partij die niet aan zet is mag niet al schaak staan."
+    "setup.err_opp_in_check": "De partij die niet aan zet is mag niet al schaak staan.",
+    "setup.choose_title": "Stelling opzetten",
+    "setup.choose_body": "Kies met welk bord je wilt beginnen:",
+    "setup.choice_existing": "Huidig bord",
+    "setup.choice_chess960": "Chess960-bord",
+    "setup.choice_blank": "Leeg bord"
   },
   "tr": {
     "nav.web_app": "Web Uygulamasını Aç",
@@ -3220,7 +3265,12 @@ const DICT = {
     "setup.hint": "Bir taşı tahtaya sürükleyin veya seçip kareye dokunun. Sağ tıklama veya dışarı sürükleme siler.",
     "setup.err_white_king": "Analizden önce tam olarak bir beyaz şah yerleştirin.",
     "setup.err_black_king": "Analizden önce tam olarak bir siyah şah yerleştirin.",
-    "setup.err_opp_in_check": "Hamle sırası olmayan taraf zaten şah altında olamaz."
+    "setup.err_opp_in_check": "Hamle sırası olmayan taraf zaten şah altında olamaz.",
+    "setup.choose_title": "Tahta Konumu Kur",
+    "setup.choose_body": "Hangi tahtayla başlamak istediğinizi seçin:",
+    "setup.choice_existing": "Mevcut Tahta",
+    "setup.choice_chess960": "Chess960 Tahtası",
+    "setup.choice_blank": "Boş Tahta"
   },
   "uk": {
     "nav.web_app": "Веб-додаток",
@@ -3542,7 +3592,12 @@ const DICT = {
     "setup.hint": "Перетягніть фігуру на дошку або виберіть і натисніть клітинку. ПКМ або за межі дошки — видалити.",
     "setup.err_white_king": "Поставте рівно одного білого короля перед аналізом.",
     "setup.err_black_king": "Поставте рівно одного чорного короля перед аналізом.",
-    "setup.err_opp_in_check": "Сторона, яка не ходить, не може вже бути під шахом."
+    "setup.err_opp_in_check": "Сторона, яка не ходить, не може вже бути під шахом.",
+    "setup.choose_title": "Розставити позицію",
+    "setup.choose_body": "Оберіть початкову дошку:",
+    "setup.choice_existing": "Поточна дошка",
+    "setup.choice_chess960": "Дошка Chess960",
+    "setup.choice_blank": "Порожня дошка"
   },
   "zh": {
     "nav.web_app": "网页版分析器",
@@ -3864,7 +3919,12 @@ const DICT = {
     "setup.hint": "将棋子拖到棋盘上，或先点棋子再点格子。右键或拖出棋盘可移除。",
     "setup.err_white_king": "分析前请在棋盘上放置正好一个白王。",
     "setup.err_black_king": "分析前请在棋盘上放置正好一个黑王。",
-    "setup.err_opp_in_check": "非行棋方不能已经处于被将军状态。"
+    "setup.err_opp_in_check": "非行棋方不能已经处于被将军状态。",
+    "setup.choose_title": "摆棋设置局面",
+    "setup.choose_body": "请选择起始棋盘：",
+    "setup.choice_existing": "当前棋盘",
+    "setup.choice_chess960": "Chess960 棋盘",
+    "setup.choice_blank": "空白棋盘"
   },
   "ja": {
     "nav.web_app": "Web版を開く",
@@ -4186,7 +4246,12 @@ const DICT = {
     "setup.hint": "駒を盤面にドラッグするか、駒を選んでマスをタップしてください。右クリックや盤外へのドラッグで削除できます。",
     "setup.err_white_king": "解析前に白のキングを1つだけ配置してください。",
     "setup.err_black_king": "解析前に黒のキングを1つだけ配置してください。",
-    "setup.err_opp_in_check": "手番でない側はすでにチェック状態であってはいけません。"
+    "setup.err_opp_in_check": "手番でない側はすでにチェック状態であってはいけません。",
+    "setup.choose_title": "盤面を配置",
+    "setup.choose_body": "開始する盤面を選択してください：",
+    "setup.choice_existing": "現在の盤面",
+    "setup.choice_chess960": "Chess960 盤面",
+    "setup.choice_blank": "空の盤面"
   },
   "ko": {
     "nav.web_app": "웹 앱 열기",
@@ -4508,7 +4573,12 @@ const DICT = {
     "setup.hint": "기물을 보드로 드래그하거나 선택한 뒤 칸을 탭하세요. 우클릭이나 보드 밖으로 드래그하면 삭제됩니다.",
     "setup.err_white_king": "분석하기 전에 백 킹을 정확히 1개 배치하세요.",
     "setup.err_black_king": "분석하기 전에 흑 킹을 정확히 1개 배치하세요.",
-    "setup.err_opp_in_check": "차례가 아닌 쪽은 이미 체크 상태일 수 없습니다."
+    "setup.err_opp_in_check": "차례가 아닌 쪽은 이미 체크 상태일 수 없습니다.",
+    "setup.choose_title": "보드 배치 설정",
+    "setup.choose_body": "시작할 보드를 선택하세요:",
+    "setup.choice_existing": "현재 보드",
+    "setup.choice_chess960": "Chess960 보드",
+    "setup.choice_blank": "빈 보드"
   },
   "hi": {
     "nav.web_app": "वेब ऐप खोलें",
@@ -4830,7 +4900,12 @@ const DICT = {
     "setup.hint": "मोहरे को बोर्ड पर खींचें या चुनकर खाने पर टैप करें। राइट-क्लिक या बोर्ड से बाहर खींचने पर हट जाएगा।",
     "setup.err_white_king": "विश्लेषण से पहले ठीक एक सफ़ेद राजा रखें।",
     "setup.err_black_king": "विश्लेषण से पहले ठीक एक काला राजा रखें।",
-    "setup.err_opp_in_check": "जिस पक्ष की चाल नहीं है वह पहले से शह में नहीं हो सकता।"
+    "setup.err_opp_in_check": "जिस पक्ष की चाल नहीं है वह पहले से शह में नहीं हो सकता।",
+    "setup.choose_title": "बोर्ड स्थिति सेट करें",
+    "setup.choose_body": "चुनें कि किस बोर्ड से शुरू करना है:",
+    "setup.choice_existing": "मौजूदा बोर्ड",
+    "setup.choice_chess960": "Chess960 बोर्ड",
+    "setup.choice_blank": "खाली बोर्ड"
   },
   "ar": {
     "nav.web_app": "تطبيق الويب",
@@ -5152,7 +5227,12 @@ const DICT = {
     "setup.hint": "اسحب قطعة إلى الرقعة أو اخترها ثم انقر المربع. النقر بالزر الأيمن أو السحب خارج الرقعة يزيلها.",
     "setup.err_white_king": "ضع ملكاً أبيض واحداً بالضبط قبل التحليل.",
     "setup.err_black_king": "ضع ملكاً أسود واحداً بالضبط قبل التحليل.",
-    "setup.err_opp_in_check": "لا يمكن أن يكون الطرف غير المهاجم في حالة كش مسبقاً."
+    "setup.err_opp_in_check": "لا يمكن أن يكون الطرف غير المهاجم في حالة كش مسبقاً.",
+    "setup.choose_title": "إعداد وضعية الرقعة",
+    "setup.choose_body": "اختر الرقعة التي تريد البدء منها:",
+    "setup.choice_existing": "الرقعة الحالية",
+    "setup.choice_chess960": "رقعة Chess960",
+    "setup.choice_blank": "رقعة فارغة"
   }
 };
 

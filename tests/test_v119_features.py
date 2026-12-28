@@ -23,7 +23,7 @@ SOCIAL_URLS = (
 
 
 def test_updater_live_verified_tls():
-    assert updater.APP_VERSION == "v1.19.0"
+    assert updater.APP_VERSION == "v1.19.1"
     assert not updater.is_prerelease_version(updater.APP_VERSION)
     info = updater.check_for_updates("v1.18.0", timeout=15.0)
     assert isinstance(info, dict)
@@ -55,7 +55,7 @@ def test_classify_update_error_codes_and_fixes(exc, expected_code, expect_known)
     assert info["code"] == expected_code
     assert info["known"] is expect_known
     assert f"Error Code: {expected_code}" in info["clipboard_text"]
-    assert "App Version: v1.19.0" in info["clipboard_text"]
+    assert "App Version: v1.19.1" in info["clipboard_text"]
     if expect_known:
         assert len(info["fix_steps"]) >= 1
     else:
@@ -145,6 +145,53 @@ def test_qt_dialogs_and_empty_board_safety():
     win.setAttribute(Qt.WA_DontShowOnScreen, True)
     assert "socials" in win._tb_actions
     assert win.summary_tabs.count() == 4
+
+    # SetupPieceButton clicked.emit() regression check (must not raise TypeError)
+    btn = win._setup_piece_buttons["wK"]
+    btn.clicked.emit()
+
+    # OpenOrPasteDialog merges Setup Board Position and Blank Board into one button
+    fd = M.OpenOrPasteDialog(win)
+    fd.setAttribute(Qt.WA_DontShowOnScreen, True)
+    assert hasattr(fd, "btn_setup_board")
+    assert not hasattr(fd, "btn_blank_board")
+    fd.close()
+
+    # BoardSetupChoiceDialog has all 3 choices
+    cd = M.BoardSetupChoiceDialog(win)
+    cd.setAttribute(Qt.WA_DontShowOnScreen, True)
+    assert hasattr(cd, "btn_existing")
+    assert hasattr(cd, "btn_chess960")
+    assert hasattr(cd, "btn_blank")
+    cd.close()
+
+    # Chess960 generator produces valid positions
+    b960 = M.generate_chess960_board(518)
+    assert len(b960.piece_map()) == 32
+    b960_rand = M.generate_chess960_board()
+    assert len(b960_rand.piece_map()) == 32
+    fen960, err960 = M.validate_and_build_setup_fen(b960_rand, chess.WHITE, "")
+    assert err960 == "" and fen960 is not None
+    w_bishops = [sq % 2 for sq in b960_rand.pieces(chess.BISHOP, chess.WHITE) if sq < 8]
+    assert len(w_bishops) == 2 and w_bishops[0] != w_bishops[1]
+    w_rooks = sorted(sq for sq in b960_rand.pieces(chess.ROOK, chess.WHITE) if sq < 8)
+    w_king = list(b960_rand.pieces(chess.KING, chess.WHITE))[0]
+    assert w_rooks[0] < w_king < w_rooks[1]
+
+    # enter_setup_position_mode supports existing, chess960, and blank
+    win.enter_setup_position_mode("blank")
+    assert len(win.board.board.piece_map()) == 0
+    win.enter_setup_position_mode("chess960")
+    assert len(win.board.board.piece_map()) == 32
+    win.board.board.remove_piece_at(chess.E2)
+    win.enter_setup_position_mode("existing")
+    assert len(win.board.board.piece_map()) == 31
+
+    # Crash menu restart helper exists and is wired into show_crash_dialog
+    assert callable(M.relaunch_app_process)
+    src = (ROOT / "main.py").read_text(encoding="utf-8")
+    assert "msg.crash_restart" in src
+
     win.close()
 
 

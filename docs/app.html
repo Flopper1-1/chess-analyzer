@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./web/css/app.css?v=1.19.0" />
+  <link rel="stylesheet" href="./web/css/app.css?v=1.19.1" />
 </head>
 <body>
   <div class="app-shell">
@@ -208,7 +208,6 @@
           </label>
           <button class="mini-btn" id="btnLoadSample" type="button" data-i18n="file.load_sample">Load Tricky Move Example</button>
           <button class="mini-btn" id="btnSetupBoard" type="button" data-i18n="file.setup_board">Set Up Board Position</button>
-          <button class="mini-btn" id="btnBlankBoard" type="button" data-i18n="file.blank_board">New Blank Board</button>
         </div>
         <textarea id="inputPgnText" class="pgn-textarea" rows="8" data-i18n-ph="file.pgn_ph" placeholder="Paste PGN movetext or a FEN position string here..."></textarea>
         <div class="export-row">
@@ -380,6 +379,25 @@
     </div>
   </div>
 
+  <!-- Modal: Setup Board Starting Choice -->
+  <div class="modal-backdrop hidden" id="modalSetupChoice" role="dialog" aria-modal="true" aria-labelledby="modalSetupChoiceTitle">
+    <div class="modal" style="max-width:400px;">
+      <div class="modal-header">
+        <h2 id="modalSetupChoiceTitle" data-i18n="setup.choose_title">Set Up Board Position</h2>
+        <button class="modal-close" data-close="modalSetupChoice" type="button" aria-label="Close">×</button>
+      </div>
+      <div class="modal-body" style="gap:10px;">
+        <p style="margin:0;color:var(--muted);font-size:13.5px;" data-i18n="setup.choose_body">Choose which board to start from:</p>
+        <button class="tb-btn" id="btnSetupChoiceExisting" type="button" style="text-align:center;padding:10px 14px;" data-i18n="setup.choice_existing">Existing Board</button>
+        <button class="tb-btn" id="btnSetupChoice960" type="button" style="text-align:center;padding:10px 14px;" data-i18n="setup.choice_chess960">Chess960 Board</button>
+        <button class="tb-btn" id="btnSetupChoiceBlank" type="button" style="text-align:center;padding:10px 14px;" data-i18n="setup.choice_blank">Blank Board</button>
+      </div>
+      <div class="modal-footer">
+        <button class="tb-btn" data-close="modalSetupChoice" type="button" data-i18n="file.cancel">Cancel</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal: Socials -->
   <div class="modal-backdrop hidden" id="modalSocials" role="dialog" aria-modal="true" aria-labelledby="modalSocialsTitle">
     <div class="modal" style="max-width:420px;">
@@ -409,6 +427,6 @@
 
   <div class="toast hidden" id="toast"></div>
 
-  <script type="module" src="./web/js/app.js?v=1.19.0"></script>
+  <script type="module" src="./web/js/app.js?v=1.19.1"></script>
 </body>
 </html>

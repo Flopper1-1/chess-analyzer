@@ -20,10 +20,10 @@ import {
   resolveRatingSystem,
   summarizeAccuracy,
   toCanonicalElo,
-} from './classify.js?v=1.19.0';
-import { StockfishWasmEngine } from './engine.js?v=1.19.0';
-import { WebGameLibrary } from './library.js?v=1.19.0';
-import { applyDomTranslations, getStoredLanguage, populateLanguageSelect, trWeb } from './web_i18n.js?v=1.19.0';
+} from './classify.js?v=1.19.1';
+import { StockfishWasmEngine } from './engine.js?v=1.19.1';
+import { WebGameLibrary } from './library.js?v=1.19.1';
+import { applyDomTranslations, getStoredLanguage, populateLanguageSelect, trWeb } from './web_i18n.js?v=1.19.1';
 
 const SAMPLE_TRICKY_PGN = `[Event "Blackburne Shilling Trap Demo"]
 [Site "Holly's Chess Analyzer Web"]
@@ -2146,11 +2146,43 @@ el('btnLoadSample').onclick = () => {
   showToast(trWeb('toast.loaded_sample'));
 };
 
-el('btnBlankBoard').onclick = () => {
-  state.setupMode = false;
-  resetToBlankBoard();
-  el('modalFile').classList.add('hidden');
-};
+function generateChess960Grid() {
+  const rank = new Array(8).fill(null);
+  const darkSquares = [1, 3, 5, 7];
+  const lightSquares = [0, 2, 4, 6];
+  rank[darkSquares[Math.floor(Math.random() * darkSquares.length)]] = 'b';
+  rank[lightSquares[Math.floor(Math.random() * lightSquares.length)]] = 'b';
+  let empty = rank.map((v, i) => (v === null ? i : -1)).filter((i) => i >= 0);
+  const qIdx = empty.splice(Math.floor(Math.random() * empty.length), 1)[0];
+  rank[qIdx] = 'q';
+  for (let n = 0; n < 2; n++) {
+    const nIdx = empty.splice(Math.floor(Math.random() * empty.length), 1)[0];
+    rank[nIdx] = 'n';
+  }
+  empty.sort((a, b) => a - b);
+  rank[empty[0]] = 'r';
+  rank[empty[1]] = 'k';
+  rank[empty[2]] = 'r';
+
+  const grid = {};
+  for (let f = 0; f < 8; f++) {
+    const file = 'abcdefgh'[f];
+    grid[`${file}1`] = `w${rank[f]}`;
+    grid[`${file}2`] = 'wp';
+    grid[`${file}7`] = 'bp';
+    grid[`${file}8`] = `b${rank[f]}`;
+  }
+  return grid;
+}
+
+const blankBtn = el('btnBlankBoard');
+if (blankBtn) {
+  blankBtn.onclick = () => {
+    state.setupMode = false;
+    resetToBlankBoard();
+    el('modalFile').classList.add('hidden');
+  };
+}
 
 function setupGridFromFen(fenStr) {
   const grid = {};
@@ -2268,22 +2300,37 @@ function buildSetupPalette() {
   }
 }
 
-function enterSetupBoardMode(empty = true) {
+function enterSetupBoardMode(mode = 'blank') {
   state.setupMode = true;
   state.altMode = false;
-  if (empty) {
+  const norm = typeof mode === 'boolean' ? (mode ? 'blank' : 'existing') : String(mode || 'blank');
+  if (norm === 'existing') {
+    const curFen = currentBoardAndMove().fen;
+    state.setupGrid = setupGridFromFen(curFen);
+    const parts = (curFen || '').split(' ');
+    state.setupTurn = parts[1] === 'b' ? 'b' : 'w';
+    const cast = parts[2] || '';
+    state.setupCastling = {
+      K: cast.includes('K'),
+      Q: cast.includes('Q'),
+      k: cast.includes('k'),
+      q: cast.includes('q'),
+    };
+  } else if (norm === 'chess960') {
+    state.setupGrid = generateChess960Grid();
+    state.setupTurn = 'w';
+    state.setupCastling = { K: false, Q: false, k: false, q: false };
+  } else {
     state.setupGrid = {};
     state.setupTurn = 'w';
     state.setupCastling = { K: false, Q: false, k: false, q: false };
-    ['setupCastleK', 'setupCastleQ', 'setupCastlek', 'setupCastleq'].forEach((id) => {
-      const cb = el(id);
-      if (cb) cb.checked = false;
-    });
-    const ts = el('setupTurnSelect');
-    if (ts) ts.value = 'w';
-  } else {
-    state.setupGrid = setupGridFromFen(currentBoardAndMove().fen);
   }
+  [['setupCastleK', 'K'], ['setupCastleQ', 'Q'], ['setupCastlek', 'k'], ['setupCastleq', 'q']].forEach(([id, flag]) => {
+    const cb = el(id);
+    if (cb) cb.checked = Boolean(state.setupCastling[flag]);
+  });
+  const ts = el('setupTurnSelect');
+  if (ts) ts.value = state.setupTurn;
   setActiveSideTab('setup');
   buildSetupPalette();
   renderBoard(false);
@@ -2291,7 +2338,22 @@ function enterSetupBoardMode(empty = true) {
 
 el('btnSetupBoard')?.addEventListener('click', () => {
   el('modalFile').classList.add('hidden');
-  enterSetupBoardMode(true);
+  el('modalSetupChoice')?.classList.remove('hidden');
+});
+
+el('btnSetupChoiceExisting')?.addEventListener('click', () => {
+  el('modalSetupChoice')?.classList.add('hidden');
+  enterSetupBoardMode('existing');
+});
+
+el('btnSetupChoice960')?.addEventListener('click', () => {
+  el('modalSetupChoice')?.classList.add('hidden');
+  enterSetupBoardMode('chess960');
+});
+
+el('btnSetupChoiceBlank')?.addEventListener('click', () => {
+  el('modalSetupChoice')?.classList.add('hidden');
+  enterSetupBoardMode('blank');
 });
 
 el('setupTurnSelect')?.addEventListener('change', (e) => {
