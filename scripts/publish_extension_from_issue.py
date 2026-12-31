@@ -4,7 +4,7 @@ Invoked by `.github/workflows/publish-extension.yml` on GitHub's runners when a
 community member opens/edits an `Extension Submission:` issue or attaches a
 `.zip` / `.hcaext` file in a comment.
 
-Security properties:
+Security & versioning properties:
 - Pure Python stdlib + `extensions.py` / `ext_crypto.py` (no PySide6 required).
 - All untrusted GitHub fields are read strictly from environment variables.
 - SSRF-safe: only downloads attachments hosted on official GitHub attachment URLs
@@ -13,8 +13,12 @@ Security properties:
 - Bounded download (`extensions.MAX_ARCHIVE_BYTES + 1`, 30s timeout).
 - Always publishes with `verified: False` — Verified badges require the owner's
   private Ed25519 key outside GitHub.
+- Versioned updates: each version is stored under `<id>_v<version>.hcaext` inside
+  the extension's `versions[]` array. Updating a Verified extension adds the new
+  version as a separate Unverified entry while keeping the top-level Download
+  fields pinned to the **latest Verified version** until the owner signs the update.
 - Prevents hijacking: other users cannot overwrite existing extension IDs or any
-  Verified extension, and cannot comment on another creator's submission issue.
+  Verified version, and cannot comment on another creator's submission issue.
 """
 from __future__ import annotations
 
@@ -49,6 +53,11 @@ _ANY_ARCHIVE_URL_RE = re.compile(r"https?://[^\s)\]'\"<>]+\.(?:zip|hcaext)(?:\?[
 _BANNED_CONFIRM_RE = re.compile(r"-\s*\[[xX]\]\s*Confirmed free of malware", re.IGNORECASE)
 _CREDIT_RE = re.compile(r"^\s*\*\*Credit:\*\*\s*(.+?)\s*$", re.MULTILINE | re.IGNORECASE)
 _LICENSE_RE = re.compile(r"^\s*\*\*License:\*\*\s*(.+?)\s*$", re.MULTILINE | re.IGNORECASE)
+_CHANGELOG_SECTION_RE = re.compile(
+    r"###\s*(?:Changelog|What Changed)\s*\r?\n(.*?)(?=\r?\n###\s|\Z)",
+    re.IGNORECASE | re.DOTALL,
+)
+_SEMVER_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)(?:[-.]([0-9A-Za-z.-]+))?$")
 
 
 class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
@@ -204,8 +213,102 @@ def _extract_credit_license(issue_body: str, manifest: dict) -> Tuple[str, str]:
     return credits, license_str
 
 
+def _extract_changelog(issue_body: str, manifest: dict) -> str:
+    cl = str(manifest.get("changelog") or "").strip()
+    if cl:
+        return cl
+    if issue_body:
+        m = _CHANGELOG_SECTION_RE.search(issue_body)
+        if m:
+            txt = m.group(1).strip()
+            if txt and txt.lower() != "(none)":
+                return txt[:1200]
+    return ""
+
+
+def _version_sort_key(ver: str) -> Tuple[int, int, int, int, str]:
+    m = _SEMVER_RE.match(str(ver or "").strip())
+    if not m:
+        return (0, 0, 0, 0, str(ver or ""))
+    major, minor, patch, pre = int(m.group(1)), int(m.group(2)), int(m.group(3)), m.group(4) or ""
+    # Final release (no prerelease tag) sorts higher than prerelease of same X.Y.Z
+    pre_flag = 0 if pre else 1
+    return (major, minor, patch, pre_flag, pre)
+
+
 def _safe_filename(ext_id: str) -> str:
     return re.sub(r"[^a-z0-9._-]+", "_", ext_id.lower()).strip("_.") + ".hcaext"
+
+
+def versioned_filename(ext_id: str, version: str) -> str:
+    sid = re.sub(r"[^a-z0-9._-]+", "_", str(ext_id or "ext").lower()).strip("_.")
+    sver = re.sub(r"[^a-z0-9._-]+", "_", str(version or "1.0.0").lower()).strip("_.")
+    return f"{sid}_v{sver}.hcaext"
+
+
+def normalize_extension_entry(entry: dict) -> dict:
+    """Ensure every catalog entry has a normalized `versions` list."""
+    out = dict(entry)
+    versions = out.get("versions")
+    if not isinstance(versions, list) or not versions:
+        v_item: Dict[str, object] = {
+            "version": str(out.get("version") or "1.0.0"),
+            "target_app_version": str(out.get("target_app_version") or extensions._app_version()),
+            "filename": str(out.get("filename") or _safe_filename(str(out.get("id") or "ext"))),
+            "size_bytes": int(out.get("size_bytes") or 0),
+            "size_label": str(out.get("size_label") or extensions.format_size(int(out.get("size_bytes") or 0))),
+            "sha256": str(out.get("sha256") or ""),
+            "content_sha256": str(out.get("content_sha256") or ""),
+            "download_url": str(out.get("download_url") or ""),
+            "verified": bool(out.get("verified", False)),
+            "disclaimers": list(out.get("disclaimers") or []),
+        }
+        for opt in ("credits", "license", "signature", "changelog", "submitted_by", "issue_number", "published_at"):
+            if out.get(opt) is not None and out.get(opt) != "":
+                v_item[opt] = out[opt]
+        out["versions"] = [v_item]
+    else:
+        out["versions"] = [dict(v) for v in versions if isinstance(v, dict)]
+    return sync_extension_summary(out)
+
+
+def sync_extension_summary(entry: dict) -> dict:
+    """Sort `versions` newest-first and pin top-level Download fields to latest Verified version."""
+    versions = sorted(
+        [dict(v) for v in (entry.get("versions") or []) if isinstance(v, dict)],
+        key=lambda v: _version_sort_key(str(v.get("version") or "")),
+        reverse=True,
+    )
+    entry["versions"] = versions
+    if not versions:
+        return entry
+
+    latest_overall = versions[0]
+    verified_versions = [v for v in versions if v.get("verified") is True]
+    primary = verified_versions[0] if verified_versions else latest_overall
+
+    entry["version"] = primary["version"]
+    entry["target_app_version"] = primary.get("target_app_version") or extensions._app_version()
+    entry["filename"] = primary.get("filename") or ""
+    entry["size_bytes"] = int(primary.get("size_bytes") or 0)
+    entry["size_label"] = primary.get("size_label") or extensions.format_size(entry["size_bytes"])
+    entry["sha256"] = primary.get("sha256") or ""
+    entry["content_sha256"] = primary.get("content_sha256") or ""
+    entry["download_url"] = primary.get("download_url") or ""
+    entry["verified"] = bool(primary.get("verified", False))
+    entry["disclaimers"] = list(primary.get("disclaimers") or [])
+
+    for opt in ("credits", "license", "signature"):
+        if primary.get(opt):
+            entry[opt] = primary[opt]
+        else:
+            entry.pop(opt, None)
+
+    entry["latest_version"] = latest_overall["version"]
+    entry["has_unverified_update"] = bool(
+        verified_versions and any(not v.get("verified") for v in versions)
+    )
+    return entry
 
 
 def _read_catalog(catalog_path: pathlib.Path) -> dict:
@@ -252,7 +355,7 @@ def process_submission(
     download_fn=None,
     post_comments: bool = True,
 ) -> dict:
-    """Validate, scan, and optionally stage an unverified community extension."""
+    """Validate, scan, and stage a new or updated unverified community extension version."""
 
     def comment(msg: str) -> None:
         if post_comments:
@@ -346,6 +449,7 @@ def process_submission(
 
     manifest = report["manifest"]
     ext_id = manifest["id"]
+    new_version = manifest["version"]
 
     # 6. Merge creator disclaimers & validate third-party credit/license
     merged_disclaimers: List[str] = list(report["disclaimers"])
@@ -353,6 +457,7 @@ def process_submission(
         if did not in merged_disclaimers:
             merged_disclaimers.append(did)
     credits, license_str = _extract_credit_license(issue_body, manifest)
+    changelog = _extract_changelog(issue_body, manifest)
     if "third_party_assets" in merged_disclaimers and (not credits or not license_str):
         return reject(
             "`Uses third-party assets` disclaimer is active, so both **Credit** and **License** are required. "
@@ -360,36 +465,36 @@ def process_submission(
             close=False,
         )
 
-    # 7. Hijack & overwrite protection
+    # 7. Versioned update & hijack protection
     cat = _read_catalog(catalog_path)
     repo_owner = repo.split("/", 1)[0].lower() if "/" in repo else ""
-    existing = next((x for x in cat.get("extensions", []) if x.get("id") == ext_id), None)
+    raw_existing = next((x for x in cat.get("extensions", []) if x.get("id") == ext_id), None)
+    is_update = raw_existing is not None
+    existing = normalize_extension_entry(raw_existing) if raw_existing else None
+
     if existing and issue_author.lower() != repo_owner:
-        if existing.get("verified"):
-            return reject(
-                f"Extension ID `{ext_id}` is already **Verified** and cannot be overwritten by an automated submission.",
-                close=True,
-            )
         prev_submitter = str(existing.get("submitted_by") or "").strip().lower()
         if prev_submitter != issue_author.lower():
             return reject(
                 f"Extension ID `{ext_id}` already belongs to another creator. Please choose a unique `id` in `manifest.json`.",
                 close=True,
             )
+        same_ver = next((v for v in existing["versions"] if v.get("version") == new_version), None)
+        if same_ver and same_ver.get("verified"):
+            return reject(
+                f"Version `v{new_version}` of `{ext_id}` is already **Verified**. "
+                "Bump `version` in `manifest.json` to publish a separate unverified update.",
+                close=True,
+            )
 
-    # 8. Publish to catalog as UNVERIFIED (always verified=False)
+    # 8. Write version-stamped `.hcaext` file & update `versions[]` as UNVERIFIED
     packages_dir.mkdir(parents=True, exist_ok=True)
-    filename = _safe_filename(ext_id)
+    filename = versioned_filename(ext_id, new_version)
     (packages_dir / filename).write_bytes(archive_bytes)
 
-    entry: Dict[str, object] = {
-        "id": ext_id,
-        "name": manifest["name"],
-        "kind": manifest["kind"],
-        "version": manifest["version"],
+    version_record: Dict[str, object] = {
+        "version": new_version,
         "target_app_version": manifest["target_app_version"],
-        "author": str(manifest.get("author") or issue_author),
-        "description": str(manifest.get("description") or ""),
         "filename": filename,
         "size_bytes": len(archive_bytes),
         "size_label": extensions.format_size(len(archive_bytes)),
@@ -402,13 +507,39 @@ def process_submission(
         "issue_number": int(issue_number),
     }
     if credits:
-        entry["credits"] = credits
+        version_record["credits"] = credits
     if license_str:
-        entry["license"] = license_str
-    if manifest.get("lang_code"):
-        entry["lang_code"] = str(manifest["lang_code"])
-    if manifest.get("native_name"):
-        entry["native_name"] = str(manifest["native_name"])
+        version_record["license"] = license_str
+    if changelog:
+        version_record["changelog"] = changelog
+
+    if existing is None:
+        entry: Dict[str, object] = {
+            "id": ext_id,
+            "name": manifest["name"],
+            "kind": manifest["kind"],
+            "author": str(manifest.get("author") or issue_author),
+            "description": str(manifest.get("description") or ""),
+            "submitted_by": issue_author,
+            "issue_number": int(issue_number),
+            "versions": [version_record],
+        }
+        if manifest.get("lang_code"):
+            entry["lang_code"] = str(manifest["lang_code"])
+        if manifest.get("native_name"):
+            entry["native_name"] = str(manifest["native_name"])
+    else:
+        entry = existing
+        # Keep display metadata fresh only when no verified version exists yet
+        if not any(v.get("verified") for v in entry["versions"]):
+            entry["name"] = manifest["name"]
+            entry["description"] = str(manifest.get("description") or entry.get("description") or "")
+            entry["author"] = str(manifest.get("author") or entry.get("author") or issue_author)
+        other_versions = [v for v in entry["versions"] if v.get("version") != new_version]
+        other_versions.append(version_record)
+        entry["versions"] = other_versions
+
+    sync_extension_summary(entry)
 
     items = [x for x in cat.get("extensions", []) if x.get("id") != ext_id]
     items.append(entry)
@@ -416,14 +547,17 @@ def process_submission(
     cat["extensions"] = items
     _write_catalog(catalog_path, cat)
 
+    primary_verified_version = entry["version"] if entry["verified"] else ""
     res = {
         "published": True,
         "action": "published_unverified",
+        "is_update": is_update,
         "id": ext_id,
-        "name": manifest["name"],
-        "version": manifest["version"],
+        "name": entry["name"],
+        "version": new_version,
+        "primary_verified_version": primary_verified_version,
         "filename": filename,
-        "size_label": entry["size_label"],
+        "size_label": version_record["size_label"],
         "sha256": report["file_sha256"],
         "disclaimers": merged_disclaimers,
         "issue_number": int(issue_number),
@@ -445,15 +579,26 @@ def post_success_update(repo: str, token: str, result_path: str) -> None:
         "\n".join(f"- {extensions.DISCLAIMER_BY_ID[d]['title']}" for d in discs if d in extensions.DISCLAIMER_BY_ID)
         or "- None declared"
     )
+    primary_v = res.get("primary_verified_version") or ""
+    if res.get("is_update") and primary_v:
+        status_note = (
+            f"Published `v{res['version']}` as a separate **Unverified** version. "
+            f"The main **Download** button continues serving the latest **Verified** version (`v{primary_v}`) "
+            f"until the owner reviews and signs `v{res['version']}`."
+        )
+    else:
+        status_note = (
+            f"Published as **Unverified** (visible when users turn off **Only verified** on [Extensions]({EXTENSIONS_PAGE_URL}))."
+        )
     body = (
         f"### Published as Unverified\n\n"
         f"**{res['name']}** (`{res['id']}` v{res['version']}, {res['size_label']}) passed the automated "
-        f"server-side security scan on GitHub Actions and has been published to the Extensions catalog as **Unverified**.\n\n"
+        f"server-side security scan on GitHub Actions.\n\n"
+        f"{status_note}\n\n"
         f"- **SHA-256:** `{res['sha256']}`\n"
-        f"- **Status:** Unverified (visible when users turn off **Only verified** on [Extensions]({EXTENSIONS_PAGE_URL}))\n\n"
+        f"- **File:** `{res['filename']}`\n\n"
         f"**Disclaimers:**\n{disc_lines}\n\n"
-        "GitHub Pages will finish deploying the updated list in about 1 minute. "
-        "To receive a **Verified** badge, the repository owner must review and sign the package."
+        "GitHub Pages will finish deploying the updated list in about 1 minute."
     )
     _post_comment(repo, issue_num, token, body)
     _add_labels(repo, issue_num, token, [LABEL_PUBLISHED])

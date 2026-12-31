@@ -91,7 +91,7 @@ def test_auto_publish_valid_unverified_and_owner_update(tmp_path):
     )
     assert out["published"] is True
     assert out["action"] == "published_unverified"
-    assert (pkgs / "board-community-oak.hcaext").read_bytes() == zip_bytes
+    assert (pkgs / "board-community-oak_v1.0.0.hcaext").read_bytes() == zip_bytes
 
     data = json.loads(cat.read_text(encoding="utf-8"))
     assert data["count"] == 1
@@ -102,9 +102,10 @@ def test_auto_publish_valid_unverified_and_owner_update(tmp_path):
     assert "third_party_assets" in entry["disclaimers"]
     assert entry["credits"] == "WoodArt"
     assert entry["license"] == "CC BY 4.0"
+    assert len(entry["versions"]) == 1
 
-    # Original author alice can update her own unverified extension
-    zip_v2 = _make_zip({"manifest.json": json.dumps(_manifest(version="1.1.0"))})
+    # Original author alice can publish v1.1.0 as a separate version
+    zip_v2 = _make_zip({"manifest.json": json.dumps(_manifest(version="1.1.0", changelog="Refined oak tones."))})
     out2 = pub.process_submission(
         repo="Flopper1-1/chess-analyzer",
         token="",
@@ -120,7 +121,62 @@ def test_auto_publish_valid_unverified_and_owner_update(tmp_path):
         post_comments=False,
     )
     assert out2["published"] is True
-    assert json.loads(cat.read_text(encoding="utf-8"))["extensions"][0]["version"] == "1.1.0"
+    assert out2["is_update"] is True
+    data2 = json.loads(cat.read_text(encoding="utf-8"))["extensions"][0]
+    assert len(data2["versions"]) == 2
+    assert data2["versions"][0]["version"] == "1.1.0"
+    assert data2["versions"][0]["changelog"] == "Refined oak tones."
+    assert data2["version"] == "1.1.0"
+
+    # Simulate owner verifying v1.0.0, then alice publishing unverified v1.2.0:
+    # Main Download MUST stay pinned to latest Verified (v1.0.0)!
+    full_cat = json.loads(cat.read_text(encoding="utf-8"))
+    for v in full_cat["extensions"][0]["versions"]:
+        if v["version"] == "1.0.0":
+            v["verified"] = True
+    pub.sync_extension_summary(full_cat["extensions"][0])
+    cat.write_text(json.dumps(full_cat, indent=2), encoding="utf-8")
+
+    zip_v3 = _make_zip({"manifest.json": json.dumps(_manifest(version="1.2.0"))})
+    out3 = pub.process_submission(
+        repo="Flopper1-1/chess-analyzer",
+        token="",
+        event_name="issues",
+        issue_number=88,
+        issue_author="alice",
+        issue_title="Extension Submission: Community Oak Board v1.2.0",
+        issue_body=_issue_body(url),
+        issue_labels=["extension-submission"],
+        catalog_path=cat,
+        packages_dir=pkgs,
+        download_fn=lambda _u, _t: zip_v3,
+        post_comments=False,
+    )
+    assert out3["published"] is True
+    assert out3["primary_verified_version"] == "1.0.0"
+    data3 = json.loads(cat.read_text(encoding="utf-8"))["extensions"][0]
+    assert data3["version"] == "1.0.0"
+    assert data3["verified"] is True
+    assert data3["latest_version"] == "1.2.0"
+    assert data3["has_unverified_update"] is True
+    assert data3["download_url"] == "./extensions/packages/board-community-oak_v1.0.0.hcaext"
+
+    # Re-submitting already-Verified v1.0.0 by non-owner MUST be rejected
+    out_dup = pub.process_submission(
+        repo="Flopper1-1/chess-analyzer",
+        token="",
+        event_name="issues",
+        issue_number=89,
+        issue_author="alice",
+        issue_title="Extension Submission: Community Oak Board v1.0.0",
+        issue_body=_issue_body(url),
+        issue_labels=["extension-submission"],
+        catalog_path=cat,
+        packages_dir=pkgs,
+        download_fn=lambda _u, _t: zip_bytes,
+        post_comments=False,
+    )
+    assert out_dup["published"] is False and "already **Verified**" in out_dup["reason"]
 
     # Different user bob CANNOT overwrite alice's extension ID
     out_hijack = pub.process_submission(
@@ -244,7 +300,7 @@ def test_auto_publish_rejects_malware_ssrf_unconfirmed_and_hijack(tmp_path):
     )
     assert r_other["published"] is False and r_other["action"] == "ignored_other_commenter"
 
-    # Cannot overwrite an already Verified extension
+    # Cannot overwrite an already Verified extension (different creator)
     cat.write_text(json.dumps({
         "app_version": "v1.21.0",
         "count": 1,
@@ -265,4 +321,4 @@ def test_auto_publish_rejects_malware_ssrf_unconfirmed_and_hijack(tmp_path):
         download_fn=lambda _u, _t: ov_zip,
         post_comments=False,
     )
-    assert r_ver["published"] is False and "Verified" in r_ver["reason"]
+    assert r_ver["published"] is False and "another creator" in r_ver["reason"]

@@ -1,4 +1,5 @@
 :root {
+  color-scheme: dark;
   --bg: #0d0f12;
   --panel: #14171c;
   --panel-alt: #1b1f26;
@@ -32,6 +33,17 @@ html, body {
   line-height: 1.5;
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
+}
+
+html, body, * {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+*::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 .hidden {

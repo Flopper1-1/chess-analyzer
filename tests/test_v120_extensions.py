@@ -74,6 +74,14 @@ def test_website_extensions_catalog_and_html_rules():
         assert d["title"] in html
     for r in extensions.BANNED_CONTENT_RULES:
         assert r["title"] in html
+    # Hidden dark scrollbar CSS across entire website
+    for p in (ROOT / "docs" / "index.html", ROOT / "docs" / "web" / "css" / "app.css", EXT_HTML):
+        css_txt = p.read_text(encoding="utf-8")
+        assert "scrollbar-width: none" in css_txt, f"Missing scrollbar-width: none in {p}"
+        assert "::-webkit-scrollbar" in css_txt, f"Missing ::-webkit-scrollbar in {p}"
+        assert "color-scheme: dark" in css_txt, f"Missing color-scheme: dark in {p}"
+    # Mobile card layout and Versions modal present
+    assert "versionsModal" in html and "data-label=\"Category\"" in html
 
 
 def test_builtin_themes_kept_and_external_customization_ext_uninstallable(tmp_path, monkeypatch):
@@ -235,12 +243,15 @@ def test_signed_verified_package_and_tamper_detection(tmp_path):
         extensions.scan_hcaext(str(tampered_path), public_key_hex=pub.hex())
 
 
-def test_localhost_studio_smoke():
+def test_localhost_studio_smoke(tmp_path, monkeypatch):
     studio_dir = ROOT / "tools" / "ext_studio"
     if not (studio_dir / "server.py").is_file():
         pytest.skip("Local owner studio not present")
     sys.path.insert(0, str(studio_dir))
     import server as studio_srv
+
+    monkeypatch.setattr(studio_srv, "CATALOG_PATH", tmp_path / "catalog.json")
+    monkeypatch.setattr(studio_srv, "PACKAGES_DIR", tmp_path / "packages")
 
     srv = studio_srv.create_server("127.0.0.1", 0)
     port = srv.server_address[1]
@@ -250,34 +261,52 @@ def test_localhost_studio_smoke():
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=5) as r:
             assert r.status == 200
             assert b"OWNER EXTENSION STUDIO" in r.read()
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/web/icon.png", timeout=5) as r:
+            assert r.status == 200 and r.read().startswith(b"\x89PNG")
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/state", timeout=5) as r:
             st = json.loads(r.read().decode("utf-8"))
             assert len(st["templates"]) == 5
 
-        payload = json.dumps({
-            "id": "board-studio-smoke",
-            "name": "Studio Smoke Board",
-            "kind": "board",
-            "version": "1.0.0",
-            "target_app_version": "v1.21.0",
-            "author": "Holly",
-            "description": "Smoke test.",
-            "disclaimers": [],
+        def _post(path, obj):
+            req = urllib.request.Request(
+                f"http://127.0.0.1:{port}{path}",
+                data=json.dumps(obj).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=5) as r:
+                return json.loads(r.read().decode("utf-8"))
+
+        # Publish v1.0.0 Verified, then v1.1.0 Unverified -> primary stays v1.0.0 Verified
+        out1 = _post("/api/build", {
+            "id": "board-studio-smoke", "name": "Studio Smoke Board", "kind": "board",
+            "version": "1.0.0", "target_app_version": "v1.21.0", "author": "Holly",
+            "description": "Smoke test.", "disclaimers": [],
             "theme_data": {"light_hex": "#e8e4db", "dark_hex": "#4f5d6b"},
-            "sign_verified": True,
-            "publish_to_catalog": False,
-        }).encode("utf-8")
-        req = urllib.request.Request(
-            f"http://127.0.0.1:{port}/api/build",
-            data=payload,
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        with urllib.request.urlopen(req, timeout=5) as r:
-            out = json.loads(r.read().decode("utf-8"))
-            assert out["ok"] is True
-            assert out["report"]["verified"] is True
-            assert out["published"] is False
+            "sign_verified": True, "publish_to_catalog": True,
+        })
+        assert out1["ok"] is True and out1["report"]["verified"] is True
+
+        out2 = _post("/api/build", {
+            "id": "board-studio-smoke", "name": "Studio Smoke Board", "kind": "board",
+            "version": "1.1.0", "target_app_version": "v1.21.0", "author": "Holly",
+            "description": "Smoke test.", "changelog": "Draft update", "disclaimers": [],
+            "theme_data": {"light_hex": "#e8e4db", "dark_hex": "#334155"},
+            "sign_verified": False, "publish_to_catalog": True,
+        })
+        assert out2["catalog_entry"]["version"] == "1.0.0"
+        assert out2["catalog_entry"]["verified"] is True
+        assert out2["catalog_entry"]["has_unverified_update"] is True
+        assert len(out2["catalog_entry"]["versions"]) == 2
+
+        # Sign v1.1.0 -> becomes latest Verified primary
+        ver = _post("/api/catalog/verify_version", {"id": "board-studio-smoke", "version": "1.1.0"})
+        assert ver["entry"]["version"] == "1.1.0" and ver["entry"]["verified"] is True
+        assert ver["entry"]["has_unverified_update"] is False
+
+        # Remove v1.1.0 -> reverts primary cleanly to v1.0.0 Verified
+        rem = _post("/api/catalog/remove_version", {"id": "board-studio-smoke", "version": "1.1.0"})
+        assert rem["catalog"]["extensions"][0]["version"] == "1.0.0"
     finally:
         srv.shutdown()
         srv.server_close()
