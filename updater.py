@@ -19,18 +19,17 @@ try:
 except Exception:
     certifi = None
 
-APP_VERSION = "v1.20.1"
+APP_VERSION = "v1.21.0"
 GITHUB_REPO = "Flopper1-1/chess-analyzer"
 RELEASES_LATEST_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 RELEASES_LIST_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases"
 RELEASES_PAGE_URL = f"https://github.com/{GITHUB_REPO}/releases/latest"
 
 CURRENT_CHANGELOG = (
-    "Holly's Chess Analyzer v1.20.1\n\n"
-    "• Fixed Library Crash: Resolved AttributeError ('MoveResult' object has no attribute 'cp_before') when opening saved games from the Library.\n"
-    "• All 16 Languages & Themes Built In: Restored all 16 core languages and built-in customization packs (boards, UI themes, piece sets, annotation packs, sounds, and app icons) directly into the base app while keeping .hcaext support for future community add-ons.\n"
-    "• Eval Delta Built In: Moved the Eval Delta (Δ) indicator directly into the base app with a toggle in Settings → Analysis (enabled by default).\n"
-    "• Cleaned Up Extensions Page: Removed bundled language/theme downloads, Zen Fullscreen Focus, and Clean Study PGN Export from the website."
+    "Holly's Chess Analyzer v1.21.0\n\n"
+    "• Removed Eval Delta (Δ): Removed the eval delta indicator and setting from the app, web text, and docs.\n"
+    "• .hcaext Security Scanning & Verified Signatures: Added strict declarative-only malware checks (extension allowlist, magic-byte validation, active SVG blocking, zip-bomb/path/symlink checks, and anti-obfuscation scanning) plus Ed25519 Verified signature verification and forged-badge blocking.\n"
+    "• Extensions Publish Flow & Tutorial: Upgraded the Extensions page with Publish .hcaext, required creator disclaimers, banned-content rules, a Verified badge & Only verified toggle (with a red warning when off), and a full tutorial for creating .hcaext packages."
 )
 
 

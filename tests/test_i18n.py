@@ -22,7 +22,7 @@ def _write_community_lang_pack(dest: pathlib.Path, code: str, name: str, native:
         "lang_code": code,
         "native_name": native,
         "version": "1.0.0",
-        "target_app_version": "v1.20.1",
+        "target_app_version": "v1.21.0",
         "author": "Community",
         "description": f"Community translation pack for {name}.",
         "entry": "translations.json",
@@ -105,7 +105,7 @@ def test_settings_dialog_and_live_retranslation(tmp_path, monkeypatch):
         assert i18n.tr("settings.tab_lang_ext") in tab_titles
         assert dlg.language.count() == 16
         assert dlg.language.currentData() == "en"
-        assert dlg.show_eval_delta.isChecked() is True
+        assert not hasattr(dlg, "show_eval_delta")
         idx_fr = dlg.language.findData("fr")
         assert idx_fr >= 0
         dlg.language.setCurrentIndex(idx_fr)

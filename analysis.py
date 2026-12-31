@@ -229,7 +229,6 @@ class Settings:
     rating_system: str = "chesscom"     # chesscom | lichess | fide | uscf
     auto_detect_rating_system: bool = True
     eval_formula: str = "improved"      # improved | win_prob
-    show_eval_delta: bool = True
     annotation_system: str = "modern"   # modern | legacy
     language: str = "en"
     auto_update: bool = True            # check GitHub newest stable release on startup

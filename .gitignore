@@ -10,4 +10,6 @@ node_modules/
 out/
 shot*.png
 tests/shot*.png
+tools/ext_studio/
+*signing_key*.json
 

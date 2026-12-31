@@ -1900,6 +1900,47 @@ def _shift_held() -> bool:
     return bool(QApplication.keyboardModifiers() & Qt.ShiftModifier)
 
 
+def _confirm_hcaext_install(parent, file_path: str) -> bool:
+    """Scan a .hcaext package before installing; confirm unverified or disclaimed packs."""
+    try:
+        report = extensions.scan_hcaext(file_path)
+    except Exception as exc:
+        QMessageBox.warning(
+            parent,
+            i18n.tr("ext.install_err_title"),
+            i18n.tr("ext.install_err_msg", err=exc),
+        )
+        return False
+
+    verified = bool(report.get("verified"))
+    disclaimers = report.get("disclaimers") or []
+    if verified and not disclaimers:
+        return True
+
+    status_txt = i18n.tr("ext.verified_badge") if verified else i18n.tr("ext.unverified_badge")
+    warn_txt = "" if verified else f"{i18n.tr('ext.unverified_warning')}\n\n"
+    disc_lines = extensions.format_disclaimers_text(
+        disclaimers, report.get("credits") or "", report.get("license") or ""
+    )
+    disc_block = f"{i18n.tr('ext.disclaimers_heading')}\n{disc_lines}" if disc_lines else ""
+    msg = i18n.tr(
+        "ext.unverified_confirm_msg",
+        name=report["manifest"]["name"],
+        version=report["manifest"]["version"],
+        status=status_txt,
+        warning=warn_txt,
+        disclaimers=disc_block,
+    )
+    icon = QMessageBox.Question if verified else QMessageBox.Warning
+    box = QMessageBox(parent)
+    box.setIcon(icon)
+    box.setWindowTitle(i18n.tr("ext.unverified_confirm_title"))
+    box.setText(msg)
+    box.setStandardButtons(QMessageBox.Yes | QMessageBox.No)
+    box.setDefaultButton(QMessageBox.No if not verified else QMessageBox.Yes)
+    return box.exec() == QMessageBox.Yes
+
+
 def _make_nav_icon(kind: str, fg_hex: str = "#e6e6e6", size: int = 18) -> QIcon:
     """Render crisp antialiased vector icons for the bottom board navigation buttons."""
     pm = QPixmap(size, size)
@@ -2556,6 +2597,8 @@ class ProfileDialog(QDialog):
             self, i18n.tr("ext.select_file_title"), "", i18n.tr("ext.file_filter")
         )
         if not p:
+            return
+        if not _confirm_hcaext_install(self, p):
             return
         try:
             info = extensions.install_hcaext(p)
@@ -4220,8 +4263,6 @@ class SettingsDialog(QDialog):
         self.auto_detect_rating = QCheckBox(i18n.tr("settings.auto_detect_rating"))
         self.auto_detect_rating.setChecked(bool(getattr(s, "auto_detect_rating_system", True)))
         self.auto_detect_rating.setToolTip(i18n.tr("settings.auto_detect_rating_tip"))
-        self.show_eval_delta = QCheckBox(i18n.tr("settings.show_eval_delta"))
-        self.show_eval_delta.setChecked(bool(getattr(s, "show_eval_delta", True)))
         self.preset = QComboBox()
         preset_labels = {
             "custom": i18n.tr("settings.preset_custom"),
@@ -4251,7 +4292,6 @@ class SettingsDialog(QDialog):
         f.addRow("", self.rating_adjusted)
         f.addRow(i18n.tr("settings.rating_system"), self.rating_system)
         f.addRow("", self.auto_detect_rating)
-        f.addRow("", self.show_eval_delta)
         f.addRow(i18n.tr("settings.preset"), self.preset)
         f.addRow(i18n.tr("settings.depth"), srow)
         f.addRow(i18n.tr("settings.threads"), self.threads)
@@ -4583,9 +4623,16 @@ class SettingsDialog(QDialog):
         self._le_exts = exts
         self.ext_table.setRowCount(len(exts))
         for r_i, ex in enumerate(exts):
-            it_name = QTableWidgetItem(ex.get("name") or ex.get("id"))
+            badge_txt = i18n.tr("ext.verified_badge") if ex.get("verified") else i18n.tr("ext.unverified_badge")
+            it_name = QTableWidgetItem(f"{ex.get('name') or ex.get('id')}  [{badge_txt}]")
             it_name.setData(Qt.UserRole, ex.get("id"))
-            it_name.setToolTip(ex.get("description") or "")
+            tip_parts = [ex.get("description") or ""]
+            disc_txt = extensions.format_disclaimers_text(
+                ex.get("disclaimers") or [], ex.get("credits") or "", ex.get("license") or ""
+            )
+            if disc_txt:
+                tip_parts.append(f"{i18n.tr('ext.disclaimers_heading')}\n{disc_txt}")
+            it_name.setToolTip("\n\n".join(p for p in tip_parts if p))
             self.ext_table.setItem(r_i, 0, it_name)
             self.ext_table.setItem(r_i, 1, QTableWidgetItem(ex.get("version") or "1.0.0"))
             self.ext_table.setItem(r_i, 2, QTableWidgetItem(ex.get("target_app_version") or APP_VERSION))
@@ -4640,6 +4687,8 @@ class SettingsDialog(QDialog):
             self, i18n.tr("ext.select_file_title"), "", i18n.tr("ext.file_filter")
         )
         if not p:
+            return
+        if not _confirm_hcaext_install(self, p):
             return
         try:
             info = extensions.install_hcaext(p)
@@ -4829,7 +4878,6 @@ class SettingsDialog(QDialog):
             rating_system=self.rating_system.currentData() or "chesscom",
             auto_detect_rating_system=self.auto_detect_rating.isChecked(),
             eval_formula=self.eval_formula.currentData(),
-            show_eval_delta=self.show_eval_delta.isChecked(),
             annotation_system=self.annotation_system.currentData(),
             language=self.language.currentData() or "en",
             auto_update=self.auto_update.isChecked(),
@@ -5947,7 +5995,6 @@ class MainWindow(QMainWindow):
             rating_system=str(qs.value("rating_system", "chesscom") or "chesscom"),
             auto_detect_rating_system=qs.value("auto_detect_rating_system", True, type=bool),
             eval_formula=qs.value("eval_formula", "improved"),
-            show_eval_delta=qs.value("show_eval_delta", True, type=bool),
             annotation_system=qs.value("annotation_system", "modern"),
             language=qs.value("language", "en"),
             auto_update=qs.value("auto_update", True, type=bool),
@@ -6525,6 +6572,8 @@ class MainWindow(QMainWindow):
         for u in e.mimeData().urls():
             path = u.toLocalFile()
             if path and path.lower().endswith(".hcaext"):
+                if not _confirm_hcaext_install(self, path):
+                    break
                 try:
                     info = extensions.install_hcaext(path)
                     msg_key = "ext.installed_cust_msg" if info.get("kind") in extensions.CUSTOMIZATION_KINDS else "ext.installed_ok_msg"
@@ -7454,18 +7503,7 @@ class MainWindow(QMainWindow):
                 tip += " – " + i18n.tr("tip.best_was", best=r.best_san)
             it.setToolTip(tip)
         self.table.setItem(row, 2, it)
-        eval_cell = r.eval_after_text if r else ""
-        if (
-            r
-            and getattr(self.settings, "show_eval_delta", True)
-            and r.eval_before is not None
-            and r.eval_after is not None
-            and abs(r.eval_before) < 9000
-            and abs(r.eval_after) < 9000
-        ):
-            delta = (r.eval_after - r.eval_before) / 100.0
-            eval_cell = f"{eval_cell} (Δ{delta:+.2f})"
-        self.table.setItem(row, 3, QTableWidgetItem(eval_cell))
+        self.table.setItem(row, 3, QTableWidgetItem(r.eval_after_text if r else ""))
         plies = self.clock_data.get("plies", [])
         mt = (r.move_time_text if r and r.move_time_text else "") or (
             plies[k]["move_time_text"] if k < len(plies) else "")
@@ -10116,7 +10154,6 @@ class MainWindow(QMainWindow):
             self.qs.setValue("rating_adjusted_annotations", s.rating_adjusted_annotations)
             self.qs.setValue("rating_system", s.rating_system)
             self.qs.setValue("auto_detect_rating_system", s.auto_detect_rating_system)
-            self.qs.setValue("show_eval_delta", s.show_eval_delta)
             self.evalbar.formula = s.eval_formula
             self.graph.formula = s.eval_formula
 

@@ -6,7 +6,7 @@
 
   **Free, open-source offline chess game review & PGN analyzer for Windows & Linux powered by Stockfish 19 — featuring Brilliant (`!!`), Great (`!`), and Tricky (`!?`) move classifications, natural-language move explanations, accuracy & rating estimates, a saved games library, F11 fullscreen, and downloadable `.hcaext` Languages & Extensions.**
 
-  ![Version](https://img.shields.io/badge/Version-v1.20.1-7a66f4?style=for-the-badge)
+  ![Version](https://img.shields.io/badge/Version-v1.21.0-7a66f4?style=for-the-badge)
   ![Downloads](https://img.shields.io/github/downloads/Flopper1-1/chess-analyzer/total?style=for-the-badge&color=26c2a3)
   ![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20Web-0078D6?style=for-the-badge)
   ![Engine](https://img.shields.io/badge/Stockfish-19%20Universal-d32f2f?style=for-the-badge)
@@ -57,7 +57,7 @@
     </td>
     <td width="50%">
       <h3>🧩 16 Built-In Languages, Themes &amp; Extensions</h3>
-      Includes all <b>16 core languages</b>, themes, piece sets, annotation packs, sounds, app icons, F11 fullscreen, and Eval Delta (Δ) built in—plus <code>.hcaext</code> extension support for extra community add-ons via the <a href="https://flopper1-1.github.io/chess-analyzer/extensions.html">Extensions page</a>.
+      Includes all <b>16 core languages</b>, themes, piece sets, annotation packs, sounds, app icons, and F11 fullscreen built in—plus <code>.hcaext</code> extension support for extra community add-ons via the <a href="https://flopper1-1.github.io/chess-analyzer/extensions.html">Extensions page</a>.
     </td>
   </tr>
 </table>

@@ -4,11 +4,11 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Extensions — Holly's Chess Analyzer</title>
-  <meta name="description" content="Download language packs, themes, piece sets, annotation packs, sounds, icons, and optional add-ons (.hcaext) for Holly's Chess Analyzer." />
+  <meta name="description" content="Browse, verify, publish, and learn how to build safe .hcaext extensions for Holly's Chess Analyzer." />
   <link rel="icon" type="image/png" href="./web/icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
   <style>
     :root {
       --bg: #0d0f12;
@@ -17,13 +17,24 @@
       --line: rgba(242, 239, 233, 0.11);
       --line-strong: rgba(242, 239, 233, 0.24);
       --ink: #f2efe9;
-      --ink-muted: #9c988f;
+      --ink-muted: #a39f96;
       --felt: #5c8d5e;
+      --verified-bg: rgba(92, 141, 94, 0.18);
+      --verified-line: rgba(114, 178, 117, 0.55);
+      --verified-ink: #b9e4bc;
+      --danger-bg: rgba(220, 38, 38, 0.14);
+      --danger-line: rgba(239, 68, 68, 0.65);
+      --danger-ink: #fecaca;
+      --danger-strong: #fca5a5;
+      --warn-bg: rgba(217, 119, 6, 0.14);
+      --warn-line: rgba(245, 158, 11, 0.45);
+      --warn-ink: #fde68a;
       --font-sans: "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
     }
 
     * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
     body {
       margin: 0;
       font-family: var(--font-sans);
@@ -34,6 +45,13 @@
     }
     a { color: var(--ink); text-decoration: none; }
     a:hover { text-decoration: underline; text-underline-offset: 4px; }
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.88em;
+      background: var(--surface-subtle);
+      padding: 2px 5px;
+      border-radius: 4px;
+    }
 
     .site-nav {
       border-bottom: 1px solid var(--line);
@@ -64,7 +82,7 @@
     .nav-links {
       display: flex;
       align-items: center;
-      gap: 22px;
+      gap: 20px;
       flex-wrap: wrap;
       font-size: 15px;
     }
@@ -74,27 +92,67 @@
     .container { max-width: 1120px; margin: 0 auto; padding: 0 28px; }
 
     .opening {
-      padding: 52px 0 32px;
+      padding: 48px 0 32px;
       border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 28px;
+      flex-wrap: wrap;
     }
+    .opening-copy { max-width: 64ch; }
     .opening h1 {
       margin: 0 0 12px;
       font-size: clamp(1.75rem, 3.6vw, 2.75rem);
       font-weight: 700;
       letter-spacing: -0.025em;
-      line-height: 1.15;
+      line-height: 1.12;
       overflow-wrap: break-word;
     }
     .opening p {
       margin: 0;
       color: var(--ink-muted);
-      max-width: 68ch;
-      font-size: 1.03rem;
+      font-size: 1.02rem;
+    }
+    .opening-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 40px;
+      padding: 9px 16px;
+      border-radius: 7px;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--line-strong);
+      background: var(--surface-subtle);
+      color: var(--ink);
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .btn:hover { border-color: var(--ink); text-decoration: none; }
+    .btn-primary {
+      background: var(--ink);
+      color: var(--bg);
+      border-color: var(--ink);
+    }
+    .btn-primary:hover { opacity: 0.9; color: var(--bg); }
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
     }
 
     .install-steps {
       display: grid;
-      grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
       gap: 28px;
       padding: 22px 0;
       border-bottom: 1px solid var(--line);
@@ -113,11 +171,11 @@
 
     .toolbar {
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       justify-content: space-between;
       gap: 16px;
       flex-wrap: wrap;
-      padding: 28px 0 16px;
+      padding: 26px 0 14px;
     }
     .filters {
       display: flex;
@@ -129,9 +187,9 @@
       color: var(--ink-muted);
       border: 1px solid var(--line);
       border-radius: 7px;
-      padding: 7px 13px;
+      padding: 7px 12px;
       font-family: var(--font-sans);
-      font-size: 14px;
+      font-size: 13.5px;
       font-weight: 600;
       cursor: pointer;
     }
@@ -142,10 +200,78 @@
       border-color: var(--ink);
     }
 
+    .controls-right {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .verified-toggle-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .toggle-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+      user-select: none;
+    }
+    .toggle-switch {
+      position: relative;
+      display: inline-block;
+      width: 40px;
+      height: 22px;
+      flex-shrink: 0;
+    }
+    .toggle-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+      position: absolute;
+    }
+    .toggle-track {
+      position: absolute;
+      inset: 0;
+      border-radius: 999px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--line-strong);
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .toggle-track::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--ink);
+      transition: transform 0.15s ease;
+    }
+    .toggle-switch input:checked + .toggle-track {
+      background: var(--felt);
+      border-color: var(--verified-line);
+    }
+    .toggle-switch input:checked + .toggle-track::after {
+      transform: translateX(18px);
+    }
+    .toggle-switch input:focus-visible + .toggle-track {
+      outline: 2px solid var(--ink);
+      outline-offset: 2px;
+    }
+    .toggle-hint {
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
     .search-wrap {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
       flex-wrap: wrap;
     }
     .search-input {
@@ -154,7 +280,7 @@
       border: 1px solid var(--line);
       border-radius: 7px;
       padding: 8px 12px;
-      min-width: 240px;
+      min-width: 210px;
       font-family: var(--font-sans);
       font-size: 14px;
     }
@@ -166,22 +292,35 @@
       white-space: nowrap;
     }
 
+    .unverified-banner {
+      display: none;
+      margin: 8px 0 16px;
+      padding: 13px 16px;
+      border-radius: 8px;
+      background: var(--danger-bg);
+      border: 1px solid var(--danger-line);
+      color: var(--danger-ink);
+      font-size: 0.94rem;
+    }
+    .unverified-banner.visible { display: block; }
+    .unverified-banner strong { color: var(--danger-strong); }
+
     .table-wrap {
       overflow-x: auto;
       border-top: 1px solid var(--line-strong);
       border-bottom: 1px solid var(--line);
-      margin-bottom: 48px;
+      margin-bottom: 52px;
     }
     table {
       width: 100%;
       border-collapse: collapse;
-      min-width: 720px;
+      min-width: 740px;
     }
     th, td {
       padding: 15px 14px;
       text-align: left;
       border-bottom: 1px solid var(--line);
-      vertical-align: middle;
+      vertical-align: top;
     }
     th {
       font-size: 13px;
@@ -192,9 +331,60 @@
     tr:last-child td { border-bottom: none; }
     tbody tr:hover { background: var(--surface); }
 
+    .ext-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
     .ext-name { font-weight: 600; font-size: 0.98rem; color: var(--ink); }
-    .ext-desc { font-size: 0.88rem; color: var(--ink-muted); margin-top: 2px; max-width: 44ch; }
-    .ext-where { font-size: 0.82rem; color: var(--ink-muted); margin-top: 3px; }
+    .ext-desc { font-size: 0.88rem; color: var(--ink-muted); margin-top: 4px; max-width: 46ch; }
+    .ext-where { font-size: 0.8rem; color: var(--ink-muted); margin-top: 4px; }
+
+    .trust-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1.5;
+      white-space: nowrap;
+    }
+    .status-pill.verified {
+      background: var(--verified-bg);
+      border: 1px solid var(--verified-line);
+      color: var(--verified-ink);
+    }
+    .status-pill.unverified {
+      background: var(--danger-bg);
+      border: 1px solid var(--danger-line);
+      color: var(--danger-ink);
+    }
+    .disclaimer-list {
+      margin: 2px 0 0;
+      padding: 0 0 0 16px;
+      list-style: disc;
+      color: var(--warn-ink);
+      font-size: 12.5px;
+      max-width: 46ch;
+    }
+    .disclaimer-list li {
+      margin: 2px 0;
+      line-height: 1.4;
+    }
+    .disclaimer-list .disc-detail {
+      color: var(--ink-muted);
+    }
+
     .mono {
       font-family: var(--font-mono);
       font-size: 0.86rem;
@@ -226,10 +416,269 @@
       color: var(--bg);
       text-decoration: none;
     }
-
     .empty-row {
       padding: 36px 14px;
       text-align: center;
+      color: var(--ink-muted);
+    }
+
+    .section-band {
+      padding: 44px 0;
+      border-top: 1px solid var(--line);
+    }
+    .section-band h2 {
+      margin: 0 0 8px;
+      font-size: clamp(1.35rem, 2.5vw, 1.85rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .section-lead {
+      margin: 0 0 24px;
+      color: var(--ink-muted);
+      max-width: 68ch;
+      font-size: 0.98rem;
+    }
+
+    .tutorial-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 16px;
+    }
+    .tutorial-panel {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 20px;
+    }
+    .tutorial-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+      gap: 20px;
+      margin-top: 14px;
+    }
+    .tutorial-grid > div,
+    .t-step,
+    .rules-col,
+    .opening-copy {
+      min-width: 0;
+    }
+    .code-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink-muted);
+    }
+    .copy-btn {
+      background: var(--surface-subtle);
+      color: var(--ink);
+      border: 1px solid var(--line-strong);
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .copy-btn:hover { border-color: var(--ink); }
+    pre {
+      margin: 0;
+      max-width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 13px 14px;
+      overflow-x: auto;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: var(--ink);
+    }
+
+    .tutorial-steps {
+      margin: 22px 0 0;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+    .t-step h3 {
+      margin: 0 0 6px;
+      font-size: 0.98rem;
+      font-weight: 600;
+    }
+    .t-step p {
+      margin: 0 0 8px;
+      color: var(--ink-muted);
+      font-size: 0.92rem;
+    }
+
+    .rules-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 28px;
+    }
+    .rules-col {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 20px 22px;
+    }
+    .rules-col h3 {
+      margin: 0 0 12px;
+      font-size: 1.05rem;
+      font-weight: 700;
+    }
+    .rules-col ul {
+      margin: 0;
+      padding-left: 18px;
+      color: var(--ink-muted);
+      font-size: 0.92rem;
+    }
+    .rules-col li {
+      margin-bottom: 8px;
+      line-height: 1.45;
+    }
+    .rules-col li strong { color: var(--ink); }
+
+    /* Modal */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 6, 8, 0.78);
+      z-index: 60;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      overflow-y: auto;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-dialog {
+      width: 100%;
+      max-width: 720px;
+      max-height: 92vh;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--line-strong);
+      border-radius: 12px;
+      padding: 24px;
+    }
+    .modal-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+    .modal-head h2 {
+      margin: 0 0 4px;
+      font-size: 1.3rem;
+      font-weight: 700;
+    }
+    .modal-head p {
+      margin: 0;
+      color: var(--ink-muted);
+      font-size: 0.9rem;
+    }
+    .close-btn {
+      background: transparent;
+      border: 1px solid var(--line-strong);
+      color: var(--ink);
+      border-radius: 7px;
+      width: 34px;
+      height: 34px;
+      font-size: 18px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .modal-block {
+      border-top: 1px solid var(--line);
+      padding-top: 16px;
+      margin-top: 16px;
+    }
+    .modal-block h3 {
+      margin: 0 0 8px;
+      font-size: 0.96rem;
+      font-weight: 600;
+    }
+    .file-drop {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 14px;
+      border: 1px dashed var(--line-strong);
+      border-radius: 8px;
+      background: var(--bg);
+    }
+    .scan-list {
+      margin: 10px 0 0;
+      padding: 0;
+      list-style: none;
+      font-size: 0.88rem;
+    }
+    .scan-list li {
+      padding: 4px 0;
+    }
+    .scan-ok { color: var(--verified-ink); }
+    .scan-err { color: var(--danger-strong); }
+    .scan-warn { color: var(--warn-ink); }
+
+    .check-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 6px 0;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    .check-row input { margin-top: 3px; flex-shrink: 0; }
+    .check-row span { color: var(--ink-muted); }
+    .check-row strong { color: var(--ink); }
+
+    .field-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 10px;
+    }
+    .field-group { display: flex; flex-direction: column; gap: 4px; }
+    .field-group label { font-size: 13px; color: var(--ink-muted); font-weight: 600; }
+    .field-group input {
+      background: var(--bg);
+      color: var(--ink);
+      border: 1px solid var(--line-strong);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-family: var(--font-sans);
+      font-size: 14px;
+    }
+    .banned-scroll {
+      max-height: 170px;
+      overflow-y: auto;
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px 14px;
+      margin-bottom: 10px;
+      font-size: 0.85rem;
+      color: var(--ink-muted);
+    }
+    .banned-scroll p { margin: 0 0 6px; }
+    .banned-scroll strong { color: var(--ink); }
+    .modal-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 16px;
+    }
+    .modal-status {
+      margin-top: 8px;
+      font-size: 0.86rem;
       color: var(--ink-muted);
     }
 
@@ -246,9 +695,13 @@
 
     @media (max-width: 820px) {
       .nav-inner, .container { padding-left: 18px; padding-right: 18px; }
-      .install-steps { grid-template-columns: 1fr; gap: 14px; }
+      .install-steps, .tutorial-grid, .tutorial-steps, .rules-grid, .field-grid {
+        grid-template-columns: 1fr;
+        gap: 16px;
+      }
       .search-input { min-width: 0; width: 100%; }
       .search-wrap { width: 100%; }
+      .modal-dialog { padding: 18px; }
     }
   </style>
 </head>
@@ -263,8 +716,9 @@
         <a href="./index.html">Home</a>
         <a href="./app.html">Launch Web App</a>
         <a href="./extensions.html" class="active">Extensions</a>
+        <a href="#tutorial">Tutorial</a>
+        <a href="#rules">Rules</a>
         <a href="https://github.com/Flopper1-1/chess-analyzer/releases">Downloads</a>
-        <a href="https://github.com/Flopper1-1/chess-analyzer">GitHub</a>
         <a href="https://github.com/Flopper1-1/chess-analyzer/issues" target="_blank" rel="noopener">Report a Bug</a>
       </div>
     </div>
@@ -272,12 +726,18 @@
 
   <main class="container">
     <header class="opening">
-      <h1>Extensions</h1>
-      <p>
-        All 16 languages, boards, UI themes, piece sets, annotation packs, sounds, app icons, F11 fullscreen,
-        and the Eval Delta indicator are built into Holly's Chess Analyzer. Extra community <code>.hcaext</code>
-        add-ons and language packs will appear here.
-      </p>
+      <div class="opening-copy">
+        <h1>Extensions</h1>
+        <p>
+          Community <code>.hcaext</code> add-ons are declarative data and media packages scanned against executable
+          code, active SVGs, and forged badges. Verified packages carry an official Ed25519 signature confirming
+          they are safe from malware and rule-breaking content.
+        </p>
+      </div>
+      <div class="opening-actions">
+        <button id="openPublishBtn" class="btn btn-primary" type="button">Publish .hcaext</button>
+        <a class="btn" href="#tutorial">How to make a .hcaext</a>
+      </div>
     </header>
 
     <section class="install-steps" aria-label="How to install extensions">
@@ -304,17 +764,36 @@
           <button class="filter-btn" data-kind="sounds" type="button">Sounds</button>
           <button class="filter-btn" data-kind="app_icon" type="button">App Icons</button>
         </div>
-        <div class="search-wrap">
-          <input id="searchInput" class="search-input" type="search" placeholder="Search extensions..." aria-label="Search extensions" />
-          <span id="countLabel" class="count-label">Loading...</span>
+
+        <div class="controls-right">
+          <div class="verified-toggle-wrap">
+            <label class="toggle-label" for="onlyVerifiedToggle">
+              <span class="toggle-switch">
+                <input id="onlyVerifiedToggle" type="checkbox" checked />
+                <span class="toggle-track" aria-hidden="true"></span>
+              </span>
+              <span>Only verified</span>
+            </label>
+            <span class="toggle-hint">Verified means safe from malware and rule-breaking content</span>
+          </div>
+
+          <div class="search-wrap">
+            <input id="searchInput" class="search-input" type="search" placeholder="Search extensions..." aria-label="Search extensions" />
+            <span id="countLabel" class="count-label">Loading...</span>
+          </div>
         </div>
+      </div>
+
+      <div id="unverifiedWarning" class="unverified-banner" role="alert">
+        <strong>Warning — showing unverified extensions:</strong> Unverified packages have not been checked for malware
+        or rule-breaking content. Only download and install unverified <code>.hcaext</code> files from creators you trust.
       </div>
 
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>Extension</th>
+              <th>Extension &amp; Trust</th>
               <th>Category</th>
               <th>Version</th>
               <th>Made for</th>
@@ -329,6 +808,80 @@
       </div>
     </section>
 
+    <section id="tutorial" class="section-band" aria-label="How to make a .hcaext extension">
+      <h2>How to make a <code>.hcaext</code></h2>
+      <p class="section-lead">
+        A <code>.hcaext</code> file is a standard ZIP archive containing a <code>manifest.json</code> and static assets,
+        renamed from <code>.zip</code> to <code>.hcaext</code>. Choose an extension type below to see the exact folder
+        layout and template manifest accepted by Holly's Chess Analyzer.
+      </p>
+
+      <div class="tutorial-tabs" id="tutorialTabs" role="tablist" aria-label="Extension type templates"></div>
+
+      <div class="tutorial-panel">
+        <div id="tutorialDesc" style="font-size: 0.94rem; color: var(--ink-muted);"></div>
+        <div class="tutorial-grid">
+          <div>
+            <div class="code-head">
+              <span>Folder layout</span>
+            </div>
+            <pre id="tutorialTree"></pre>
+          </div>
+          <div>
+            <div class="code-head">
+              <span>manifest.json</span>
+              <button id="copyManifestBtn" class="copy-btn" type="button">Copy JSON</button>
+            </div>
+            <pre id="tutorialManifest"></pre>
+          </div>
+        </div>
+      </div>
+
+      <div class="tutorial-steps">
+        <div class="t-step">
+          <h3>1. Keep it data-only</h3>
+          <p>Allowed file types: <code>.json</code>, <code>.png</code>, <code>.jpg</code>, <code>.jpeg</code>, <code>.webp</code>, <code>.svg</code> (no scripts or external links), <code>.ico</code>, <code>.wav</code>, <code>.mp3</code>, <code>.ogg</code>, <code>.txt</code>, and <code>.md</code>.</p>
+          <p>Max package size: 25 MB compressed, 50 MB uncompressed, 10 MB per file, 250 files. Executables, scripts, nested archives, and symlinks are blocked automatically.</p>
+        </div>
+        <div class="t-step">
+          <h3>2. Zip the folder contents (not the parent folder)</h3>
+          <p>Ensure <code>manifest.json</code> sits directly at the top level inside the archive.</p>
+          <pre id="zipCmdBlock"># Windows (PowerShell)
+Compress-Archive -Path .\my-pack\* -DestinationPath .\my-pack.zip -Force
+Move-Item .\my-pack.zip .\my-pack.hcaext -Force
+
+# macOS / Linux
+cd my-pack && zip -r ../my-pack.hcaext . && cd ..</pre>
+        </div>
+        <div class="t-step">
+          <h3>3. Test locally in the app</h3>
+          <p>Drag your <code>.hcaext</code> onto the Holly's Chess Analyzer window or open Settings → Languages &amp; Extensions → Install. The built-in scanner checks file headers, SVGs, manifest fields, and any declared disclaimers.</p>
+        </div>
+        <div class="t-step">
+          <h3>4. Declare disclosures &amp; publish</h3>
+          <p>Click <strong>Publish .hcaext</strong> at the top of this page to run the browser security scan, toggle every disclaimer that applies, confirm the banned-content rules, and submit your package on GitHub.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="rules" class="section-band" aria-label="Disclaimers and banned content rules">
+      <h2>Disclaimers &amp; banned content</h2>
+      <p class="section-lead">
+        Anything published to the catalog must accurately declare the disclaimers below. Verified packages are signed
+        only after passing both automated malware checks and rule review.
+      </p>
+      <div class="rules-grid">
+        <div class="rules-col">
+          <h3>Required creator disclaimers</h3>
+          <ul id="rulesDisclaimersList"></ul>
+        </div>
+        <div class="rules-col">
+          <h3>Banned content (not allowed)</h3>
+          <ul id="rulesBannedList"></ul>
+        </div>
+      </div>
+    </section>
+
     <footer>
       <div>Holly's Chess Analyzer · Licensed under GPLv3</div>
       <div>
@@ -338,6 +891,60 @@
       </div>
     </footer>
   </main>
+
+  <!-- Publish .hcaext Modal -->
+  <div id="publishModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="publishTitle">
+    <div class="modal-dialog">
+      <div class="modal-head">
+        <div>
+          <h2 id="publishTitle">Publish .hcaext</h2>
+          <p>Validate your package locally, toggle required disclaimers, and open a GitHub submission.</p>
+        </div>
+        <button id="closePublishBtn" class="close-btn" type="button" aria-label="Close modal">×</button>
+      </div>
+
+      <div>
+        <h3 style="margin: 0 0 8px; font-size: 0.96rem;">1. Upload &amp; scan your .hcaext</h3>
+        <div class="file-drop">
+          <input id="publishFileInput" type="file" accept=".hcaext,.zip" aria-label="Select .hcaext package" />
+          <div id="scanSummary" style="font-size: 0.88rem; color: var(--ink-muted);">
+            Select a <code>.hcaext</code> file to run client-side security and manifest checks.
+          </div>
+        </div>
+        <ul id="scanResults" class="scan-list"></ul>
+      </div>
+
+      <div class="modal-block">
+        <h3>2. Creator disclaimers (toggle all that apply)</h3>
+        <div id="publishDisclaimersWrap"></div>
+        <div id="thirdPartyFields" class="field-grid" style="display: none;">
+          <div class="field-group">
+            <label for="publishCredits">Third-party credit (required)</label>
+            <input id="publishCredits" type="text" placeholder="Artist / author name and source" />
+          </div>
+          <div class="field-group">
+            <label for="publishLicense">License (required)</label>
+            <input id="publishLicense" type="text" placeholder="e.g. CC BY 4.0, MIT, GPLv3" />
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-block">
+        <h3>3. Banned content confirmation</h3>
+        <div id="bannedConfirmBox" class="banned-scroll"></div>
+        <label class="check-row" for="confirmRulesCheckbox">
+          <input id="confirmRulesCheckbox" type="checkbox" />
+          <span><strong>I confirm this extension contains none of the banned content above</strong> and all applicable disclaimers are toggled on.</span>
+        </label>
+      </div>
+
+      <div class="modal-actions">
+        <button id="submitIssueBtn" class="btn btn-primary" type="button" disabled>Open GitHub Submission</button>
+        <button id="copyCatalogEntryBtn" class="btn" type="button" disabled>Copy Catalog Entry JSON</button>
+      </div>
+      <div id="publishStatus" class="modal-status"></div>
+    </div>
+  </div>
 
   <script>
     const KIND_LABELS = {
@@ -362,12 +969,177 @@
       app_icon: 'Appears in Profile & Customizations → App Icon',
     };
 
+    const CREATOR_DISCLAIMERS = [
+      { id: 'collects_data', title: 'Collects or sends your data', description: 'games, usernames, settings or usage stats leave your device.' },
+      { id: 'requires_account', title: 'Requires an account or login', description: 'including API keys or a chess site sign-in.' },
+      { id: 'modifies_games', title: 'Changes or exports your games', description: 'edits PGNs, removes tags or writes files.' },
+      { id: 'paid_or_ads', title: 'Contains paid features or ads', description: 'invasive donation prompts or locked content.' },
+      { id: 'third_party_assets', title: 'Uses third-party assets', description: 'piece sets, sounds or fonts made by someone else, with credit and license listed.' },
+      { id: 'flashing_or_loud', title: 'Has flashing or loud content', description: 'animated themes or sudden sounds.' },
+      { id: 'mature_content', title: 'Contains mature content', description: 'language or imagery not suited to kids.' },
+    ];
+    const DISCLAIMER_MAP = Object.fromEntries(CREATOR_DISCLAIMERS.map((d) => [d.id, d]));
+
+    const BANNED_CONTENT_RULES = [
+      { id: 'malware', title: 'Malware or executable code', description: 'programs, scripts, installers or anything disguised as a data file.' },
+      { id: 'cheating', title: 'Cheating tools', description: 'live move suggestions, engine help during ongoing games or ways to evade fair-play detection.' },
+      { id: 'data_theft', title: 'Data theft', description: 'collecting passwords, tokens or personal files, or tracking people without their consent.' },
+      { id: 'hidden_behaviour', title: 'Hidden behaviour', description: 'undisclosed server connections, ads, crypto mining or obfuscated content.' },
+      { id: 'impersonation', title: 'Impersonation', description: 'posing as official packs, other creators or chess sites, or faking a Verified badge.' },
+      { id: 'stolen_content', title: 'Stolen content', description: "assets you don't have the rights or license to share." },
+      { id: 'hate_harassment', title: 'Hate or harassment', description: 'slurs, hateful symbols or content targeting a person or group.' },
+      { id: 'sexual_gore', title: 'Sexual content or graphic gore', description: 'including in themes, icons, piece sets and sounds.' },
+      { id: 'personal_info', title: 'Personal information', description: "anyone's private details shared without permission." },
+      { id: 'scams', title: 'Scams', description: 'phishing links, fake giveaways or deceptive payment requests.' },
+      { id: 'damaging_app', title: 'Damaging the app', description: 'overwriting files, breaking other extensions or deliberately causing crashes.' },
+      { id: 'illegal', title: 'Illegal content', description: 'anything unlawful to share.' },
+    ];
+
+    const TUTORIAL_TEMPLATES = {
+      board: {
+        label: 'Board',
+        desc: 'Define custom light/dark square colors and opacity via theme_data.',
+        tree: 'my-board/\n└── manifest.json',
+        manifest: {
+          id: 'board-slate-club',
+          name: 'Slate Club Board',
+          kind: 'board',
+          version: '1.0.0',
+          target_app_version: 'v1.21.0',
+          author: 'Your Name',
+          description: 'Muted slate and parchment board palette.',
+          disclaimers: [],
+          theme_data: { light_hex: '#e8e4db', dark_hex: '#55616d', opacity: 100 },
+        },
+      },
+      background: {
+        label: 'Background / UI',
+        desc: 'Customize window, panel, button, header, text, and grid colors.',
+        tree: 'my-ui-theme/\n└── manifest.json',
+        manifest: {
+          id: 'bg-charcoal-pine',
+          name: 'Charcoal Pine UI',
+          kind: 'background',
+          version: '1.0.0',
+          target_app_version: 'v1.21.0',
+          author: 'Your Name',
+          description: 'Low-glare charcoal UI with pine accents.',
+          disclaimers: [],
+          theme_data: {
+            window_bg: '#111417',
+            panel_bg: '#171b20',
+            button_bg: '#232a31',
+            button_border: '#35404a',
+            header_bg: '#1e242b',
+            text_fg: '#edeae4',
+            grid_fg: '#29313a',
+          },
+        },
+      },
+      pieces: {
+        label: 'Pieces',
+        desc: 'Include 12 standard chess piece sprites inside a pieces/ folder (wP..wK, bP..bK).',
+        tree: 'my-pieces/\n├── manifest.json\n└── pieces/\n    ├── wP.png, wN.png, wB.png, wR.png, wQ.png, wK.png\n    └── bP.png, bN.png, bB.png, bR.png, bQ.png, bK.png',
+        manifest: {
+          id: 'pieces-minimal-wood',
+          name: 'Minimal Wood Pieces',
+          kind: 'pieces',
+          version: '1.0.0',
+          target_app_version: 'v1.21.0',
+          author: 'Your Name',
+          description: 'High-contrast PNG piece set.',
+          disclaimers: ['third_party_assets'],
+          credits: 'Artist Name (source URL)',
+          license: 'CC BY 4.0',
+        },
+      },
+      annotations: {
+        label: 'Annotations',
+        desc: 'Supply custom move classification icons inside icons/ (PNG or safe SVG without scripts).',
+        tree: 'my-annotations/\n├── manifest.json\n└── icons/\n    ├── brilliant.png\n    ├── great.png\n    ├── tricky.png\n    ├── best.png\n    ├── mistake.png\n    └── blunder.png',
+        manifest: {
+          id: 'anno-crisp-badges',
+          name: 'Crisp Badges Annotations',
+          kind: 'annotations',
+          version: '1.0.0',
+          target_app_version: 'v1.21.0',
+          author: 'Your Name',
+          description: 'Flat high-visibility move classification icons.',
+          disclaimers: [],
+        },
+      },
+      sounds: {
+        label: 'Sounds',
+        desc: 'Place WAV, MP3, or OGG sound clips in sounds/ (move, capture, check, castle, promote, brilliant, blunder).',
+        tree: 'my-sounds/\n├── manifest.json\n└── sounds/\n    ├── move.wav\n    ├── capture.wav\n    ├── check.wav\n    └── promote.wav',
+        manifest: {
+          id: 'sounds-soft-wood',
+          name: 'Soft Wood Sounds',
+          kind: 'sounds',
+          version: '1.0.0',
+          target_app_version: 'v1.21.0',
+          author: 'Your Name',
+          description: 'Quiet wooden piece placement audio pack.',
+          disclaimers: ['flashing_or_loud'],
+        },
+      },
+      app_icon: {
+        label: 'App Icon',
+        desc: 'Include a single PNG or ICO app icon file alongside manifest.json.',
+        tree: 'my-icon/\n├── manifest.json\n└── icon.png',
+        manifest: {
+          id: 'icon-monochrome',
+          name: 'Monochrome App Icon',
+          kind: 'app_icon',
+          version: '1.0.0',
+          target_app_version: 'v1.21.0',
+          author: 'Your Name',
+          description: 'Clean black-and-white knight application icon.',
+          disclaimers: [],
+        },
+      },
+      language: {
+        label: 'Language',
+        desc: 'Provide a translations.json mapping UI keys to translated strings. Appears in Languages & Extensions.',
+        tree: 'lang-sv/\n├── manifest.json\n└── translations.json',
+        manifest: {
+          id: 'lang-sv',
+          name: 'Svenska (Swedish)',
+          kind: 'language',
+          lang_code: 'sv',
+          native_name: 'Svenska',
+          version: '1.0.0',
+          target_app_version: 'v1.21.0',
+          author: 'Your Name',
+          description: 'Swedish UI translation pack.',
+          entry: 'translations.json',
+          disclaimers: [],
+        },
+      },
+    };
+
+    const ALLOWED_EXTS = new Set(['.json', '.png', '.jpg', '.jpeg', '.webp', '.svg', '.ico', '.wav', '.mp3', '.ogg', '.txt', '.md']);
+    const MAX_ARCHIVE_BYTES = 25 * 1024 * 1024;
+    const MAX_UNCOMPRESSED_BYTES = 50 * 1024 * 1024;
+    const MAX_SINGLE_FILE_BYTES = 10 * 1024 * 1024;
+    const MAX_FILES = 250;
+    const ALL_KINDS = new Set(Object.keys(KIND_LABELS));
+    const VALID_DISCLAIMER_IDS = new Set(CREATOR_DISCLAIMERS.map((d) => d.id));
+    const ID_RE = /^[a-z0-9][a-z0-9._-]{1,63}$/;
+    const VER_RE = /^\d+\.\d+\.\d+([.-][a-zA-Z0-9]+)?$/;
+    const SVG_BAD_RE = /(<script\b|javascript:|vbscript:|data\s*:\s*text\/html|data\s*:\s*application\/|<foreignobject\b|<iframe\b|<embed\b|<object\b|<applet\b|\bon[a-z]+\s*=|(?:href|xlink:href)\s*=\s*['"]\s*https?:\/\/|url\(\s*['"]?\s*https?:\/\/)/i;
+    const HTML_BAD_RE = /(<script\b|<!doctype\s+html|<html\b)/i;
+    const JSON_BAD_RE = /(<script\b|javascript:|__import__\s*\(|subprocess\.|os\.system\s*\(|\bpowershell\b|cmd\.exe|\beval\s*\(|\bexec\s*\()/i;
+
     let allItems = [];
     let activeKind = 'all';
+    let scannedPkg = null;
 
     const bodyEl = document.getElementById('catalogBody');
     const countEl = document.getElementById('countLabel');
     const searchEl = document.getElementById('searchInput');
+    const onlyVerifiedEl = document.getElementById('onlyVerifiedToggle');
+    const warningEl = document.getElementById('unverifiedWarning');
 
     function escapeHtml(s) {
       return String(s || '')
@@ -377,9 +1149,36 @@
         .replace(/"/g, '&quot;');
     }
 
+    function formatSize(n) {
+      const b = Math.max(0, Number(n) || 0);
+      if (b < 1024) return `${b} B`;
+      if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`;
+      return `${(b / (1024 * 1024)).toFixed(2)} MB`;
+    }
+
+    function renderDisclaimersList(item) {
+      const ids = Array.isArray(item.disclaimers) ? item.disclaimers : [];
+      const rows = ids.map((id) => {
+        const d = DISCLAIMER_MAP[id];
+        if (!d) return '';
+        let extra = '';
+        if (id === 'third_party_assets' && (item.credits || item.license)) {
+          const parts = [item.credits, item.license].filter(Boolean).join(', ');
+          extra = ` <span class="disc-detail">(${escapeHtml(parts)})</span>`;
+        }
+        return `<li title="${escapeHtml(d.description)}">${escapeHtml(d.title)}${extra}</li>`;
+      }).filter(Boolean);
+      if (!rows.length) return '';
+      return `<ul class="disclaimer-list">${rows.join('')}</ul>`;
+    }
+
     function render() {
+      const onlyVerified = onlyVerifiedEl.checked;
+      warningEl.classList.toggle('visible', !onlyVerified);
+
       const q = (searchEl.value || '').trim().toLowerCase();
       const filtered = allItems.filter((item) => {
+        if (onlyVerified && !item.verified) return false;
         if (activeKind !== 'all' && item.kind !== activeKind) return false;
         if (!q) return true;
         const hay = `${item.name} ${item.description} ${KIND_LABELS[item.kind] || item.kind} ${item.id}`.toLowerCase();
@@ -389,28 +1188,44 @@
       countEl.textContent = `Showing ${filtered.length} of ${allItems.length}`;
 
       if (!filtered.length) {
-        bodyEl.innerHTML = allItems.length === 0
-          ? '<tr><td class="empty-row" colspan="6">No downloadable extensions are listed yet. All 16 languages, themes, icons, sounds, F11 fullscreen, and Eval Delta are already built into the base app.</td></tr>'
-          : '<tr><td class="empty-row" colspan="6">No extensions match your filter.</td></tr>';
+        if (allItems.length === 0) {
+          bodyEl.innerHTML = '<tr><td class="empty-row" colspan="6">No downloadable extensions are listed yet.</td></tr>';
+        } else if (onlyVerified && allItems.some((i) => !i.verified)) {
+          bodyEl.innerHTML = '<tr><td class="empty-row" colspan="6">No verified extensions match your current filter. Toggle off "Only verified" to view unverified extensions.</td></tr>';
+        } else {
+          bodyEl.innerHTML = '<tr><td class="empty-row" colspan="6">No extensions match your filter.</td></tr>';
+        }
         return;
       }
 
-      bodyEl.innerHTML = filtered.map((item) => `
-        <tr>
-          <td>
-            <div class="ext-name">${escapeHtml(item.name)}</div>
-            <div class="ext-desc">${escapeHtml(item.description)}</div>
-            <div class="ext-where">${escapeHtml(WHERE_LABELS[item.kind] || '')}</div>
-          </td>
-          <td class="cat-label">${escapeHtml(KIND_LABELS[item.kind] || item.kind)}</td>
-          <td class="mono">${escapeHtml(item.version)}</td>
-          <td class="mono">${escapeHtml(item.target_app_version)}</td>
-          <td class="mono">${escapeHtml(item.size_label)}</td>
-          <td>
-            <a class="dl-btn" href="${escapeHtml(item.download_url)}" download="${escapeHtml(item.filename)}">Download</a>
-          </td>
-        </tr>
-      `).join('');
+      bodyEl.innerHTML = filtered.map((item) => {
+        const badge = item.verified
+          ? '<span class="status-pill verified" title="Verified: safe from malware and rule-breaking content">✓ Verified</span>'
+          : '<span class="status-pill unverified" title="Unverified: not checked for malware or rule-breaking content">Unverified</span>';
+        const discList = renderDisclaimersList(item);
+        return `
+          <tr>
+            <td>
+              <div class="ext-head">
+                <span class="ext-name">${escapeHtml(item.name)}</span>
+              </div>
+              <div class="trust-stack">
+                ${badge}
+                ${discList}
+              </div>
+              <div class="ext-desc">${escapeHtml(item.description)}</div>
+              <div class="ext-where">${escapeHtml(WHERE_LABELS[item.kind] || '')}</div>
+            </td>
+            <td class="cat-label">${escapeHtml(KIND_LABELS[item.kind] || item.kind)}</td>
+            <td class="mono">${escapeHtml(item.version)}</td>
+            <td class="mono">${escapeHtml(item.target_app_version)}</td>
+            <td class="mono">${escapeHtml(item.size_label || formatSize(item.size_bytes))}</td>
+            <td>
+              <a class="dl-btn" href="${escapeHtml(item.download_url)}" download="${escapeHtml(item.filename)}">Download</a>
+            </td>
+          </tr>
+        `;
+      }).join('');
     }
 
     document.querySelectorAll('.filter-btn').forEach((btn) => {
@@ -421,9 +1236,418 @@
         render();
       });
     });
-
     searchEl.addEventListener('input', render);
+    onlyVerifiedEl.addEventListener('change', render);
 
+    // Rules reference
+    document.getElementById('rulesDisclaimersList').innerHTML = CREATOR_DISCLAIMERS
+      .map((d) => `<li><strong>${escapeHtml(d.title)}:</strong> ${escapeHtml(d.description)}</li>`).join('');
+    document.getElementById('rulesBannedList').innerHTML = BANNED_CONTENT_RULES
+      .map((r) => `<li><strong>${escapeHtml(r.title)}:</strong> ${escapeHtml(r.description)}</li>`).join('');
+
+    // Tutorial tabs
+    const tutorialTabsEl = document.getElementById('tutorialTabs');
+    let activeTutKey = 'board';
+    function renderTutorial(key) {
+      activeTutKey = key;
+      const t = TUTORIAL_TEMPLATES[key];
+      document.getElementById('tutorialDesc').textContent = t.desc;
+      document.getElementById('tutorialTree').textContent = t.tree;
+      document.getElementById('tutorialManifest').textContent = JSON.stringify(t.manifest, null, 2);
+      tutorialTabsEl.querySelectorAll('button').forEach((b) => {
+        b.classList.toggle('active', b.dataset.tut === key);
+      });
+    }
+    tutorialTabsEl.innerHTML = Object.entries(TUTORIAL_TEMPLATES)
+      .map(([k, v]) => `<button class="filter-btn" data-tut="${k}" type="button">${escapeHtml(v.label)}</button>`).join('');
+    tutorialTabsEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-tut]');
+      if (btn) renderTutorial(btn.dataset.tut);
+    });
+    renderTutorial('board');
+
+    document.getElementById('copyManifestBtn').addEventListener('click', () => {
+      const txt = document.getElementById('tutorialManifest').textContent;
+      navigator.clipboard.writeText(txt).then(() => {
+        const btn = document.getElementById('copyManifestBtn');
+        btn.textContent = 'Copied';
+        setTimeout(() => { btn.textContent = 'Copy JSON'; }, 1400);
+      }).catch(() => {});
+    });
+
+    // Publish modal setup
+    const publishModal = document.getElementById('publishModal');
+    const openPublishBtn = document.getElementById('openPublishBtn');
+    const closePublishBtn = document.getElementById('closePublishBtn');
+    const publishFileInput = document.getElementById('publishFileInput');
+    const scanSummary = document.getElementById('scanSummary');
+    const scanResults = document.getElementById('scanResults');
+    const thirdPartyFields = document.getElementById('thirdPartyFields');
+    const publishCredits = document.getElementById('publishCredits');
+    const publishLicense = document.getElementById('publishLicense');
+    const confirmRulesCheckbox = document.getElementById('confirmRulesCheckbox');
+    const submitIssueBtn = document.getElementById('submitIssueBtn');
+    const copyCatalogEntryBtn = document.getElementById('copyCatalogEntryBtn');
+    const publishStatus = document.getElementById('publishStatus');
+
+    document.getElementById('publishDisclaimersWrap').innerHTML = CREATOR_DISCLAIMERS.map((d) => `
+      <label class="check-row" for="disc_${d.id}">
+        <input id="disc_${d.id}" data-disc-id="${d.id}" type="checkbox" />
+        <span><strong>${escapeHtml(d.title)}:</strong> ${escapeHtml(d.description)}</span>
+      </label>
+    `).join('');
+
+    document.getElementById('bannedConfirmBox').innerHTML = BANNED_CONTENT_RULES
+      .map((r) => `<p><strong>${escapeHtml(r.title)}:</strong> ${escapeHtml(r.description)}</p>`).join('');
+
+    function getSelectedDisclaimers() {
+      return Array.from(document.querySelectorAll('#publishDisclaimersWrap input[data-disc-id]:checked'))
+        .map((el) => el.dataset.discId);
+    }
+
+    function updatePublishButtons() {
+      const discs = getSelectedDisclaimers();
+      const needsCredit = discs.includes('third_party_assets');
+      thirdPartyFields.style.display = needsCredit ? 'grid' : 'none';
+      const creditOk = !needsCredit || (publishCredits.value.trim() && publishLicense.value.trim());
+      const ready = Boolean(scannedPkg && scannedPkg.ok && confirmRulesCheckbox.checked && creditOk);
+      submitIssueBtn.disabled = !ready;
+      copyCatalogEntryBtn.disabled = !ready;
+    }
+
+    document.getElementById('publishDisclaimersWrap').addEventListener('change', updatePublishButtons);
+    publishCredits.addEventListener('input', updatePublishButtons);
+    publishLicense.addEventListener('input', updatePublishButtons);
+    confirmRulesCheckbox.addEventListener('change', updatePublishButtons);
+
+    openPublishBtn.addEventListener('click', () => {
+      publishModal.classList.add('open');
+      closePublishBtn.focus();
+    });
+    function closePublish() {
+      publishModal.classList.remove('open');
+      openPublishBtn.focus();
+    }
+    closePublishBtn.addEventListener('click', closePublish);
+    publishModal.addEventListener('click', (e) => { if (e.target === publishModal) closePublish(); });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && publishModal.classList.contains('open')) closePublish();
+    });
+
+    function startsWithBytes(bytes, seq) {
+      if (bytes.length < seq.length) return false;
+      for (let i = 0; i < seq.length; i++) if (bytes[i] !== seq[i]) return false;
+      return true;
+    }
+
+    async function sha256Hex(uint8) {
+      const buf = await crypto.subtle.digest('SHA-256', uint8);
+      return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    async function inflateRaw(compressed) {
+      if (typeof DecompressionStream === 'undefined') {
+        throw new Error('Browser does not support DecompressionStream deflate-raw.');
+      }
+      const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      const out = await new Response(stream).arrayBuffer();
+      return new Uint8Array(out);
+    }
+
+    async function parseAndScanZip(arrayBuffer, fileName) {
+      const checks = [];
+      const warnings = [];
+      const u8 = new Uint8Array(arrayBuffer);
+      const dv = new DataView(arrayBuffer);
+
+      if (u8.length === 0) throw new Error('Archive is empty.');
+      if (u8.length > MAX_ARCHIVE_BYTES) throw new Error(`Archive exceeds maximum size (${formatSize(MAX_ARCHIVE_BYTES)}).`);
+
+      // Locate End of Central Directory (EOCD)
+      let eocd = -1;
+      const minPos = Math.max(0, u8.length - 65557);
+      for (let i = u8.length - 22; i >= minPos; i--) {
+        if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+      }
+      if (eocd < 0) throw new Error('Not a valid ZIP / .hcaext archive.');
+
+      const entryCount = dv.getUint16(eocd + 10, true);
+      const cdOffset = dv.getUint32(eocd + 16, true);
+      if (entryCount > MAX_FILES) throw new Error(`Too many files in archive (max ${MAX_FILES}).`);
+
+      const dec = new TextDecoder('utf-8', { fatal: true });
+      const files = new Map();
+      let pos = cdOffset;
+      let totalUncomp = 0;
+
+      for (let idx = 0; idx < entryCount; idx++) {
+        if (pos + 46 > u8.length || dv.getUint32(pos, true) !== 0x02014b50) {
+          throw new Error('Corrupt ZIP central directory.');
+        }
+        const method = dv.getUint16(pos + 10, true);
+        const compSize = dv.getUint32(pos + 20, true);
+        const uncompSize = dv.getUint32(pos + 24, true);
+        const nameLen = dv.getUint16(pos + 28, true);
+        const extraLen = dv.getUint16(pos + 30, true);
+        const commentLen = dv.getUint16(pos + 32, true);
+        const extAttr = dv.getUint32(pos + 38, true);
+        const lfhOffset = dv.getUint32(pos + 42, true);
+        const rawName = dec.decode(u8.subarray(pos + 46, pos + 46 + nameLen));
+        pos += 46 + nameLen + extraLen + commentLen;
+
+        // Symlink check
+        if (((extAttr >>> 16) & 0o170000) === 0o120000) {
+          throw new Error(`Symlink blocked: ${rawName}`);
+        }
+        if (rawName.includes('\0') || rawName.startsWith('/') || rawName.startsWith('\\') || rawName.split(/[\\/]/).includes('..')) {
+          throw new Error(`Unsafe path blocked: ${rawName}`);
+        }
+        const norm = rawName.replace(/\\/g, '/').replace(/^\/+/, '');
+        if (!norm || norm.endsWith('/')) continue;
+        if (files.has(norm)) throw new Error(`Duplicate path in archive: ${norm}`);
+
+        if (uncompSize > MAX_SINGLE_FILE_BYTES) throw new Error(`File exceeds ${formatSize(MAX_SINGLE_FILE_BYTES)} limit: ${norm}`);
+        totalUncomp += uncompSize;
+        if (totalUncomp > MAX_UNCOMPRESSED_BYTES) throw new Error(`Archive exceeds ${formatSize(MAX_UNCOMPRESSED_BYTES)} uncompressed limit.`);
+        if (uncompSize > 10240 && compSize > 0 && uncompSize / compSize > 100) {
+          throw new Error(`Suspicious compression ratio blocked in ${norm}.`);
+        }
+
+        const dot = norm.lastIndexOf('.');
+        const ext = dot >= 0 ? norm.slice(dot).toLowerCase() : '';
+        if (!ALLOWED_EXTS.has(ext)) {
+          throw new Error(`Blocked disallowed file type "${ext || '(none)'}" (${norm}).`);
+        }
+
+        // Read local file header data
+        if (lfhOffset + 30 > u8.length || dv.getUint32(lfhOffset, true) !== 0x04034b50) {
+          throw new Error(`Corrupt local file header: ${norm}`);
+        }
+        const lNameLen = dv.getUint16(lfhOffset + 26, true);
+        const lExtraLen = dv.getUint16(lfhOffset + 28, true);
+        const dataStart = lfhOffset + 30 + lNameLen + lExtraLen;
+        const compBytes = u8.subarray(dataStart, dataStart + compSize);
+        let data;
+        if (method === 0) {
+          data = compBytes;
+        } else if (method === 8) {
+          data = await inflateRaw(compBytes);
+        } else {
+          throw new Error(`Unsupported ZIP compression method (${method}) for ${norm}.`);
+        }
+
+        // Dangerous magic bytes check
+        const badMagics = [
+          [[0x4d, 0x5a], 'Windows executable (MZ)'],
+          [[0x7f, 0x45, 0x4c, 0x46], 'Linux ELF executable'],
+          [[0xfe, 0xed, 0xfa, 0xce], 'Mach-O binary'],
+          [[0xfe, 0xed, 0xfa, 0xcf], 'Mach-O 64-bit binary'],
+          [[0xce, 0xfa, 0xed, 0xfe], 'Mach-O binary'],
+          [[0xcf, 0xfa, 0xed, 0xfe], 'Mach-O 64-bit binary'],
+          [[0xca, 0xfe, 0xba, 0xbe], 'Fat binary / Java class'],
+          [[0x50, 0x4b, 0x03, 0x04], 'Nested ZIP archive'],
+          [[0x52, 0x61, 0x72, 0x21], 'Nested RAR archive'],
+          [[0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c], 'Nested 7-Zip archive'],
+          [[0x1f, 0x8b], 'Nested GZIP archive'],
+          [[0x23, 0x21], 'Executable script shebang'],
+          [[0x00, 0x61, 0x73, 0x6d], 'WebAssembly binary'],
+        ];
+        for (const [sig, label] of badMagics) {
+          if (startsWithBytes(data, sig)) {
+            throw new Error(`Blocked dangerous content (${label}) in ${norm}.`);
+          }
+        }
+
+        // Positive format checks
+        if (ext === '.png' && !startsWithBytes(data, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) {
+          throw new Error(`Invalid PNG header in ${norm}.`);
+        }
+        if ((ext === '.jpg' || ext === '.jpeg') && !startsWithBytes(data, [0xff, 0xd8, 0xff])) {
+          throw new Error(`Invalid JPEG header in ${norm}.`);
+        }
+        if (ext === '.ico' && !startsWithBytes(data, [0x00, 0x00, 0x01, 0x00])) {
+          throw new Error(`Invalid ICO header in ${norm}.`);
+        }
+        if (ext === '.ogg' && !startsWithBytes(data, [0x4f, 0x67, 0x67, 0x53])) {
+          throw new Error(`Invalid OGG header in ${norm}.`);
+        }
+        if (ext === '.json') {
+          if (data.includes(0)) throw new Error(`NUL byte blocked in ${norm}.`);
+          const txt = dec.decode(data);
+          const parsed = JSON.parse(txt);
+          if (norm !== 'signature.json' && JSON_BAD_RE.test(txt)) {
+            throw new Error(`Suspicious script/code payload blocked in ${norm}.`);
+          }
+          files.set(norm, { bytes: data, text: txt, json: parsed });
+          continue;
+        }
+        if (ext === '.txt' || ext === '.md') {
+          const txt = dec.decode(data);
+          if (HTML_BAD_RE.test(txt)) throw new Error(`HTML/script markup blocked in ${norm}.`);
+        }
+        if (ext === '.svg') {
+          const txt = dec.decode(data);
+          if (!txt.toLowerCase().includes('<svg')) throw new Error(`Invalid SVG markup in ${norm}.`);
+          const m = txt.match(SVG_BAD_RE);
+          if (m) throw new Error(`Active or external SVG content blocked ("${m[0]}") in ${norm}.`);
+        }
+        files.set(norm, { bytes: data });
+      }
+
+      if (!files.has('manifest.json')) throw new Error('Missing manifest.json at archive root.');
+      const manifest = files.get('manifest.json').json;
+      if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
+        throw new Error('manifest.json must be a JSON object.');
+      }
+      if (!ID_RE.test(String(manifest.id || ''))) throw new Error('Invalid manifest id (2–64 lowercase letters, numbers, ., _, -).');
+      if (!manifest.name || !manifest.version || !manifest.target_app_version) {
+        throw new Error('manifest.json missing required fields (name, version, target_app_version).');
+      }
+      if (!ALL_KINDS.has(String(manifest.kind || '').toLowerCase())) {
+        throw new Error(`Unsupported kind: ${manifest.kind}`);
+      }
+      if (!VER_RE.test(String(manifest.version))) {
+        throw new Error(`Invalid version: ${manifest.version} (expected 1.0.0).`);
+      }
+      if (manifest.verified === true && !files.has('signature.json')) {
+        throw new Error('Forged Verified badge detected: manifest claims verified=true without signature.json.');
+      }
+      if (Array.isArray(manifest.disclaimers)) {
+        for (const d of manifest.disclaimers) {
+          if (!VALID_DISCLAIMER_IDS.has(d)) throw new Error(`Unknown disclaimer ID: ${d}`);
+        }
+      }
+      if (files.has('signature.json')) {
+        warnings.push('Archive includes signature.json — official Verified status is verified server/maintainer-side before listing.');
+      }
+
+      const fileSha256 = await sha256Hex(u8);
+      checks.push('Archive bounds and zip-bomb checks passed');
+      checks.push(`Allowed file types verified (${files.size} files)`);
+      checks.push('Magic-byte and active-SVG/JSON checks passed');
+      checks.push(`manifest.json valid (${manifest.id} v${manifest.version})`);
+
+      return {
+        ok: true,
+        fileName,
+        sizeBytes: u8.length,
+        sizeLabel: formatSize(u8.length),
+        fileSha256,
+        manifest,
+        checks,
+        warnings,
+      };
+    }
+
+    publishFileInput.addEventListener('change', async () => {
+      scannedPkg = null;
+      scanResults.innerHTML = '';
+      publishStatus.textContent = '';
+      const f = publishFileInput.files && publishFileInput.files[0];
+      if (!f) {
+        scanSummary.textContent = 'Select a .hcaext file to run client-side security and manifest checks.';
+        updatePublishButtons();
+        return;
+      }
+      scanSummary.textContent = `Scanning ${f.name}...`;
+      try {
+        const buf = await f.arrayBuffer();
+        const res = await parseAndScanZip(buf, f.name);
+        scannedPkg = res;
+        scanSummary.innerHTML = `<span class="scan-ok">Passed scan:</span> <strong>${escapeHtml(res.manifest.name)}</strong> (${escapeHtml(res.manifest.id)} v${escapeHtml(res.manifest.version)}, ${escapeHtml(res.sizeLabel)})`;
+        scanResults.innerHTML = res.checks.map((c) => `<li class="scan-ok">✓ ${escapeHtml(c)}</li>`).join('')
+          + res.warnings.map((w) => `<li class="scan-warn">! ${escapeHtml(w)}</li>`).join('');
+
+        // Auto-sync disclaimers declared in manifest
+        const mDiscs = new Set(Array.isArray(res.manifest.disclaimers) ? res.manifest.disclaimers : []);
+        document.querySelectorAll('#publishDisclaimersWrap input[data-disc-id]').forEach((cb) => {
+          cb.checked = mDiscs.has(cb.dataset.discId);
+        });
+        if (res.manifest.credits) publishCredits.value = res.manifest.credits;
+        if (res.manifest.license) publishLicense.value = res.manifest.license;
+      } catch (err) {
+        scannedPkg = null;
+        scanSummary.innerHTML = `<span class="scan-err">Scan failed — submission blocked:</span> ${escapeHtml(err.message)}`;
+        scanResults.innerHTML = `<li class="scan-err">× ${escapeHtml(err.message)}</li>`;
+      }
+      updatePublishButtons();
+    });
+
+    function buildCatalogEntry() {
+      const m = scannedPkg.manifest;
+      const discs = getSelectedDisclaimers();
+      const entry = {
+        id: m.id,
+        name: m.name,
+        kind: String(m.kind).toLowerCase(),
+        version: m.version,
+        target_app_version: m.target_app_version,
+        author: m.author || 'Community',
+        description: m.description || '',
+        filename: `${m.id.replace(/[^a-z0-9._-]/g, '_')}.hcaext`,
+        size_bytes: scannedPkg.sizeBytes,
+        size_label: scannedPkg.sizeLabel,
+        sha256: scannedPkg.fileSha256,
+        download_url: `./extensions/packages/${m.id.replace(/[^a-z0-9._-]/g, '_')}.hcaext`,
+        verified: false,
+        disclaimers: discs,
+      };
+      if (discs.includes('third_party_assets')) {
+        entry.credits = publishCredits.value.trim();
+        entry.license = publishLicense.value.trim();
+      }
+      return entry;
+    }
+
+    submitIssueBtn.addEventListener('click', () => {
+      if (!scannedPkg || !scannedPkg.ok) return;
+      const entry = buildCatalogEntry();
+      const discText = entry.disclaimers.length
+        ? entry.disclaimers.map((id) => `- [x] ${DISCLAIMER_MAP[id].title}: ${DISCLAIMER_MAP[id].description}`).join('\n')
+        : '- None declared';
+      const body = [
+        `### Extension Submission: ${entry.name} (\`${entry.id}\` v${entry.version})`,
+        '',
+        `- **Category:** ${KIND_LABELS[entry.kind] || entry.kind}`,
+        `- **Made for:** ${entry.target_app_version}`,
+        `- **Author:** ${entry.author}`,
+        `- **Size:** ${entry.size_label} (${entry.size_bytes} bytes)`,
+        `- **SHA-256:** \`${entry.sha256}\``,
+        '',
+        '### Description',
+        entry.description || '(none)',
+        '',
+        '### Creator Disclaimers',
+        discText,
+        entry.credits ? `\n**Credit:** ${entry.credits}\n**License:** ${entry.license}` : '',
+        '',
+        '### Banned Content Confirmation',
+        '- [x] Confirmed free of malware, cheating tools, data theft, hidden behaviour, impersonation, stolen content, hate/harassment, sexual/gore content, personal info, scams, damaging behaviour, and illegal content.',
+        '',
+        '### Attach File',
+        `Drag and drop \`${scannedPkg.fileName}\` onto this issue comment before submitting.`,
+        '',
+        '### Catalog Entry JSON',
+        '```json',
+        JSON.stringify(entry, null, 2),
+        '```',
+      ].join('\n');
+      const title = `Extension Submission: ${entry.name} v${entry.version}`;
+      const url = `https://github.com/Flopper1-1/chess-analyzer/issues/new?labels=extension-submission&title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
+      window.open(url, '_blank', 'noopener');
+      publishStatus.textContent = 'Opened GitHub submission form in a new tab. Remember to attach your .hcaext file there.';
+    });
+
+    copyCatalogEntryBtn.addEventListener('click', () => {
+      if (!scannedPkg || !scannedPkg.ok) return;
+      navigator.clipboard.writeText(JSON.stringify(buildCatalogEntry(), null, 2)).then(() => {
+        publishStatus.textContent = 'Copied catalog entry JSON to clipboard.';
+      }).catch(() => {
+        publishStatus.textContent = 'Could not copy automatically — check browser clipboard permissions.';
+      });
+    });
+
+    // Fetch live catalog
     fetch('./extensions/catalog.json', { cache: 'no-store' })
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
