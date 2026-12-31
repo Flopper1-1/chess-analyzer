@@ -58,9 +58,9 @@ def test_website_extensions_catalog_and_html_rules():
     assert CAT_PATH.is_file()
     cat = json.loads(CAT_PATH.read_text(encoding="utf-8"))
     assert cat["app_version"] == "v1.21.0"
-    assert cat["count"] == 0
-    assert cat["extensions"] == []
-    assert list(PKG_DIR.glob("*.hcaext")) == []
+    assert cat["count"] == len(cat["extensions"])
+    for entry in cat["extensions"]:
+        assert {"id", "name", "kind", "version", "verified", "disclaimers"} <= set(entry.keys())
 
     html = EXT_HTML.read_text(encoding="utf-8")
     assert "No downloadable extensions are listed yet." in html

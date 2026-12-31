@@ -27,7 +27,6 @@ import zipfile
 from typing import Dict, List, Optional, Tuple
 
 import ext_crypto
-import themes
 
 EXTENSIONS_WEBSITE_URL = "https://flopper1-1.github.io/chess-analyzer/extensions.html"
 
@@ -229,7 +228,12 @@ def _app_version() -> str:
 
 
 def extensions_root() -> str:
-    d = os.path.join(themes.data_root(), "extensions")
+    try:
+        import themes
+        base = themes.data_root()
+    except Exception:
+        base = os.path.join(os.path.expanduser("~"), ".holly_chess_analyzer")
+    d = os.path.join(base, "extensions")
     os.makedirs(d, exist_ok=True)
     return d
 

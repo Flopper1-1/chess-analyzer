@@ -898,7 +898,7 @@ cd my-pack && zip -r ../my-pack.hcaext . && cd ..</pre>
       <div class="modal-head">
         <div>
           <h2 id="publishTitle">Publish .hcaext</h2>
-          <p>Validate your package locally, toggle required disclaimers, and open a GitHub submission.</p>
+          <p>Validate locally, download as <code>.zip</code> for GitHub Issues, and submit. GitHub Actions scans it on GitHub's servers and publishes safe packages as Unverified automatically.</p>
         </div>
         <button id="closePublishBtn" class="close-btn" type="button" aria-label="Close modal">×</button>
       </div>
@@ -939,10 +939,14 @@ cd my-pack && zip -r ../my-pack.hcaext . && cd ..</pre>
       </div>
 
       <div class="modal-actions">
+        <button id="downloadZipForGhBtn" class="btn" type="button" disabled>Download .zip for GitHub</button>
         <button id="submitIssueBtn" class="btn btn-primary" type="button" disabled>Open GitHub Submission</button>
         <button id="copyCatalogEntryBtn" class="btn" type="button" disabled>Copy Catalog Entry JSON</button>
       </div>
       <div id="publishStatus" class="modal-status"></div>
+      <p style="margin: 8px 0 0; font-size: 0.82rem; color: var(--ink-muted);">
+        GitHub Issues accepts <code>.zip</code> attachments (not <code>.hcaext</code>). Click <strong>Download .zip for GitHub</strong>, then drag that <code>.zip</code> file onto the issue — safe packages publish automatically as <strong>Unverified</strong> in ~1 minute.
+      </p>
     </div>
   </div>
 
@@ -1287,6 +1291,7 @@ cd my-pack && zip -r ../my-pack.hcaext . && cd ..</pre>
     const publishLicense = document.getElementById('publishLicense');
     const confirmRulesCheckbox = document.getElementById('confirmRulesCheckbox');
     const submitIssueBtn = document.getElementById('submitIssueBtn');
+    const downloadZipForGhBtn = document.getElementById('downloadZipForGhBtn');
     const copyCatalogEntryBtn = document.getElementById('copyCatalogEntryBtn');
     const publishStatus = document.getElementById('publishStatus');
 
@@ -1311,6 +1316,7 @@ cd my-pack && zip -r ../my-pack.hcaext . && cd ..</pre>
       thirdPartyFields.style.display = needsCredit ? 'grid' : 'none';
       const creditOk = !needsCredit || (publishCredits.value.trim() && publishLicense.value.trim());
       const ready = Boolean(scannedPkg && scannedPkg.ok && confirmRulesCheckbox.checked && creditOk);
+      downloadZipForGhBtn.disabled = !ready;
       submitIssueBtn.disabled = !ready;
       copyCatalogEntryBtn.disabled = !ready;
     }
@@ -1530,6 +1536,7 @@ cd my-pack && zip -r ../my-pack.hcaext . && cd ..</pre>
       return {
         ok: true,
         fileName,
+        rawBytes: u8,
         sizeBytes: u8.length,
         sizeLabel: formatSize(u8.length),
         fileSha256,
@@ -1605,6 +1612,7 @@ cd my-pack && zip -r ../my-pack.hcaext . && cd ..</pre>
       const discText = entry.disclaimers.length
         ? entry.disclaimers.map((id) => `- [x] ${DISCLAIMER_MAP[id].title}: ${DISCLAIMER_MAP[id].description}`).join('\n')
         : '- None declared';
+      const zipFileName = `${entry.id.replace(/[^a-z0-9._-]/g, '_')}.zip`;
       const body = [
         `### Extension Submission: ${entry.name} (\`${entry.id}\` v${entry.version})`,
         '',
@@ -1625,7 +1633,7 @@ cd my-pack && zip -r ../my-pack.hcaext . && cd ..</pre>
         '- [x] Confirmed free of malware, cheating tools, data theft, hidden behaviour, impersonation, stolen content, hate/harassment, sexual/gore content, personal info, scams, damaging behaviour, and illegal content.',
         '',
         '### Attach File',
-        `Drag and drop \`${scannedPkg.fileName}\` onto this issue comment before submitting.`,
+        `Drag and drop \`${zipFileName}\` onto this issue before submitting. GitHub Actions will scan it automatically and publish safe packages as **Unverified**.`,
         '',
         '### Catalog Entry JSON',
         '```json',
@@ -1635,7 +1643,20 @@ cd my-pack && zip -r ../my-pack.hcaext . && cd ..</pre>
       const title = `Extension Submission: ${entry.name} v${entry.version}`;
       const url = `https://github.com/Flopper1-1/chess-analyzer/issues/new?labels=extension-submission&title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
       window.open(url, '_blank', 'noopener');
-      publishStatus.textContent = 'Opened GitHub submission form in a new tab. Remember to attach your .hcaext file there.';
+      publishStatus.textContent = `Opened GitHub submission form in a new tab. Drag ${zipFileName} onto the issue to trigger the automated scan.`;
+    });
+
+    downloadZipForGhBtn.addEventListener('click', () => {
+      if (!scannedPkg || !scannedPkg.ok || !scannedPkg.rawBytes) return;
+      const zipName = `${scannedPkg.manifest.id.replace(/[^a-z0-9._-]/g, '_')}.zip`;
+      const blob = new Blob([scannedPkg.rawBytes], { type: 'application/zip' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = zipName;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      publishStatus.textContent = `Saved ${zipName}. Drag and drop it onto your GitHub submission issue.`;
     });
 
     copyCatalogEntryBtn.addEventListener('click', () => {

@@ -1,0 +1,87 @@
+name: Publish Unverified Extension
+
+on:
+  issues:
+    types: [opened, edited]
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: publish-extension
+  cancel-in-progress: false
+
+jobs:
+  scan-and-publish:
+    runs-on: ubuntu-latest
+    if: >-
+      !endsWith(github.actor, '[bot]') &&
+      (
+        contains(github.event.issue.labels.*.name, 'extension-submission') ||
+        startsWith(github.event.issue.title, 'Extension Submission:')
+      )
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Scan submission on GitHub servers
+        id: scan
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_AUTHOR: ${{ github.event.issue.user.login }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_LABELS_JSON: ${{ toJson(github.event.issue.labels) }}
+          COMMENT_AUTHOR: ${{ github.event.comment.user.login }}
+          COMMENT_BODY: ${{ github.event.comment.body }}
+          PUBLISH_RESULT_PATH: /tmp/publish_result.json
+        run: |
+          python3 scripts/publish_extension_from_issue.py
+          python3 - <<'PY'
+          import json, os, pathlib
+          p = pathlib.Path('/tmp/publish_result.json')
+          res = json.loads(p.read_text(encoding='utf-8')) if p.is_file() else {}
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as out:
+              out.write(f"published={'true' if res.get('published') else 'false'}\n")
+              out.write(f"ext_id={res.get('id', '')}\n")
+              out.write(f"ext_version={res.get('version', '')}\n")
+          PY
+
+      - name: Commit and push unverified extension
+        if: steps.scan.outputs.published == 'true'
+        env:
+          EXT_ID: ${{ steps.scan.outputs.ext_id }}
+          EXT_VERSION: ${{ steps.scan.outputs.ext_version }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/extensions/packages docs/extensions/catalog.json
+          if git diff --cached --quiet; then
+            echo "No catalog changes to commit."
+            exit 0
+          fi
+          git commit -m "Publish unverified extension: ${EXT_ID} v${EXT_VERSION} (#${ISSUE_NUMBER})"
+          git pull --rebase origin master
+          git push origin master
+
+      - name: Notify issue author after push
+        if: steps.scan.outputs.published == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PUBLISH_RESULT_PATH: /tmp/publish_result.json
+        run: python3 scripts/publish_extension_from_issue.py --post-success
