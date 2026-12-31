@@ -36,6 +36,7 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
 import extensions  # noqa: E402
+import ai_review  # noqa: E402
 
 CATALOG_PATH = REPO_ROOT / "docs" / "extensions" / "catalog.json"
 PACKAGES_DIR = REPO_ROOT / "docs" / "extensions" / "packages"
@@ -44,6 +45,7 @@ EXTENSIONS_PAGE_URL = "https://flopper1-1.github.io/chess-analyzer/extensions.ht
 LABEL_SUBMISSION = "extension-submission"
 LABEL_PUBLISHED = "published-unverified"
 LABEL_REJECTED = "scan-rejected"
+LABEL_NEEDS_REVIEW = "needs-manual-review"
 
 _GH_ATTACHMENT_PATTERNS = [
     re.compile(r"https://github\.com/user-attachments/files/\d+/[^\s)\]'\"<>]+", re.IGNORECASE),
@@ -359,6 +361,8 @@ def process_submission(
     result_path: str = "",
     download_fn=None,
     post_comments: bool = True,
+    ai_review_fn=None,
+    enable_ai_review: bool = True,
 ) -> dict:
     """Validate, scan, and stage a new or updated unverified community extension version."""
 
@@ -448,7 +452,7 @@ def process_submission(
 
     # 5. Server-side malware, schema & forged-badge scan
     try:
-        report, _files = extensions._scan_zip_bytes(archive_bytes)
+        report, files_map = extensions._scan_zip_bytes(archive_bytes)
     except Exception as exc:
         return reject(str(exc), close=True)
 
@@ -492,7 +496,60 @@ def process_submission(
                 close=True,
             )
 
-    # 8. Write version-stamped `.hcaext` or `.hcatool` file & update `versions[]` as UNVERIFIED
+    # 8. Layer 2: Automated AI rule & disclaimer review (fail-closed)
+    ai_res = None
+    if enable_ai_review:
+        reviewer = ai_review_fn if ai_review_fn is not None else ai_review.review_package_with_ai
+        ai_res = reviewer(
+            files_map,
+            manifest,
+            merged_disclaimers,
+            list(report.get("permissions") or []),
+            credits,
+            license_str,
+            token,
+        )
+        verdict = str((ai_res or {}).get("verdict") or "HOLD").upper()
+        ai_reason = str((ai_res or {}).get("reason") or "Flagged by automated AI review.")
+        violated = list((ai_res or {}).get("violated_rules") or [])
+        missing_discs = list((ai_res or {}).get("missing_disclaimers") or [])
+
+        if verdict == "REJECT":
+            details = [f"**Reason:** {ai_reason}"]
+            if violated:
+                details.append(f"**Violated rule(s):** {', '.join(f'`{r}`' for r in violated)}")
+            if missing_discs:
+                details.append(f"**Missing disclaimer(s):** {', '.join(f'`{d}`' for d in missing_discs)}")
+            detail_text = "\n\n".join(details)
+            msg = (
+                "### Automated AI Rule Review — Rejected\n\n"
+                "Your submission passed the deterministic scanner, but the automated AI reviewer halted the upload:\n\n"
+                f"{detail_text}\n\n"
+                "Fix the flagged issue(s) and submit a new package."
+            )
+            comment(msg)
+            if post_comments:
+                _add_labels(repo, issue_number, token, [LABEL_REJECTED])
+                _close_issue(repo, issue_number, token, reason="not_planned")
+            res = {"published": False, "action": "ai_rejected", "reason": ai_reason, "ai_review": ai_res}
+            _write_result(result_path, res)
+            return res
+
+        if verdict != "PASS":
+            msg = (
+                "### Automated AI Rule Review — Held for Manual Review\n\n"
+                "This upload has been **halted** and will not be published automatically yet:\n\n"
+                f"> {ai_reason}\n\n"
+                "The repository owner will review this submission manually."
+            )
+            comment(msg)
+            if post_comments:
+                _add_labels(repo, issue_number, token, [LABEL_NEEDS_REVIEW])
+            res = {"published": False, "action": "ai_held", "reason": ai_reason, "ai_review": ai_res}
+            _write_result(result_path, res)
+            return res
+
+    # 9. Write version-stamped `.hcaext` or `.hcatool` file & update `versions[]` as UNVERIFIED
     packages_dir.mkdir(parents=True, exist_ok=True)
     is_tool = manifest["kind"] == "tool"
     filename = versioned_filename(ext_id, new_version, kind=manifest["kind"])
@@ -573,6 +630,11 @@ def process_submission(
         "sha256": report["file_sha256"],
         "disclaimers": merged_disclaimers,
         "issue_number": int(issue_number),
+        "ai_review_summary": (
+            f"Passed deterministic malware/AST scan + automated AI rule review ({ai_res.get('model') or 'GitHub Models'})"
+            if enable_ai_review and ai_res
+            else "Passed deterministic malware/AST scan"
+        ),
     }
     _write_result(result_path, res)
     return res
@@ -604,8 +666,8 @@ def post_success_update(repo: str, token: str, result_path: str) -> None:
         )
     body = (
         f"### Published as Unverified\n\n"
-        f"**{res['name']}** (`{res['id']}` v{res['version']}, {res['size_label']}) passed the automated "
-        f"server-side security scan on GitHub Actions.\n\n"
+        f"**{res['name']}** (`{res['id']}` v{res['version']}, {res['size_label']}) — "
+        f"{res.get('ai_review_summary') or 'passed the automated server-side security scan on GitHub Actions'}.\n\n"
         f"{status_note}\n\n"
         f"- **SHA-256:** `{res['sha256']}`\n"
         f"- **File:** `{res['filename']}`\n\n"

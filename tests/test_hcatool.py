@@ -203,6 +203,7 @@ def test_auto_publish_hcatool_accepts_clean_and_rejects_malware(tmp_path):
         packages_dir=pkgs,
         download_fn=lambda _u, _t: good_zip,
         post_comments=False,
+        ai_review_fn=lambda *a, **kw: {"verdict": "PASS", "violated_rules": [], "missing_disclaimers": [], "reason": "ok", "model": "mock"},
     )
     assert out["published"] is True
     assert out["runs_code"] is True

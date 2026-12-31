@@ -88,6 +88,7 @@ def test_auto_publish_valid_unverified_and_owner_update(tmp_path):
         result_path=str(res_file),
         download_fn=lambda _u, _t: zip_bytes,
         post_comments=False,
+        ai_review_fn=lambda *a, **kw: {"verdict": "PASS", "violated_rules": [], "missing_disclaimers": [], "reason": "ok", "model": "mock"},
     )
     assert out["published"] is True
     assert out["action"] == "published_unverified"
@@ -119,6 +120,7 @@ def test_auto_publish_valid_unverified_and_owner_update(tmp_path):
         packages_dir=pkgs,
         download_fn=lambda _u, _t: zip_v2,
         post_comments=False,
+        ai_review_fn=lambda *a, **kw: {"verdict": "PASS", "violated_rules": [], "missing_disclaimers": [], "reason": "ok", "model": "mock"},
     )
     assert out2["published"] is True
     assert out2["is_update"] is True
@@ -151,6 +153,7 @@ def test_auto_publish_valid_unverified_and_owner_update(tmp_path):
         packages_dir=pkgs,
         download_fn=lambda _u, _t: zip_v3,
         post_comments=False,
+        ai_review_fn=lambda *a, **kw: {"verdict": "PASS", "violated_rules": [], "missing_disclaimers": [], "reason": "ok", "model": "mock"},
     )
     assert out3["published"] is True
     assert out3["primary_verified_version"] == "1.0.0"
@@ -175,6 +178,7 @@ def test_auto_publish_valid_unverified_and_owner_update(tmp_path):
         packages_dir=pkgs,
         download_fn=lambda _u, _t: zip_bytes,
         post_comments=False,
+        ai_review_fn=lambda *a, **kw: {"verdict": "PASS", "violated_rules": [], "missing_disclaimers": [], "reason": "ok", "model": "mock"},
     )
     assert out_dup["published"] is False and "already **Verified**" in out_dup["reason"]
 
@@ -192,6 +196,7 @@ def test_auto_publish_valid_unverified_and_owner_update(tmp_path):
         packages_dir=pkgs,
         download_fn=lambda _u, _t: zip_v2,
         post_comments=False,
+        ai_review_fn=lambda *a, **kw: {"verdict": "PASS", "violated_rules": [], "missing_disclaimers": [], "reason": "ok", "model": "mock"},
     )
     assert out_hijack["published"] is False
     assert out_hijack["action"] == "rejected"
