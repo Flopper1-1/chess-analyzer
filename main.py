@@ -4220,6 +4220,8 @@ class SettingsDialog(QDialog):
         self.auto_detect_rating = QCheckBox(i18n.tr("settings.auto_detect_rating"))
         self.auto_detect_rating.setChecked(bool(getattr(s, "auto_detect_rating_system", True)))
         self.auto_detect_rating.setToolTip(i18n.tr("settings.auto_detect_rating_tip"))
+        self.show_eval_delta = QCheckBox(i18n.tr("settings.show_eval_delta"))
+        self.show_eval_delta.setChecked(bool(getattr(s, "show_eval_delta", True)))
         self.preset = QComboBox()
         preset_labels = {
             "custom": i18n.tr("settings.preset_custom"),
@@ -4249,6 +4251,7 @@ class SettingsDialog(QDialog):
         f.addRow("", self.rating_adjusted)
         f.addRow(i18n.tr("settings.rating_system"), self.rating_system)
         f.addRow("", self.auto_detect_rating)
+        f.addRow("", self.show_eval_delta)
         f.addRow(i18n.tr("settings.preset"), self.preset)
         f.addRow(i18n.tr("settings.depth"), srow)
         f.addRow(i18n.tr("settings.threads"), self.threads)
@@ -4826,6 +4829,7 @@ class SettingsDialog(QDialog):
             rating_system=self.rating_system.currentData() or "chesscom",
             auto_detect_rating_system=self.auto_detect_rating.isChecked(),
             eval_formula=self.eval_formula.currentData(),
+            show_eval_delta=self.show_eval_delta.isChecked(),
             annotation_system=self.annotation_system.currentData(),
             language=self.language.currentData() or "en",
             auto_update=self.auto_update.isChecked(),
@@ -5943,6 +5947,7 @@ class MainWindow(QMainWindow):
             rating_system=str(qs.value("rating_system", "chesscom") or "chesscom"),
             auto_detect_rating_system=qs.value("auto_detect_rating_system", True, type=bool),
             eval_formula=qs.value("eval_formula", "improved"),
+            show_eval_delta=qs.value("show_eval_delta", True, type=bool),
             annotation_system=qs.value("annotation_system", "modern"),
             language=qs.value("language", "en"),
             auto_update=qs.value("auto_update", True, type=bool),
@@ -6543,14 +6548,9 @@ class MainWindow(QMainWindow):
             break
 
     def toggle_fullscreen(self):
-        zen = extensions.is_feature_enabled("ext-zen-fullscreen")
         if self.isFullScreen():
             self.showNormal()
-            if hasattr(self, "tb"):
-                self.tb.setVisible(True)
         else:
-            if zen and hasattr(self, "tb"):
-                self.tb.setVisible(False)
             self.showFullScreen()
 
     def keyPressEvent(self, e):
@@ -7455,8 +7455,15 @@ class MainWindow(QMainWindow):
             it.setToolTip(tip)
         self.table.setItem(row, 2, it)
         eval_cell = r.eval_after_text if r else ""
-        if r and extensions.is_feature_enabled("ext-eval-delta") and r.cp_before is not None and r.cp_after is not None:
-            delta = (r.cp_after - r.cp_before) / 100.0
+        if (
+            r
+            and getattr(self.settings, "show_eval_delta", True)
+            and r.eval_before is not None
+            and r.eval_after is not None
+            and abs(r.eval_before) < 9000
+            and abs(r.eval_after) < 9000
+        ):
+            delta = (r.eval_after - r.eval_before) / 100.0
             eval_cell = f"{eval_cell} (Δ{delta:+.2f})"
         self.table.setItem(row, 3, QTableWidgetItem(eval_cell))
         plies = self.clock_data.get("plies", [])
@@ -7516,10 +7523,7 @@ class MainWindow(QMainWindow):
             copy.headers["ECO"], copy.headers["Opening"] = last_open
         copy.headers["Annotator"] = "%s (Stockfish, depth %d)" % (APP_TITLE, self.settings.depth)
         exporter = chess.pgn.StringExporter(headers=True, variations=False, comments=True)
-        out = copy.accept(exporter)
-        if extensions.is_feature_enabled("ext-clean-pgn-export"):
-            out = re.sub(r"\s*\[%clk\s+[^\]]+\]", "", out)
-        return out
+        return copy.accept(exporter)
 
     def save_game(self):
         if not self.games:
@@ -10112,6 +10116,7 @@ class MainWindow(QMainWindow):
             self.qs.setValue("rating_adjusted_annotations", s.rating_adjusted_annotations)
             self.qs.setValue("rating_system", s.rating_system)
             self.qs.setValue("auto_detect_rating_system", s.auto_detect_rating_system)
+            self.qs.setValue("show_eval_delta", s.show_eval_delta)
             self.evalbar.formula = s.eval_formula
             self.graph.formula = s.eval_formula
 

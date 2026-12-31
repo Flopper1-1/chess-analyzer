@@ -261,38 +261,16 @@ def is_core_default(kind: str, item_id: str) -> bool:
 
 
 def is_builtin_uninstalled(kind: str, item_id: str) -> bool:
-    if is_core_default(kind, item_id):
-        return False
-    if str(item_id).startswith(("custom:", "ext:")):
-        return False
-    reg = load_registry()
-    return f"{kind}:{item_id}" in set(reg.get("uninstalled_builtins", []))
+    """Built-in themes and customizations stay permanently in the base product."""
+    return False
 
 
 def uninstall_customization(kind: str, item_id: str) -> bool:
-    """Uninstall a customization extension (either downloaded .hcaext or non-default built-in)."""
-    if is_core_default(kind, item_id):
+    """Uninstall an external .hcaext customization extension (built-in packs stay in base)."""
+    if not str(item_id).startswith("ext:"):
         return False
-    if str(item_id).startswith("ext:"):
-        ext_id = str(item_id).split(":", 1)[1]
-        return delete_extension(ext_id)
-    reg = load_registry()
-    key = f"{kind}:{item_id}"
-    un = list(reg.get("uninstalled_builtins", []))
-    if key not in un:
-        un.append(key)
-    reg["uninstalled_builtins"] = un
-    # Also remove matching installed .hcaext if one shares this builtin_id
-    to_remove = [
-        eid for eid, entry in reg.get("installed", {}).items()
-        if isinstance(entry, dict) and entry.get("kind") == kind and entry.get("builtin_id") == item_id
-    ]
-    for eid in to_remove:
-        entry = reg["installed"].pop(eid, None)
-        if entry and entry.get("path") and os.path.isdir(entry["path"]):
-            shutil.rmtree(entry["path"], ignore_errors=True)
-    save_registry(reg)
-    return True
+    ext_id = str(item_id).split(":", 1)[1]
+    return delete_extension(ext_id)
 
 
 def list_installed_customization_extensions(kind: str) -> List[dict]:
@@ -363,13 +341,13 @@ def get_customization_ext_meta(kind: str, item: dict) -> dict:
 
     est = int(item.get("size_bytes") or _BUILTIN_SIZE_ESTIMATES.get(kind, 2048))
     return {
-        "ext_id": f"{kind}-{_safe_slug(item_id)}",
+        "ext_id": "",
         "version": BUILTIN_EXT_VERSION,
         "target_app_version": BUILTIN_TARGET_APP,
         "size_bytes": est,
         "size_label": format_size(est),
-        "uninstallable": not is_default and not bool(item.get("holiday")),
-        "is_default": is_default,
+        "uninstallable": False,
+        "is_default": True,
         "is_custom": False,
     }
 

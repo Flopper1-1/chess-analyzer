@@ -10,7 +10,7 @@ const DICT = {
     "nav.downloads": "Downloads",
     "nav.github": "GitHub",
     "hero.h1": "Free Offline Stockfish 19 Chess Game Review & PGN Analyzer",
-    "hero.desc": "Analyze every move locally on Windows, Linux, or in your browser with rating-aware expected-points accuracy, actual PGN/FEN ratings, Cheater Probability analysis, downloadable .hcaext language packs & extensions, F11 fullscreen, Brilliant (!!), Great (!), and Tricky (!?) move detection, and a Saved Games Library.",
+    "hero.desc": "Analyze every move locally on Windows, Linux, or in your browser with rating-aware expected-points accuracy, eval delta (Δ), actual PGN/FEN ratings, Cheater Probability analysis, 16 built-in languages, built-in themes, F11 fullscreen, Brilliant (!!), Great (!), and Tricky (!?) move detection, and a Saved Games Library.",
     "hero.btn_web": "Launch Web App (Mobile & Desktop)",
     "hero.btn_exe": "Download for Windows (.EXE)",
     "hero.btn_github": "View Source on GitHub",

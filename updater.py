@@ -19,19 +19,18 @@ try:
 except Exception:
     certifi = None
 
-APP_VERSION = "v1.20.0"
+APP_VERSION = "v1.20.1"
 GITHUB_REPO = "Flopper1-1/chess-analyzer"
 RELEASES_LATEST_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 RELEASES_LIST_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases"
 RELEASES_PAGE_URL = f"https://github.com/{GITHUB_REPO}/releases/latest"
 
 CURRENT_CHANGELOG = (
-    "Holly's Chess Analyzer v1.20.0\n\n"
-    "• Languages & Extensions System: English is now built in and all other languages, themes, piece sets, annotation packs, sounds, app icons, and optional feature add-ons are packaged as downloadable .hcaext extensions with version, compatibility, and file size metadata.\n"
-    "• Manage Extensions in Settings: Renamed the Language tab to 'Languages & Extensions' where you can install, enable, disable, or delete language and feature extensions. Customization packs appear in their normal Profile & Customizations tabs with an Uninstall button.\n"
-    "• F11 Fullscreen Mode (Desktop & Web): Press F11 anytime to toggle fullscreen (Esc exits on desktop), plus an optional Zen Fullscreen Focus extension.\n"
-    "• Linux Support: Verified on Ubuntu 24.04 with PySide6 and Stockfish (added Linux install guide to README and website).\n"
-    "• Web Piece-Drag Fix: Dragging pieces from the setup palette on the website now displays only the piece icon instead of the button box."
+    "Holly's Chess Analyzer v1.20.1\n\n"
+    "• Fixed Library Crash: Resolved AttributeError ('MoveResult' object has no attribute 'cp_before') when opening saved games from the Library.\n"
+    "• All 16 Languages & Themes Built In: Restored all 16 core languages and built-in customization packs (boards, UI themes, piece sets, annotation packs, sounds, and app icons) directly into the base app while keeping .hcaext support for future community add-ons.\n"
+    "• Eval Delta Built In: Moved the Eval Delta (Δ) indicator directly into the base app with a toggle in Settings → Analysis (enabled by default).\n"
+    "• Cleaned Up Extensions Page: Removed bundled language/theme downloads, Zen Fullscreen Focus, and Clean Study PGN Export from the website."
 )
 
 

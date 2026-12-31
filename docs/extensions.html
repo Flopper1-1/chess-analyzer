@@ -272,10 +272,11 @@
 
   <main class="container">
     <header class="opening">
-      <h1>Extensions &amp; Language Packs</h1>
+      <h1>Extensions</h1>
       <p>
-        Only English ships built into Holly's Chess Analyzer. Download any language pack, board, theme, piece set,
-        annotation pack, sound pack, icon, or add-on below as a <code>.hcaext</code> file and install it offline.
+        All 16 languages, boards, UI themes, piece sets, annotation packs, sounds, app icons, F11 fullscreen,
+        and the Eval Delta indicator are built into Holly's Chess Analyzer. Extra community <code>.hcaext</code>
+        add-ons and language packs will appear here.
       </p>
     </header>
 
@@ -388,7 +389,9 @@
       countEl.textContent = `Showing ${filtered.length} of ${allItems.length}`;
 
       if (!filtered.length) {
-        bodyEl.innerHTML = '<tr><td class="empty-row" colspan="6">No extensions match your filter.</td></tr>';
+        bodyEl.innerHTML = allItems.length === 0
+          ? '<tr><td class="empty-row" colspan="6">No downloadable extensions are listed yet. All 16 languages, themes, icons, sounds, F11 fullscreen, and Eval Delta are already built into the base app.</td></tr>'
+          : '<tr><td class="empty-row" colspan="6">No extensions match your filter.</td></tr>';
         return;
       }
 

@@ -23,7 +23,7 @@ SOCIAL_URLS = (
 
 
 def test_updater_live_verified_tls():
-    assert updater.APP_VERSION == "v1.20.0"
+    assert updater.APP_VERSION == "v1.20.1"
     assert not updater.is_prerelease_version(updater.APP_VERSION)
     info = updater.check_for_updates("v1.18.0", timeout=15.0)
     assert isinstance(info, dict)
@@ -55,7 +55,7 @@ def test_classify_update_error_codes_and_fixes(exc, expected_code, expect_known)
     assert info["code"] == expected_code
     assert info["known"] is expect_known
     assert f"Error Code: {expected_code}" in info["clipboard_text"]
-    assert "App Version: v1.20.0" in info["clipboard_text"]
+    assert "App Version: v1.20.1" in info["clipboard_text"]
     if expect_known:
         assert len(info["fix_steps"]) >= 1
     else:
