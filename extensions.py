@@ -35,7 +35,7 @@ OFFICIAL_VERIFY_PUBLIC_KEY_HEX = "3db4f6fc4afd3ccef47ce14b3e0d4f9e64797c4f945eb4
 SIGNATURE_FILENAME = "signature.json"
 SIGNATURE_DOMAIN_PREFIX = b"HCAEXT-VERIFIED-V1:"
 
-LE_KINDS = ("language", "feature")
+LE_KINDS = ("language", "feature", "tool")
 CUSTOMIZATION_KINDS = ("board", "background", "pieces", "annotations", "sounds", "app_icon")
 ALL_KINDS = LE_KINDS + CUSTOMIZATION_KINDS
 
@@ -50,7 +50,7 @@ CORE_DEFAULTS = {
 }
 
 BUILTIN_EXT_VERSION = "1.0.0"
-BUILTIN_TARGET_APP = "v1.21.0"
+BUILTIN_TARGET_APP = "v1.22.0"
 
 # Archive & security bounds
 MAX_ARCHIVE_BYTES = 25 * 1024 * 1024        # 25 MB compressed package
@@ -58,11 +58,13 @@ MAX_UNCOMPRESSED_BYTES = 50 * 1024 * 1024   # 50 MB total extracted bytes
 MAX_SINGLE_FILE_BYTES = 10 * 1024 * 1024    # 10 MB per file
 MAX_FILES = 250
 MAX_COMPRESSION_RATIO = 100.0               # checked for files > 10 KB
+MAX_TOOL_PY_FILES = 15
 
 ALLOWED_FILE_EXTS = {
     ".json", ".png", ".jpg", ".jpeg", ".webp", ".svg", ".ico",
     ".wav", ".mp3", ".ogg", ".txt", ".md",
 }
+TOOL_ALLOWED_FILE_EXTS = ALLOWED_FILE_EXTS | {".py"}
 
 CREATOR_DISCLAIMERS: List[Dict[str, str]] = [
     {
@@ -284,17 +286,27 @@ def _compute_content_sha256(files_map: Dict[str, bytes]) -> str:
     return h.hexdigest()
 
 
-def _validate_file_bytes(norm_path: str, data: bytes) -> None:
+def _validate_file_bytes(norm_path: str, data: bytes, allow_py: bool = False) -> None:
     ext = os.path.splitext(norm_path)[1].lower()
-    if ext not in ALLOWED_FILE_EXTS:
+    allowed_exts = TOOL_ALLOWED_FILE_EXTS if allow_py else ALLOWED_FILE_EXTS
+    if ext not in allowed_exts:
         raise ExtensionSecurityError(
             f"Blocked disallowed file type '{ext or '(none)'}' ({norm_path}). "
-            "Only declarative data and static media files are allowed in .hcaext packages."
+            + ("Only data, media, and Python files are allowed in .hcatool packages." if allow_py else "Only declarative data and static media files are allowed in .hcaext packages.")
         )
 
     for magic, desc in _DANGEROUS_MAGICS:
         if data.startswith(magic):
             raise ExtensionSecurityError(f"Blocked dangerous content ({desc}) in '{norm_path}'.")
+
+    if ext == ".py":
+        if b"\x00" in data:
+            raise ExtensionSecurityError(f"Binary NUL bytes blocked in Python file '{norm_path}'.")
+        try:
+            data.decode("utf-8")
+        except Exception as exc:
+            raise ExtensionSecurityError(f"Invalid UTF-8 Python source in '{norm_path}': {exc}") from exc
+        return
 
     if ext == ".png":
         if not data.startswith(b"\x89PNG\r\n\x1a\n"):
@@ -410,6 +422,30 @@ def _validate_manifest(manifest: object) -> Tuple[dict, List[str]]:
         if not str(manifest.get("credits") or "").strip() or not str(manifest.get("license") or "").strip():
             warnings.append("Uses third-party assets disclaimer is enabled without both 'credits' and 'license'.")
 
+    # Tool (.hcatool) permissions validation
+    permissions: List[str] = []
+    if kind == "tool":
+        import tool_runtime
+        raw_perms = manifest.get("permissions")
+        if raw_perms is not None:
+            if not isinstance(raw_perms, list):
+                raise ExtensionSecurityError("manifest.json field 'permissions' must be a list of strings.")
+            for p in raw_perms:
+                pid = str(p or "").strip()
+                if pid not in tool_runtime.VALID_TOOL_PERMISSIONS:
+                    raise ExtensionSecurityError(f"Unknown tool permission ID in manifest.json: {pid!r}")
+                if pid not in permissions:
+                    permissions.append(pid)
+        for pid, req_disc in tool_runtime.PERMISSION_REQUIRED_DISCLAIMER.items():
+            if pid in permissions and req_disc not in disclaimers:
+                raise ExtensionSecurityError(
+                    f"Tool permission '{pid}' requires the '{req_disc}' disclaimer in manifest.json."
+                )
+        entry_file = str(manifest.get("entry") or "tool.py").strip().replace("\\", "/").lstrip("/")
+        if not entry_file.lower().endswith(".py"):
+            raise ExtensionSecurityError("Tool 'entry' in manifest.json must be a .py file (e.g. 'tool.py').")
+        manifest["entry"] = entry_file
+
     td = manifest.get("theme_data")
     if td is not None:
         if not isinstance(td, dict):
@@ -429,6 +465,7 @@ def _validate_manifest(manifest: object) -> Tuple[dict, List[str]]:
     cleaned["version"] = version
     cleaned["target_app_version"] = target_ver
     cleaned["disclaimers"] = disclaimers
+    cleaned["permissions"] = permissions
     return cleaned, warnings
 
 
@@ -457,13 +494,14 @@ def _scan_zip_bytes(
     try:
         with zipfile.ZipFile(io.BytesIO(archive_bytes), "r") as zf:
             infos = zf.infolist()
+            raw_blobs: Dict[str, bytes] = {}
             for info in infos:
                 if _is_symlink(info):
                     raise ExtensionSecurityError(f"Symlink blocked in extension package: {info.filename}")
                 norm_path = _normalize_zip_path(info.filename)
                 if info.is_dir() or not norm_path:
                     continue
-                if norm_path in files_map:
+                if norm_path in raw_blobs:
                     raise ExtensionSecurityError(f"Duplicate path in extension package: {norm_path}")
                 file_count += 1
                 if file_count > MAX_FILES:
@@ -491,18 +529,47 @@ def _scan_zip_bytes(
                     raise ExtensionSecurityError(
                         f"Extension exceeds maximum uncompressed size ({format_size(MAX_UNCOMPRESSED_BYTES)})."
                     )
-                _validate_file_bytes(norm_path, data)
-                files_map[norm_path] = data
+                raw_blobs[norm_path] = data
     except ExtensionSecurityError:
         raise
     except zipfile.BadZipFile as exc:
-        raise ExtensionSecurityError(f"Corrupt or invalid .hcaext archive: {exc}") from exc
+        raise ExtensionSecurityError(f"Corrupt or invalid archive: {exc}") from exc
 
-    if "manifest.json" not in files_map:
-        raise ExtensionSecurityError("Missing manifest.json in .hcaext package.")
+    if "manifest.json" not in raw_blobs:
+        raise ExtensionSecurityError("Missing manifest.json in package.")
 
-    raw_manifest = json.loads(files_map["manifest.json"].decode("utf-8"))
+    # Validate manifest.json first so we know whether this is a .hcaext (data-only) or .hcatool (Python tool).
+    _validate_file_bytes("manifest.json", raw_blobs["manifest.json"], allow_py=False)
+    raw_manifest = json.loads(raw_blobs["manifest.json"].decode("utf-8"))
     manifest, warnings = _validate_manifest(raw_manifest)
+    is_tool = manifest["kind"] == "tool"
+
+    py_sources: Dict[str, str] = {}
+    local_mod_names = set()
+    for norm_path, data in raw_blobs.items():
+        if norm_path != "manifest.json":
+            _validate_file_bytes(norm_path, data, allow_py=is_tool)
+        files_map[norm_path] = data
+        if is_tool and norm_path.lower().endswith(".py"):
+            py_sources[norm_path] = data.decode("utf-8")
+            local_mod_names.add(os.path.splitext(norm_path)[0].replace("/", "."))
+
+    if is_tool:
+        import tool_runtime
+        if not py_sources:
+            raise ExtensionSecurityError("Code tool (.hcatool) contains no Python files.")
+        if len(py_sources) > MAX_TOOL_PY_FILES:
+            raise ExtensionSecurityError(f"Code tool exceeds maximum Python file count ({MAX_TOOL_PY_FILES}).")
+        entry_rel = manifest.get("entry") or "tool.py"
+        if entry_rel not in py_sources:
+            raise ExtensionSecurityError(f"Code tool entry file '{entry_rel}' not found in archive.")
+        for py_path, py_src in py_sources.items():
+            try:
+                tool_runtime.scan_python_source(
+                    py_path, py_src, manifest.get("permissions") or [], local_modules=local_mod_names
+                )
+            except tool_runtime.ToolSecurityError as exc:
+                raise ExtensionSecurityError(str(exc)) from exc
 
     content_sha256 = _compute_content_sha256(files_map)
     file_sha256 = hashlib.sha256(archive_bytes).hexdigest()
@@ -537,10 +604,18 @@ def _scan_zip_bytes(
     checks = [
         {"id": "bounds", "label": "Archive size and zip-bomb limits", "ok": True},
         {"id": "paths", "label": "No path traversal, symlinks, or duplicates", "ok": True},
-        {"id": "allowlist", "label": "Only allowed declarative data and media files", "ok": True},
+        {
+            "id": "allowlist",
+            "label": "Allowed .hcatool files (data, media, and .py)" if is_tool else "Only allowed declarative data and media files",
+            "ok": True,
+        },
         {"id": "magic", "label": "Magic-byte checks passed (no executables or nested archives)", "ok": True},
-        {"id": "svg_json", "label": "No active SVG scripts or suspicious JSON payloads", "ok": True},
-        {"id": "manifest", "label": "Manifest schema and disclaimer IDs valid", "ok": True},
+        {
+            "id": "svg_json",
+            "label": "AST Python malware scan & SVG/JSON checks passed" if is_tool else "No active SVG scripts or suspicious JSON payloads",
+            "ok": True,
+        },
+        {"id": "manifest", "label": "Manifest schema, permissions, and disclaimer IDs valid", "ok": True},
         {
             "id": "signature",
             "label": "Official Ed25519 Verified signature valid" if verified else "Unsigned (Unverified community package)",
@@ -552,6 +627,9 @@ def _scan_zip_bytes(
     report = {
         "safe": True,
         "verified": verified,
+        "runs_code": is_tool,
+        "package_ext": ".hcatool" if is_tool else ".hcaext",
+        "permissions": list(manifest.get("permissions") or []),
         "signature": signature_hex,
         "signed_at": signed_at,
         "content_sha256": content_sha256,
@@ -653,6 +731,17 @@ def sign_hcaext_file(src_path: str, dst_path: str, private_seed_hex: str) -> dic
     return report
 
 
+def format_permissions_text(permission_ids: List[str]) -> str:
+    """Format declared .hcatool permissions into readable lines for dialogs and tooltips."""
+    import tool_runtime
+    lines: List[str] = []
+    for pid in permission_ids or []:
+        info = tool_runtime.PERMISSION_BY_ID.get(pid)
+        if info:
+            lines.append(f"• {info['title']}: {info['description']}")
+    return "\n".join(lines)
+
+
 def format_disclaimers_text(disclaimer_ids: List[str], credits: str = "", license_str: str = "") -> str:
     """Format active disclaimer IDs into readable lines for dialogs and tooltips."""
     lines: List[str] = []
@@ -752,6 +841,9 @@ def install_hcaext(file_path: str) -> dict:
         "path": dest_dir,
         "theme_data": manifest.get("theme_data") if isinstance(manifest.get("theme_data"), dict) else {},
         "verified": bool(report["verified"]),
+        "runs_code": bool(report.get("runs_code", False)),
+        "package_ext": str(report.get("package_ext") or (".hcatool" if kind == "tool" else ".hcaext")),
+        "permissions": list(report.get("permissions") or []),
         "disclaimers": list(report["disclaimers"]),
         "credits": report["credits"],
         "license": report["license"],
@@ -789,6 +881,15 @@ def list_all_installed() -> List[dict]:
 def list_le_extensions() -> List[dict]:
     """Return ONLY installed extensions shown in Settings -> Languages & Extensions."""
     return [e for e in list_all_installed() if e.get("kind") in LE_KINDS]
+
+
+def list_enabled_tools() -> List[dict]:
+    """Return enabled `.hcatool` Python tool extensions."""
+    return [e for e in list_all_installed() if e.get("kind") == "tool" and e.get("enabled", True)]
+
+
+scan_package = scan_hcaext
+install_package = install_hcaext
 
 
 def list_enabled_language_packs() -> List[dict]:

@@ -19,17 +19,17 @@ try:
 except Exception:
     certifi = None
 
-APP_VERSION = "v1.21.0"
+APP_VERSION = "v1.22.0"
 GITHUB_REPO = "Flopper1-1/chess-analyzer"
 RELEASES_LATEST_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 RELEASES_LIST_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases"
 RELEASES_PAGE_URL = f"https://github.com/{GITHUB_REPO}/releases/latest"
 
 CURRENT_CHANGELOG = (
-    "Holly's Chess Analyzer v1.21.0\n\n"
-    "• Removed Eval Delta (Δ): Removed the eval delta indicator and setting from the app, web text, and docs.\n"
-    "• .hcaext Security Scanning & Verified Signatures: Added strict declarative-only malware checks (extension allowlist, magic-byte validation, active SVG blocking, zip-bomb/path/symlink checks, and anti-obfuscation scanning) plus Ed25519 Verified signature verification and forged-badge blocking.\n"
-    "• Extensions Publish Flow & Tutorial: Upgraded the Extensions page with Publish .hcaext, required creator disclaimers, banned-content rules, a Verified badge & Only verified toggle (with a red warning when off), and a full tutorial for creating .hcaext packages."
+    "Holly's Chess Analyzer v1.22.0\n\n"
+    "• Added .hcatool (Sandboxed Python Code Tools): Separate from data-only .hcaext packs, .hcatool packages run Python code inside a restricted allowlist with declared permissions (read_game, ui, modify_game, storage, network) and a dynamic Tools menu.\n"
+    "• AST Malware Scanner: Every .hcatool is AST-scanned both in the app and on GitHub's servers before publishing or executing (blocks os/sys/subprocess/ctypes/socket/eval/exec/open/dunder escapes and enforces matching disclaimers).\n"
+    "• Install Safety Warnings: Installing any .hcatool displays its code-running status, requested permissions, and creator disclaimers with a prominent warning when unverified."
 )
 
 

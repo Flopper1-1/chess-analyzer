@@ -49,7 +49,7 @@ _GH_ATTACHMENT_PATTERNS = [
     re.compile(r"https://github\.com/user-attachments/files/\d+/[^\s)\]'\"<>]+", re.IGNORECASE),
     re.compile(r"https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/files/\d+/[^\s)\]'\"<>]+", re.IGNORECASE),
 ]
-_ANY_ARCHIVE_URL_RE = re.compile(r"https?://[^\s)\]'\"<>]+\.(?:zip|hcaext)(?:\?[^\s)\]'\"<>]*)?", re.IGNORECASE)
+_ANY_ARCHIVE_URL_RE = re.compile(r"https?://[^\s)\]'\"<>]+\.(?:zip|hcaext|hcatool)(?:\?[^\s)\]'\"<>]*)?", re.IGNORECASE)
 _BANNED_CONFIRM_RE = re.compile(r"-\s*\[[xX]\]\s*Confirmed free of malware", re.IGNORECASE)
 _CREDIT_RE = re.compile(r"^\s*\*\*Credit:\*\*\s*(.+?)\s*$", re.MULTILINE | re.IGNORECASE)
 _LICENSE_RE = re.compile(r"^\s*\*\*License:\*\*\s*(.+?)\s*$", re.MULTILINE | re.IGNORECASE)
@@ -138,7 +138,7 @@ def is_allowed_github_attachment_url(url: str) -> bool:
     parsed = urllib.parse.urlparse(u)
     if (parsed.hostname or "").lower() != "github.com":
         return False
-    if not parsed.path.lower().endswith((".zip", ".hcaext")):
+    if not parsed.path.lower().endswith((".zip", ".hcaext", ".hcatool")):
         return False
     return any(pat.fullmatch(u) for pat in _GH_ATTACHMENT_PATTERNS)
 
@@ -240,10 +240,11 @@ def _safe_filename(ext_id: str) -> str:
     return re.sub(r"[^a-z0-9._-]+", "_", ext_id.lower()).strip("_.") + ".hcaext"
 
 
-def versioned_filename(ext_id: str, version: str) -> str:
+def versioned_filename(ext_id: str, version: str, kind: str = "") -> str:
     sid = re.sub(r"[^a-z0-9._-]+", "_", str(ext_id or "ext").lower()).strip("_.")
     sver = re.sub(r"[^a-z0-9._-]+", "_", str(version or "1.0.0").lower()).strip("_.")
-    return f"{sid}_v{sver}.hcaext"
+    ext = ".hcatool" if str(kind or "").strip().lower() == "tool" else ".hcaext"
+    return f"{sid}_v{sver}{ext}"
 
 
 def normalize_extension_entry(entry: dict) -> dict:
@@ -263,7 +264,7 @@ def normalize_extension_entry(entry: dict) -> dict:
             "verified": bool(out.get("verified", False)),
             "disclaimers": list(out.get("disclaimers") or []),
         }
-        for opt in ("credits", "license", "signature", "changelog", "submitted_by", "issue_number", "published_at"):
+        for opt in ("credits", "license", "signature", "changelog", "submitted_by", "issue_number", "published_at", "permissions", "runs_code", "package_ext"):
             if out.get(opt) is not None and out.get(opt) != "":
                 v_item[opt] = out[opt]
         out["versions"] = [v_item]
@@ -297,6 +298,10 @@ def sync_extension_summary(entry: dict) -> dict:
     entry["download_url"] = primary.get("download_url") or ""
     entry["verified"] = bool(primary.get("verified", False))
     entry["disclaimers"] = list(primary.get("disclaimers") or [])
+    is_tool = entry.get("kind") == "tool"
+    entry["runs_code"] = bool(primary.get("runs_code", is_tool))
+    entry["package_ext"] = str(primary.get("package_ext") or (".hcatool" if is_tool else ".hcaext"))
+    entry["permissions"] = list(primary.get("permissions") or entry.get("permissions") or [])
 
     for opt in ("credits", "license", "signature"):
         if primary.get(opt):
@@ -487,9 +492,10 @@ def process_submission(
                 close=True,
             )
 
-    # 8. Write version-stamped `.hcaext` file & update `versions[]` as UNVERIFIED
+    # 8. Write version-stamped `.hcaext` or `.hcatool` file & update `versions[]` as UNVERIFIED
     packages_dir.mkdir(parents=True, exist_ok=True)
-    filename = versioned_filename(ext_id, new_version)
+    is_tool = manifest["kind"] == "tool"
+    filename = versioned_filename(ext_id, new_version, kind=manifest["kind"])
     (packages_dir / filename).write_bytes(archive_bytes)
 
     version_record: Dict[str, object] = {
@@ -502,6 +508,9 @@ def process_submission(
         "content_sha256": report["content_sha256"],
         "download_url": f"./extensions/packages/{filename}",
         "verified": False,
+        "runs_code": is_tool,
+        "package_ext": ".hcatool" if is_tool else ".hcaext",
+        "permissions": list(report.get("permissions") or []),
         "disclaimers": merged_disclaimers,
         "submitted_by": issue_author,
         "issue_number": int(issue_number),
@@ -557,6 +566,9 @@ def process_submission(
         "version": new_version,
         "primary_verified_version": primary_verified_version,
         "filename": filename,
+        "runs_code": is_tool,
+        "package_ext": ".hcatool" if is_tool else ".hcaext",
+        "permissions": list(report.get("permissions") or []),
         "size_label": version_record["size_label"],
         "sha256": report["file_sha256"],
         "disclaimers": merged_disclaimers,

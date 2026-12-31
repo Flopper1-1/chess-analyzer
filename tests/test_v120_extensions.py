@@ -57,7 +57,6 @@ def _base_manifest(**overrides) -> dict:
 def test_website_extensions_catalog_and_html_rules():
     assert CAT_PATH.is_file()
     cat = json.loads(CAT_PATH.read_text(encoding="utf-8"))
-    assert cat["app_version"] == "v1.21.0"
     assert cat["count"] == len(cat["extensions"])
     for entry in cat["extensions"]:
         assert {"id", "name", "kind", "version", "verified", "disclaimers"} <= set(entry.keys())

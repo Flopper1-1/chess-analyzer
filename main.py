@@ -47,6 +47,7 @@ import fairplay as FP
 import library as LIB
 import themes
 import extensions
+import tool_runtime
 import updater
 import explanations as EX
 import i18n
@@ -1901,7 +1902,7 @@ def _shift_held() -> bool:
 
 
 def _confirm_hcaext_install(parent, file_path: str) -> bool:
-    """Scan a .hcaext package before installing; confirm unverified or disclaimed packs."""
+    """Scan a .hcaext or .hcatool package before installing; confirm unverified, disclaimed, or code-running packs."""
     try:
         report = extensions.scan_hcaext(file_path)
     except Exception as exc:
@@ -1913,16 +1914,32 @@ def _confirm_hcaext_install(parent, file_path: str) -> bool:
         return False
 
     verified = bool(report.get("verified"))
+    runs_code = bool(report.get("runs_code"))
     disclaimers = report.get("disclaimers") or []
-    if verified and not disclaimers:
+    permissions = report.get("permissions") or []
+    if verified and not disclaimers and not runs_code:
         return True
 
     status_txt = i18n.tr("ext.verified_badge") if verified else i18n.tr("ext.unverified_badge")
-    warn_txt = "" if verified else f"{i18n.tr('ext.unverified_warning')}\n\n"
+    if runs_code:
+        status_txt = f"{status_txt} · {i18n.tr('ext.code_tool_badge')}"
+    warn_parts = []
+    if runs_code:
+        warn_parts.append(i18n.tr("ext.code_tool_warning"))
+    if not verified:
+        warn_parts.append(i18n.tr("ext.unverified_warning"))
+    warn_txt = ("\n\n".join(warn_parts) + "\n\n") if warn_parts else ""
+
+    extra_blocks = []
+    perm_lines = extensions.format_permissions_text(permissions)
+    if perm_lines:
+        extra_blocks.append(f"{i18n.tr('ext.permissions_heading')}\n{perm_lines}")
     disc_lines = extensions.format_disclaimers_text(
         disclaimers, report.get("credits") or "", report.get("license") or ""
     )
-    disc_block = f"{i18n.tr('ext.disclaimers_heading')}\n{disc_lines}" if disc_lines else ""
+    if disc_lines:
+        extra_blocks.append(f"{i18n.tr('ext.disclaimers_heading')}\n{disc_lines}")
+    disc_block = "\n\n".join(extra_blocks)
     msg = i18n.tr(
         "ext.unverified_confirm_msg",
         name=report["manifest"]["name"],
@@ -1931,13 +1948,13 @@ def _confirm_hcaext_install(parent, file_path: str) -> bool:
         warning=warn_txt,
         disclaimers=disc_block,
     )
-    icon = QMessageBox.Question if verified else QMessageBox.Warning
+    icon = QMessageBox.Question if (verified and not runs_code) else QMessageBox.Warning
     box = QMessageBox(parent)
     box.setIcon(icon)
     box.setWindowTitle(i18n.tr("ext.unverified_confirm_title"))
     box.setText(msg)
     box.setStandardButtons(QMessageBox.Yes | QMessageBox.No)
-    box.setDefaultButton(QMessageBox.No if not verified else QMessageBox.Yes)
+    box.setDefaultButton(QMessageBox.No if (not verified or runs_code) else QMessageBox.Yes)
     return box.exec() == QMessageBox.Yes
 
 
@@ -4624,9 +4641,13 @@ class SettingsDialog(QDialog):
         self.ext_table.setRowCount(len(exts))
         for r_i, ex in enumerate(exts):
             badge_txt = i18n.tr("ext.verified_badge") if ex.get("verified") else i18n.tr("ext.unverified_badge")
-            it_name = QTableWidgetItem(f"{ex.get('name') or ex.get('id')}  [{badge_txt}]")
+            kind_tag = f" · {i18n.tr('ext.code_tool_badge')}" if ex.get("kind") == "tool" else ""
+            it_name = QTableWidgetItem(f"{ex.get('name') or ex.get('id')}  [{badge_txt}{kind_tag}]")
             it_name.setData(Qt.UserRole, ex.get("id"))
             tip_parts = [ex.get("description") or ""]
+            perm_txt = extensions.format_permissions_text(ex.get("permissions") or [])
+            if perm_txt:
+                tip_parts.append(f"{i18n.tr('ext.permissions_heading')}\n{perm_txt}")
             disc_txt = extensions.format_disclaimers_text(
                 ex.get("disclaimers") or [], ex.get("credits") or "", ex.get("license") or ""
             )
@@ -6451,6 +6472,13 @@ class MainWindow(QMainWindow):
         self.game_combo_act.setVisible(False)
         rep_act = tb.addAction(i18n.tr("tb.report_issue"), self.report_issue)
         self._tb_actions["report"] = ("tb.report_issue", rep_act)
+        self.tools_menu = QMenu(self)
+        self.tools_btn = QToolButton(self)
+        self.tools_btn.setText(i18n.tr("tb.tools"))
+        self.tools_btn.setPopupMode(QToolButton.InstantPopup)
+        self.tools_btn.setMenu(self.tools_menu)
+        self.tools_btn_act = tb.addWidget(self.tools_btn)
+        self.tools_btn_act.setVisible(False)
         socials_act = tb.addAction(i18n.tr("tb.socials"), self.open_socials)
         self._tb_actions["socials"] = ("tb.socials", socials_act)
 
@@ -6475,6 +6503,8 @@ class MainWindow(QMainWindow):
         self.ui_overlay.setGeometry(self.rect())
 
         self.apply_customizations()
+        self.tool_manager = tool_runtime.ToolManager(self)
+        self.tool_manager.reload_tools()
         self.refresh_profile_ui()
         self._startup_update_timer = QTimer(self)
         self._startup_update_timer.setSingleShot(True)
@@ -6571,7 +6601,7 @@ class MainWindow(QMainWindow):
     def dropEvent(self, e):
         for u in e.mimeData().urls():
             path = u.toLocalFile()
-            if path and path.lower().endswith(".hcaext"):
+            if path and path.lower().endswith((".hcaext", ".hcatool")):
                 if not _confirm_hcaext_install(self, path):
                     break
                 try:
@@ -6589,6 +6619,8 @@ class MainWindow(QMainWindow):
                         ),
                     )
                     self.apply_customizations()
+                    if hasattr(self, "tool_manager"):
+                        self.tool_manager.reload_tools()
                     self.retranslate_ui()
                 except Exception as exc:
                     QMessageBox.warning(self, i18n.tr("ext.install_err_title"), i18n.tr("ext.install_err_msg", err=exc))
@@ -7098,6 +7130,8 @@ class MainWindow(QMainWindow):
         self.basic = rows
         self.fill_table()
         self.goto(0)
+        if hasattr(self, "tool_manager"):
+            self.tool_manager.dispatch("game_loaded", {"headers": dict(self.game.headers) if self.game else {}})
 
     # ------------------------------------------------------------ analysis (background queue)
     def start_queue(self):
@@ -7914,6 +7948,8 @@ class MainWindow(QMainWindow):
 
         self._sync_alt_route_ui()
         self.update_player_bars()
+        if hasattr(self, "tool_manager"):
+            self.tool_manager.dispatch("move_changed", {"ply": idx, "fen": b.fen()})
 
     def end_badges(self, b, idx):
         """Checkmate / draw / resignation / abandon / timeout markers on the kings of the final position."""
@@ -7961,10 +7997,28 @@ class MainWindow(QMainWindow):
         self.profile_btn.refresh(self.settings.player_name)
         self.update_player_bars()
 
+    def _rebuild_tools_menu(self):
+        if not hasattr(self, "tools_menu") or not hasattr(self, "tools_btn_act"):
+            return
+        self.tools_menu.clear()
+        actions = self.tool_manager.actions() if hasattr(self, "tool_manager") else []
+        for item in actions:
+            act = self.tools_menu.addAction(f"{item['label']}")
+            cb = item["callback"]
+            def _invoke(_checked=False, _cb=cb, _name=item.get("tool_name", "Tool")):
+                try:
+                    _cb()
+                except Exception as exc:
+                    QMessageBox.warning(self, str(_name), f"Tool error:\n{exc}")
+            act.triggered.connect(_invoke)
+        self.tools_btn_act.setVisible(len(actions) > 0)
+
     def retranslate_ui(self):
         """Apply the active i18n language live across the main window."""
         for key, act in getattr(self, "_tb_actions", {}).values():
             act.setText(i18n.tr(key))
+        if hasattr(self, "tools_btn"):
+            self.tools_btn.setText(i18n.tr("tb.tools"))
         if self.save_act is not None:
             self.save_act.setToolTip(i18n.tr("tb.save_game_tip"))
         self.update_save_button(flash=False)
@@ -9705,6 +9759,8 @@ class MainWindow(QMainWindow):
 
         self._sync_alt_route_ui()
         self.update_player_bars()
+        if hasattr(self, "tool_manager"):
+            self.tool_manager.dispatch("move_changed", {"ply": idx, "fen": b.fen()})
 
     def _sync_alt_route_ui(self):
         if not hasattr(self, "alt_route_frame"):
@@ -10141,6 +10197,8 @@ class MainWindow(QMainWindow):
                          ("mute_brilliants_when_unfocused", s.mute_brilliants_when_unfocused)):
                 self.qs.setValue(k, v)
             self.apply_customizations()
+            if hasattr(self, "tool_manager"):
+                self.tool_manager.reload_tools()
             self.keybinds = d.result_keybinds()
             self.save_keybinds()
             if getattr(old, "language", "en") != getattr(s, "language", "en"):

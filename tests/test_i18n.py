@@ -22,7 +22,7 @@ def _write_community_lang_pack(dest: pathlib.Path, code: str, name: str, native:
         "lang_code": code,
         "native_name": native,
         "version": "1.0.0",
-        "target_app_version": "v1.21.0",
+        "target_app_version": "v1.22.0",
         "author": "Community",
         "description": f"Community translation pack for {name}.",
         "entry": "translations.json",

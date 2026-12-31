@@ -6,7 +6,7 @@
 
   **Free, open-source offline chess game review & PGN analyzer for Windows & Linux powered by Stockfish 19 — featuring Brilliant (`!!`), Great (`!`), and Tricky (`!?`) move classifications, natural-language move explanations, accuracy & rating estimates, a saved games library, F11 fullscreen, and downloadable `.hcaext` Languages & Extensions.**
 
-  ![Version](https://img.shields.io/badge/Version-v1.21.0-7a66f4?style=for-the-badge)
+  ![Version](https://img.shields.io/badge/Version-v1.22.0-7a66f4?style=for-the-badge)
   ![Downloads](https://img.shields.io/github/downloads/Flopper1-1/chess-analyzer/total?style=for-the-badge&color=26c2a3)
   ![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20Web-0078D6?style=for-the-badge)
   ![Engine](https://img.shields.io/badge/Stockfish-19%20Universal-d32f2f?style=for-the-badge)

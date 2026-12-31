@@ -576,14 +576,14 @@
       <div class="opening-copy">
         <h1>Extensions</h1>
         <p>
-          Community <code>.hcaext</code> add-ons are declarative data and media packages scanned against executable
-          code, active SVGs, and forged badges. Verified packages carry an official Ed25519 signature confirming
-          they are safe from malware and rule-breaking content.
+          Community <code>.hcaext</code> packs are declarative data and media (zero executable code).
+          <code>.hcatool</code> packages run restricted, AST-scanned Python inside a permission sandbox.
+          Verified items carry an official Ed25519 signature confirming they passed review.
         </p>
       </div>
       <div class="opening-actions">
-        <button id="openPublishBtn" class="btn btn-primary" type="button">Publish .hcaext</button>
-        <a class="btn" href="#tutorial">How to make a .hcaext</a>
+        <button id="openPublishBtn" class="btn btn-primary" type="button">Publish .hcaext / .hcatool</button>
+        <a class="btn" href="#tutorial">How to make one</a>
       </div>
     </header>
 
@@ -773,9 +773,9 @@ cd my-pack && zip -r ../my-pack.hcaext . && cd ..</pre>
       <div>
         <h3 style="margin: 0 0 8px; font-size: 0.96rem;">1. Upload &amp; scan your .hcaext</h3>
         <div class="file-drop">
-          <input id="publishFileInput" type="file" accept=".hcaext,.zip" aria-label="Select .hcaext package" />
+          <input id="publishFileInput" type="file" accept=".hcaext,.hcatool,.zip" aria-label="Select .hcaext or .hcatool package" />
           <div id="scanSummary" style="font-size: 0.88rem; color: var(--ink-muted);">
-            Select a <code>.hcaext</code> file to run client-side security and manifest checks.
+            Select a <code>.hcaext</code> or <code>.hcatool</code> file to run client-side security and manifest checks.
           </div>
         </div>
         <ul id="scanResults" class="scan-list"></ul>
@@ -823,18 +823,26 @@ cd my-pack && zip -r ../my-pack.hcaext . && cd ..</pre>
 
   <script>
     const KIND_LABELS = {
-      language: 'Language', feature: 'Tool', board: 'Board', background: 'Background / UI',
+      language: 'Language', feature: 'Tool', tool: 'Code Tool (.hcatool)', board: 'Board', background: 'Background / UI',
       pieces: 'Pieces', annotations: 'Annotations', sounds: 'Sounds', app_icon: 'App Icon',
     };
     const WHERE_LABELS = {
       language: 'Appears in Settings → Languages & Extensions',
       feature: 'Appears in Settings → Languages & Extensions',
+      tool: 'Appears in toolbar Tools menu & Settings → Languages & Extensions',
       board: 'Appears in Profile & Customizations → Board',
       background: 'Appears in Profile & Customizations → UI',
       pieces: 'Appears in Profile & Customizations → Pieces',
       annotations: 'Appears in Profile & Customizations → Annotations',
       sounds: 'Appears in Profile & Customizations → Sounds',
       app_icon: 'Appears in Profile & Customizations → App Icon',
+    };
+    const TOOL_PERM_LABELS = {
+      read_game: 'Read game data (FEN, PGN, moves, results)',
+      ui: 'User interface (Tools menu, status bar, dialogs)',
+      modify_game: 'Export or modify game files',
+      storage: 'Private tool storage (isolated JSON, max 1 MB)',
+      network: 'Internet access (sandboxed HTTPS only)',
     };
     const CREATOR_DISCLAIMERS = [
       { id: 'collects_data', title: 'Collects or sends your data', description: 'games, usernames, settings or usage stats leave your device.' },
@@ -901,7 +909,13 @@ cd my-pack && zip -r ../my-pack.hcaext . && cd ..</pre>
         label: 'Language',
         desc: 'Provide a translations.json mapping UI keys to translated strings. Appears in Languages & Extensions.',
         tree: 'lang-sv/\n├── manifest.json\n└── translations.json',
-        manifest: { id: 'lang-sv', name: 'Svenska (Swedish)', kind: 'language', lang_code: 'sv', native_name: 'Svenska', version: '1.0.0', target_app_version: 'v1.21.0', author: 'Your Name', description: 'Swedish UI translation pack.', entry: 'translations.json', disclaimers: [] },
+        manifest: { id: 'lang-sv', name: 'Svenska (Swedish)', kind: 'language', lang_code: 'sv', native_name: 'Svenska', version: '1.0.0', target_app_version: 'v1.22.0', author: 'Your Name', description: 'Swedish UI translation pack.', entry: 'translations.json', disclaimers: [] },
+      },
+      tool: {
+        label: 'Code Tool (.hcatool)',
+        desc: 'Run sandboxed Python code with declared permissions (read_game, ui, modify_game, storage, network). Rename .zip to .hcatool.',
+        tree: 'my-tool/\n├── manifest.json\n└── tool.py\n\n# Minimal tool.py:\ndef register(ctx):\n    def show_fen():\n        ctx.show_info("Current FEN", ctx.get_fen())\n    ctx.add_action("Show Current FEN", show_fen)',
+        manifest: { id: 'tool-fen-viewer', name: 'FEN Viewer Tool', kind: 'tool', entry: 'tool.py', version: '1.0.0', target_app_version: 'v1.22.0', author: 'Your Name', description: 'Adds a Tools menu action displaying the current FEN.', permissions: ['read_game', 'ui'], disclaimers: [] },
       },
     };
 
@@ -996,7 +1010,11 @@ cd my-pack && zip -r ../my-pack.hcaext . && cd ..</pre>
       const q = (searchEl.value || '').trim().toLowerCase();
       const filtered = allItems.filter((ext) => {
         if (onlyVerified && !ext.hasVerified) return false;
-        if (activeKind !== 'all' && ext.kind !== activeKind) return false;
+        if (activeKind !== 'all') {
+          if (activeKind === 'feature') {
+            if (ext.kind !== 'feature' && ext.kind !== 'tool') return false;
+          } else if (ext.kind !== activeKind) return false;
+        }
         if (!q) return true;
         return `${ext.name} ${ext.description} ${KIND_LABELS[ext.kind] || ext.kind} ${ext.id}`.toLowerCase().includes(q);
       });
@@ -1022,6 +1040,9 @@ cd my-pack && zip -r ../my-pack.hcaext . && cd ..</pre>
         const unvNote = ext.hasUnverifiedUpdate
           ? `<span class="status-pill update-note" title="An unverified newer version is available inside Versions">Update available</span>`
           : '';
+        const codeToolPill = (ext.kind === 'tool' || pv.runs_code)
+          ? '<span class="status-pill update-note" title="Runs sandboxed Python code (.hcatool)">Code Tool (.hcatool)</span>'
+          : '';
         const verCountLabel = ext.versions.length > 1 ? `${ext.versions.length} versions` : 'View details';
         return `
           <tr class="ext-row" data-ext-id="${escapeHtml(ext.id)}">
@@ -1030,7 +1051,7 @@ cd my-pack && zip -r ../my-pack.hcaext . && cd ..</pre>
                 <button class="ext-name-btn" type="button" data-open-versions="${escapeHtml(ext.id)}">${escapeHtml(ext.name)}</button>
               </div>
               <div class="trust-stack">
-                <div class="badge-line">${badge}${unvNote}</div>
+                <div class="badge-line">${badge}${codeToolPill}${unvNote}</div>
                 ${renderDisclaimersList(pv)}
               </div>
               <div class="ext-desc">${escapeHtml(ext.description)}</div>
@@ -1099,6 +1120,9 @@ cd my-pack && zip -r ../my-pack.hcaext . && cd ..</pre>
         const latestTag = isPrimary && v.verified
           ? '<span class="status-pill verified" style="opacity:0.85;">Latest verified</span>'
           : '';
+        const permItems = Array.isArray(v.permissions) && v.permissions.length
+          ? `<ul class="disclaimer-list" style="color:var(--ink-muted);margin-top:6px;">${v.permissions.map((p) => `<li><strong>Permission:</strong> ${escapeHtml(TOOL_PERM_LABELS[p] || p)}</li>`).join('')}</ul>`
+          : '';
         return `
           <div class="version-card">
             <div class="version-card-top">
@@ -1108,6 +1132,7 @@ cd my-pack && zip -r ../my-pack.hcaext . && cd ..</pre>
                   ${badge}${latestTag}
                 </div>
                 ${renderDisclaimersList(v)}
+                ${permItems}
               </div>
               <a class="dl-btn btn-sm" href="${escapeHtml(v.download_url)}" download="${escapeHtml(v.filename)}">Download v${escapeHtml(v.version)}</a>
             </div>
@@ -1293,7 +1318,7 @@ cd my-pack && zip -r ../my-pack.hcaext . && cd ..</pre>
         if (uncompSize > 10240 && compSize > 0 && uncompSize / compSize > 100) throw new Error(`Suspicious compression ratio blocked in ${norm}.`);
         const dot = norm.lastIndexOf('.');
         const ext = dot >= 0 ? norm.slice(dot).toLowerCase() : '';
-        if (!ALLOWED_EXTS.has(ext)) throw new Error(`Blocked disallowed file type "${ext || '(none)'}" (${norm}).`);
+        if (!ALLOWED_EXTS.has(ext) && ext !== '.py') throw new Error(`Blocked disallowed file type "${ext || '(none)'}" (${norm}).`);
         if (lfhOffset + 30 > u8.length || dv.getUint32(lfhOffset, true) !== 0x04034b50) throw new Error(`Corrupt local file header: ${norm}`);
         const dataStart = lfhOffset + 30 + dv.getUint16(lfhOffset + 26, true) + dv.getUint16(lfhOffset + 28, true);
         const compBytes = u8.subarray(dataStart, dataStart + compSize);
@@ -1328,6 +1353,15 @@ cd my-pack && zip -r ../my-pack.hcaext . && cd ..</pre>
           const m = txt.match(SVG_BAD_RE);
           if (m) throw new Error(`Active or external SVG content blocked ("${m[0]}") in ${norm}.`);
         }
+        if (ext === '.py') {
+          if (data.includes(0)) throw new Error(`NUL byte blocked in ${norm}.`);
+          const txt = dec.decode(data);
+          const pyBad = /\b(import\s+(?:os|sys|subprocess|shutil|pathlib|socket|http|ctypes|winreg|importlib|runpy|pickle|marshal|base64|codecs|inspect|threading|multiprocessing|webbrowser|requests|sqlite3)|from\s+(?:os|sys|subprocess|shutil|pathlib|socket|http|ctypes|winreg|importlib|runpy|pickle|marshal|base64|codecs|inspect|urllib\.request)\s+import|eval\s*\(|exec\s*\(|__import__\s*\(|open\s*\(|__subclasses__|__globals__|__bases__)\b/;
+          const pm = txt.match(pyBad);
+          if (pm) throw new Error(`Blocked unsafe Python pattern ("${pm[0]}") in ${norm}.`);
+          files.set(norm, { bytes: data, text: txt, isPy: true });
+          continue;
+        }
         files.set(norm, { bytes: data });
       }
       if (!files.has('manifest.json')) throw new Error('Missing manifest.json at archive root.');
@@ -1335,7 +1369,24 @@ cd my-pack && zip -r ../my-pack.hcaext . && cd ..</pre>
       if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) throw new Error('manifest.json must be a JSON object.');
       if (!ID_RE.test(String(manifest.id || ''))) throw new Error('Invalid manifest id (2–64 lowercase letters, numbers, ., _, -).');
       if (!manifest.name || !manifest.version || !manifest.target_app_version) throw new Error('manifest.json missing required fields.');
-      if (!ALL_KINDS.has(String(manifest.kind || '').toLowerCase())) throw new Error(`Unsupported kind: ${manifest.kind}`);
+      const kind = String(manifest.kind || '').toLowerCase();
+      if (!ALL_KINDS.has(kind)) throw new Error(`Unsupported kind: ${manifest.kind}`);
+      const pyFiles = Array.from(files.keys()).filter((k) => k.toLowerCase().endsWith('.py'));
+      if (kind !== 'tool' && pyFiles.length > 0) {
+        throw new Error(`Python files are only allowed in .hcatool (kind: "tool"), not in .hcaext (${pyFiles[0]}).`);
+      }
+      if (kind === 'tool') {
+        const entry = String(manifest.entry || 'tool.py').replace(/\\/g, '/').replace(/^\/+/, '');
+        if (!files.has(entry)) throw new Error(`Tool entry file "${entry}" not found in archive.`);
+        const perms = Array.isArray(manifest.permissions) ? manifest.permissions : [];
+        const discs = Array.isArray(manifest.disclaimers) ? manifest.disclaimers : [];
+        if (perms.includes('network') && !discs.includes('collects_data')) {
+          throw new Error('Tool permission "network" requires the "collects_data" disclaimer.');
+        }
+        if (perms.includes('modify_game') && !discs.includes('modifies_games')) {
+          throw new Error('Tool permission "modify_game" requires the "modifies_games" disclaimer.');
+        }
+      }
       if (!VER_RE.test(String(manifest.version))) throw new Error(`Invalid version: ${manifest.version} (expected 1.0.0).`);
       if (manifest.verified === true && !files.has('signature.json')) throw new Error('Forged Verified badge detected: manifest claims verified=true without signature.json.');
       if (Array.isArray(manifest.disclaimers)) for (const d of manifest.disclaimers) if (!VALID_DISCLAIMER_IDS.has(d)) throw new Error(`Unknown disclaimer ID: ${d}`);
@@ -1372,11 +1423,15 @@ cd my-pack && zip -r ../my-pack.hcaext . && cd ..</pre>
       const discs = getSelectedDisclaimers();
       const safeId = m.id.replace(/[^a-z0-9._-]/g, '_');
       const safeVer = m.version.replace(/[^a-z0-9._-]/g, '_');
-      const fname = `${safeId}_v${safeVer}.hcaext`;
+      const isTool = String(m.kind).toLowerCase() === 'tool';
+      const pkgExt = isTool ? '.hcatool' : '.hcaext';
+      const fname = `${safeId}_v${safeVer}${pkgExt}`;
       const entry = {
         id: m.id, name: m.name, kind: String(m.kind).toLowerCase(), version: m.version,
         target_app_version: m.target_app_version, author: m.author || 'Community', description: m.description || '',
-        filename: fname, size_bytes: scannedPkg.sizeBytes, size_label: scannedPkg.sizeLabel,
+        filename: fname, runs_code: isTool, package_ext: pkgExt,
+        permissions: Array.isArray(m.permissions) ? m.permissions : [],
+        size_bytes: scannedPkg.sizeBytes, size_label: scannedPkg.sizeLabel,
         sha256: scannedPkg.fileSha256, download_url: `./extensions/packages/${fname}`, verified: false, disclaimers: discs,
       };
       if (discs.includes('third_party_assets')) { entry.credits = publishCredits.value.trim(); entry.license = publishLicense.value.trim(); }
