@@ -614,6 +614,76 @@ def _bundled_app_icon_paths() -> Dict[str, str]:
     return found
 
 
+def _apply_customization_extensions(kind: str, items: List[dict]) -> List[dict]:
+    """Filter uninstalled built-ins, append installed .hcaext packs, and attach ext_meta."""
+    try:
+        import extensions
+    except Exception:
+        return items
+    out: List[dict] = []
+    for item in items:
+        item_id = str(item.get("id") or "")
+        if extensions.is_builtin_uninstalled(kind, item_id):
+            continue
+        item = dict(item)
+        item["ext_meta"] = extensions.get_customization_ext_meta(kind, item)
+        out.append(item)
+    for ext in extensions.list_installed_customization_extensions(kind):
+        ep = ext.get("path") or ""
+        ext_id = ext.get("id") or ""
+        entry_item: dict = {
+            "id": f"ext:{ext_id}",
+            "name": ext.get("name") or ext_id,
+            "locked": True,
+            "holiday": False,
+            "from_extension": True,
+            "ext_id": ext_id,
+        }
+        td = ext.get("theme_data") or {}
+        if kind == "board":
+            entry_item.update({
+                "light_hex": td.get("light_hex", "#f0d9b5"),
+                "dark_hex": td.get("dark_hex", "#b58863"),
+                "light_img": "",
+                "dark_img": "",
+                "opacity": td.get("opacity", 100),
+                "aero_glass": bool(td.get("aero_glass", False)),
+            })
+        elif kind == "background":
+            entry_item.update({
+                "window_bg": td.get("window_bg", "#2b2b2b"),
+                "panel_bg": td.get("panel_bg", "#1f1f1f"),
+                "button_bg": td.get("button_bg", "#444444"),
+                "button_border": td.get("button_border", "#555555"),
+                "header_bg": td.get("header_bg", "#333333"),
+                "text_fg": td.get("text_fg", "#dddddd"),
+                "grid_fg": td.get("grid_fg", "#333333"),
+                "image_path": "",
+            })
+        elif kind == "app_icon":
+            for fname in os.listdir(ep) if os.path.isdir(ep) else ():
+                if fname.lower().endswith((".png", ".ico")):
+                    entry_item["path"] = os.path.join(ep, fname)
+                    break
+            entry_item.setdefault("path", "")
+        elif kind == "sounds":
+            sdir = os.path.join(ep, "sounds")
+            ev, an = detect_sounds_in_folder(sdir if os.path.isdir(sdir) else ep)
+            entry_item["events"] = ev
+            entry_item["annotations"] = an
+        elif kind == "pieces":
+            pdir = os.path.join(ep, "pieces")
+            entry_item["pieces"] = detect_pieces_in_folder(pdir if os.path.isdir(pdir) else ep)
+        elif kind == "annotations":
+            idir = os.path.join(ep, "icons")
+            entry_item["mode"] = "icons"
+            entry_item["icons"] = detect_annotations_in_folder(idir if os.path.isdir(idir) else ep)
+            entry_item["styles"] = {}
+        entry_item["ext_meta"] = extensions.get_customization_ext_meta(kind, entry_item)
+        out.append(entry_item)
+    return out
+
+
 def list_selectable_app_icons(
     disable_holidays: bool = False,
     now: Optional[datetime] = None,
@@ -654,7 +724,7 @@ def list_selectable_app_icons(
                 "locked": False,
                 "holiday": False,
             })
-    return out
+    return _apply_customization_extensions("app_icon", out)
 
 
 def add_custom_app_icon(source_path: str, display_name: str = "") -> Optional[dict]:
@@ -948,7 +1018,7 @@ def list_sound_templates(
                     "events": det_ev,
                     "annotations": det_an,
                 })
-    return out
+    return _apply_customization_extensions("sounds", out)
 
 
 def get_sound_template(
@@ -1125,7 +1195,7 @@ def list_selectable_board_templates(
                 out.append(data)
             except Exception:
                 pass
-    return out
+    return _apply_customization_extensions("board", out)
 
 
 def resolve_active_board_template(
@@ -1250,7 +1320,7 @@ def list_background_templates(
                 out.append(data)
             except Exception:
                 pass
-    return out
+    return _apply_customization_extensions("background", out)
 
 
 def get_background_template(
@@ -1744,7 +1814,7 @@ def list_piece_templates(
                     "holiday": False,
                     "pieces": det,
                 })
-    return out
+    return _apply_customization_extensions("pieces", out)
 
 
 def get_piece_template(
@@ -2107,7 +2177,7 @@ def list_annotation_templates(
                     "icons": det,
                     "styles": {},
                 })
-    return out
+    return _apply_customization_extensions("annotations", out)
 
 
 def get_annotation_template(

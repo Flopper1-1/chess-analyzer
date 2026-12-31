@@ -10,7 +10,7 @@ const DICT = {
     "nav.downloads": "Downloads",
     "nav.github": "GitHub",
     "hero.h1": "Free Offline Stockfish 19 Chess Game Review & PGN Analyzer",
-    "hero.desc": "Analyze every move locally on Windows or in your browser with rating-aware expected-points accuracy, actual PGN/FEN ratings, Cheater Probability analysis (Elo, engine correlation & move timing), optional rating-adjusted annotations, Brilliant (!!), Great (!), and Tricky (!?) move detection, and a Saved Games Library.",
+    "hero.desc": "Analyze every move locally on Windows, Linux, or in your browser with rating-aware expected-points accuracy, actual PGN/FEN ratings, Cheater Probability analysis, downloadable .hcaext language packs & extensions, F11 fullscreen, Brilliant (!!), Great (!), and Tricky (!?) move detection, and a Saved Games Library.",
     "hero.btn_web": "Launch Web App (Mobile & Desktop)",
     "hero.btn_exe": "Download for Windows (.EXE)",
     "hero.btn_github": "View Source on GitHub",
@@ -327,7 +327,10 @@ const DICT = {
     "setup.choose_body": "Choose which board to start from:",
     "setup.choice_existing": "Existing Board",
     "setup.choice_chess960": "Chess960 Board",
-    "setup.choice_blank": "Blank Board"
+    "setup.choice_blank": "Blank Board",
+    "nav.extensions": "Extensions",
+    "tb.extensions": "Extensions",
+    "tb.fullscreen": "Fullscreen"
   },
   "ru": {
     "nav.web_app": "Открыть веб-версию",
@@ -654,7 +657,10 @@ const DICT = {
     "setup.choose_body": "Выберите начальную доску:",
     "setup.choice_existing": "Текущая доска",
     "setup.choice_chess960": "Доска Chess960",
-    "setup.choice_blank": "Пустая доска"
+    "setup.choice_blank": "Пустая доска",
+    "nav.extensions": "Расширения",
+    "tb.extensions": "Расширения",
+    "tb.fullscreen": "Полный экран"
   },
   "fr": {
     "nav.web_app": "Ouvrir l'app Web",
@@ -981,7 +987,10 @@ const DICT = {
     "setup.choose_body": "Choisissez l'échiquier de départ :",
     "setup.choice_existing": "Échiquier actuel",
     "setup.choice_chess960": "Échiquier Chess960",
-    "setup.choice_blank": "Échiquier vide"
+    "setup.choice_blank": "Échiquier vide",
+    "nav.extensions": "Extensions",
+    "tb.extensions": "Extensions",
+    "tb.fullscreen": "Plein écran"
   },
   "es": {
     "nav.web_app": "Abrir App Web",
@@ -1308,7 +1317,10 @@ const DICT = {
     "setup.choose_body": "Elige desde qué tablero empezar:",
     "setup.choice_existing": "Tablero actual",
     "setup.choice_chess960": "Tablero Chess960",
-    "setup.choice_blank": "Tablero vacío"
+    "setup.choice_blank": "Tablero vacío",
+    "nav.extensions": "Extensiones",
+    "tb.extensions": "Extensiones",
+    "tb.fullscreen": "Pantalla completa"
   },
   "de": {
     "nav.web_app": "Web-App starten",
@@ -1635,7 +1647,10 @@ const DICT = {
     "setup.choose_body": "Wähle das Startbrett:",
     "setup.choice_existing": "Aktuelles Brett",
     "setup.choice_chess960": "Chess960-Brett",
-    "setup.choice_blank": "Leeres Brett"
+    "setup.choice_blank": "Leeres Brett",
+    "nav.extensions": "Erweiterungen",
+    "tb.extensions": "Erweiterungen",
+    "tb.fullscreen": "Vollbild"
   },
   "pt": {
     "nav.web_app": "Abrir App Web",
@@ -1962,7 +1977,10 @@ const DICT = {
     "setup.choose_body": "Escolha qual tabuleiro usar para começar:",
     "setup.choice_existing": "Tabuleiro atual",
     "setup.choice_chess960": "Tabuleiro Chess960",
-    "setup.choice_blank": "Tabuleiro vazio"
+    "setup.choice_blank": "Tabuleiro vazio",
+    "nav.extensions": "Extensões",
+    "tb.extensions": "Extensões",
+    "tb.fullscreen": "Tela cheia"
   },
   "it": {
     "nav.web_app": "Apri Web App",
@@ -2289,7 +2307,10 @@ const DICT = {
     "setup.choose_body": "Scegli da quale scacchiera iniziare:",
     "setup.choice_existing": "Scacchiera attuale",
     "setup.choice_chess960": "Scacchiera Chess960",
-    "setup.choice_blank": "Scacchiera vuota"
+    "setup.choice_blank": "Scacchiera vuota",
+    "nav.extensions": "Estensioni",
+    "tb.extensions": "Estensioni",
+    "tb.fullscreen": "Schermo intero"
   },
   "pl": {
     "nav.web_app": "Uruchom Web App",
@@ -2616,7 +2637,10 @@ const DICT = {
     "setup.choose_body": "Wybierz szachownicę startową:",
     "setup.choice_existing": "Obecna szachownica",
     "setup.choice_chess960": "Szachownica Chess960",
-    "setup.choice_blank": "Pusta szachownica"
+    "setup.choice_blank": "Pusta szachownica",
+    "nav.extensions": "Rozszerzenia",
+    "tb.extensions": "Rozszerzenia",
+    "tb.fullscreen": "Pełny ekran"
   },
   "nl": {
     "nav.web_app": "Open Web App",
@@ -2943,7 +2967,10 @@ const DICT = {
     "setup.choose_body": "Kies met welk bord je wilt beginnen:",
     "setup.choice_existing": "Huidig bord",
     "setup.choice_chess960": "Chess960-bord",
-    "setup.choice_blank": "Leeg bord"
+    "setup.choice_blank": "Leeg bord",
+    "nav.extensions": "Extensies",
+    "tb.extensions": "Extensies",
+    "tb.fullscreen": "Volledig scherm"
   },
   "tr": {
     "nav.web_app": "Web Uygulamasını Aç",
@@ -3270,7 +3297,10 @@ const DICT = {
     "setup.choose_body": "Hangi tahtayla başlamak istediğinizi seçin:",
     "setup.choice_existing": "Mevcut Tahta",
     "setup.choice_chess960": "Chess960 Tahtası",
-    "setup.choice_blank": "Boş Tahta"
+    "setup.choice_blank": "Boş Tahta",
+    "nav.extensions": "Uzantılar",
+    "tb.extensions": "Uzantılar",
+    "tb.fullscreen": "Tam ekran"
   },
   "uk": {
     "nav.web_app": "Веб-додаток",
@@ -3597,7 +3627,10 @@ const DICT = {
     "setup.choose_body": "Оберіть початкову дошку:",
     "setup.choice_existing": "Поточна дошка",
     "setup.choice_chess960": "Дошка Chess960",
-    "setup.choice_blank": "Порожня дошка"
+    "setup.choice_blank": "Порожня дошка",
+    "nav.extensions": "Розширення",
+    "tb.extensions": "Розширення",
+    "tb.fullscreen": "На весь екран"
   },
   "zh": {
     "nav.web_app": "网页版分析器",
@@ -3924,7 +3957,10 @@ const DICT = {
     "setup.choose_body": "请选择起始棋盘：",
     "setup.choice_existing": "当前棋盘",
     "setup.choice_chess960": "Chess960 棋盘",
-    "setup.choice_blank": "空白棋盘"
+    "setup.choice_blank": "空白棋盘",
+    "nav.extensions": "扩展",
+    "tb.extensions": "扩展",
+    "tb.fullscreen": "全屏"
   },
   "ja": {
     "nav.web_app": "Web版を開く",
@@ -4251,7 +4287,10 @@ const DICT = {
     "setup.choose_body": "開始する盤面を選択してください：",
     "setup.choice_existing": "現在の盤面",
     "setup.choice_chess960": "Chess960 盤面",
-    "setup.choice_blank": "空の盤面"
+    "setup.choice_blank": "空の盤面",
+    "nav.extensions": "拡張機能",
+    "tb.extensions": "拡張機能",
+    "tb.fullscreen": "全画面"
   },
   "ko": {
     "nav.web_app": "웹 앱 열기",
@@ -4578,7 +4617,10 @@ const DICT = {
     "setup.choose_body": "시작할 보드를 선택하세요:",
     "setup.choice_existing": "현재 보드",
     "setup.choice_chess960": "Chess960 보드",
-    "setup.choice_blank": "빈 보드"
+    "setup.choice_blank": "빈 보드",
+    "nav.extensions": "확장 기능",
+    "tb.extensions": "확장 기능",
+    "tb.fullscreen": "전체 화면"
   },
   "hi": {
     "nav.web_app": "वेब ऐप खोलें",
@@ -4905,7 +4947,10 @@ const DICT = {
     "setup.choose_body": "चुनें कि किस बोर्ड से शुरू करना है:",
     "setup.choice_existing": "मौजूदा बोर्ड",
     "setup.choice_chess960": "Chess960 बोर्ड",
-    "setup.choice_blank": "खाली बोर्ड"
+    "setup.choice_blank": "खाली बोर्ड",
+    "nav.extensions": "एक्सटेंशन",
+    "tb.extensions": "एक्सटेंशन",
+    "tb.fullscreen": "फ़ुलस्क्रीन"
   },
   "ar": {
     "nav.web_app": "تطبيق الويب",
@@ -5232,7 +5277,10 @@ const DICT = {
     "setup.choose_body": "اختر الرقعة التي تريد البدء منها:",
     "setup.choice_existing": "الرقعة الحالية",
     "setup.choice_chess960": "رقعة Chess960",
-    "setup.choice_blank": "رقعة فارغة"
+    "setup.choice_blank": "رقعة فارغة",
+    "nav.extensions": "الإضافات",
+    "tb.extensions": "الإضافات",
+    "tb.fullscreen": "ملء الشاشة"
   }
 };
 

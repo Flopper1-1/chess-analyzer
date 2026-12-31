@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Extensions — Holly's Chess Analyzer</title>
+  <meta name="description" content="Download language packs, themes, piece sets, annotation packs, sounds, icons, and optional add-ons (.hcaext) for Holly's Chess Analyzer." />
+  <link rel="icon" type="image/png" href="./web/icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0d0f12;
+      --surface: #14171c;
+      --surface-subtle: #1b1f26;
+      --line: rgba(242, 239, 233, 0.11);
+      --line-strong: rgba(242, 239, 233, 0.24);
+      --ink: #f2efe9;
+      --ink-muted: #9c988f;
+      --felt: #5c8d5e;
+      --font-sans: "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--ink); text-decoration: none; }
+    a:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+    .site-nav {
+      border-bottom: 1px solid var(--line);
+      background: rgba(13, 15, 18, 0.94);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .nav-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 14px 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: -0.015em;
+    }
+    .brand img { width: 28px; height: 28px; border-radius: 6px; display: block; }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      flex-wrap: wrap;
+      font-size: 15px;
+    }
+    .nav-links a { color: var(--ink-muted); font-weight: 500; }
+    .nav-links a:hover, .nav-links a.active { color: var(--ink); font-weight: 600; text-decoration: none; }
+
+    .container { max-width: 1120px; margin: 0 auto; padding: 0 28px; }
+
+    .opening {
+      padding: 52px 0 32px;
+      border-bottom: 1px solid var(--line);
+    }
+    .opening h1 {
+      margin: 0 0 12px;
+      font-size: clamp(1.75rem, 3.6vw, 2.75rem);
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      line-height: 1.15;
+      overflow-wrap: break-word;
+    }
+    .opening p {
+      margin: 0;
+      color: var(--ink-muted);
+      max-width: 68ch;
+      font-size: 1.03rem;
+    }
+
+    .install-steps {
+      display: grid;
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+      gap: 28px;
+      padding: 22px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .step-item h2 {
+      margin: 0 0 4px;
+      font-size: 0.98rem;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .step-item p {
+      margin: 0;
+      font-size: 0.92rem;
+      color: var(--ink-muted);
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      padding: 28px 0 16px;
+    }
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .filter-btn {
+      background: transparent;
+      color: var(--ink-muted);
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      padding: 7px 13px;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .filter-btn:hover { color: var(--ink); border-color: var(--line-strong); }
+    .filter-btn.active {
+      background: var(--ink);
+      color: var(--bg);
+      border-color: var(--ink);
+    }
+
+    .search-wrap {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .search-input {
+      background: var(--surface);
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      padding: 8px 12px;
+      min-width: 240px;
+      font-family: var(--font-sans);
+      font-size: 14px;
+    }
+    .search-input:focus { outline: none; border-color: var(--line-strong); }
+    .count-label {
+      color: var(--ink-muted);
+      font-size: 13.5px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border-top: 1px solid var(--line-strong);
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 48px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 720px;
+    }
+    th, td {
+      padding: 15px 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--line);
+      vertical-align: middle;
+    }
+    th {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      background: var(--surface);
+    }
+    tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: var(--surface); }
+
+    .ext-name { font-weight: 600; font-size: 0.98rem; color: var(--ink); }
+    .ext-desc { font-size: 0.88rem; color: var(--ink-muted); margin-top: 2px; max-width: 44ch; }
+    .ext-where { font-size: 0.82rem; color: var(--ink-muted); margin-top: 3px; }
+    .mono {
+      font-family: var(--font-mono);
+      font-size: 0.86rem;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .cat-label {
+      font-size: 0.88rem;
+      color: var(--ink-muted);
+      white-space: nowrap;
+    }
+    .dl-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 36px;
+      padding: 7px 14px;
+      border-radius: 7px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--line-strong);
+      color: var(--ink);
+      font-size: 13.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      text-decoration: none;
+    }
+    .dl-btn:hover {
+      background: var(--ink);
+      color: var(--bg);
+      text-decoration: none;
+    }
+
+    .empty-row {
+      padding: 36px 14px;
+      text-align: center;
+      color: var(--ink-muted);
+    }
+
+    footer {
+      border-top: 1px solid var(--line);
+      padding: 28px 0 44px;
+      color: var(--ink-muted);
+      font-size: 0.9rem;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    @media (max-width: 820px) {
+      .nav-inner, .container { padding-left: 18px; padding-right: 18px; }
+      .install-steps { grid-template-columns: 1fr; gap: 14px; }
+      .search-input { min-width: 0; width: 100%; }
+      .search-wrap { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <nav class="site-nav" aria-label="Primary Navigation">
+    <div class="nav-inner">
+      <a class="brand" href="./index.html">
+        <img src="./web/icon.png" alt="Holly's Chess Analyzer" width="28" height="28" />
+        <span>Holly's Chess Analyzer</span>
+      </a>
+      <div class="nav-links">
+        <a href="./index.html">Home</a>
+        <a href="./app.html">Launch Web App</a>
+        <a href="./extensions.html" class="active">Extensions</a>
+        <a href="https://github.com/Flopper1-1/chess-analyzer/releases">Downloads</a>
+        <a href="https://github.com/Flopper1-1/chess-analyzer">GitHub</a>
+        <a href="https://github.com/Flopper1-1/chess-analyzer/issues" target="_blank" rel="noopener">Report a Bug</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container">
+    <header class="opening">
+      <h1>Extensions &amp; Language Packs</h1>
+      <p>
+        Only English ships built into Holly's Chess Analyzer. Download any language pack, board, theme, piece set,
+        annotation pack, sound pack, icon, or add-on below as a <code>.hcaext</code> file and install it offline.
+      </p>
+    </header>
+
+    <section class="install-steps" aria-label="How to install extensions">
+      <div class="step-item">
+        <h2>Installing packages</h2>
+        <p>Download any <code>.hcaext</code> file below, then drag it onto the main window or use Settings → Languages &amp; Extensions.</p>
+      </div>
+      <div class="step-item">
+        <h2>Managing &amp; removing</h2>
+        <p>Enable, disable, or delete languages and tools in Languages &amp; Extensions. Uninstall themes in Profile &amp; Customizations.</p>
+      </div>
+    </section>
+
+    <section aria-label="Extension catalog">
+      <div class="toolbar">
+        <div class="filters" id="filterBar" role="tablist" aria-label="Filter extensions by category">
+          <button class="filter-btn active" data-kind="all" type="button">All</button>
+          <button class="filter-btn" data-kind="language" type="button">Languages</button>
+          <button class="filter-btn" data-kind="feature" type="button">Tools</button>
+          <button class="filter-btn" data-kind="board" type="button">Boards</button>
+          <button class="filter-btn" data-kind="background" type="button">Backgrounds</button>
+          <button class="filter-btn" data-kind="pieces" type="button">Pieces</button>
+          <button class="filter-btn" data-kind="annotations" type="button">Annotations</button>
+          <button class="filter-btn" data-kind="sounds" type="button">Sounds</button>
+          <button class="filter-btn" data-kind="app_icon" type="button">App Icons</button>
+        </div>
+        <div class="search-wrap">
+          <input id="searchInput" class="search-input" type="search" placeholder="Search extensions..." aria-label="Search extensions" />
+          <span id="countLabel" class="count-label">Loading...</span>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Extension</th>
+              <th>Category</th>
+              <th>Version</th>
+              <th>Made for</th>
+              <th>Size</th>
+              <th>Download</th>
+            </tr>
+          </thead>
+          <tbody id="catalogBody">
+            <tr><td class="empty-row" colspan="6">Loading extension catalog...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer>
+      <div>Holly's Chess Analyzer · Licensed under GPLv3</div>
+      <div>
+        <a href="./index.html">Home</a> ·
+        <a href="./app.html">Web App</a> ·
+        <a href="https://github.com/Flopper1-1/chess-analyzer/releases">Releases</a>
+      </div>
+    </footer>
+  </main>
+
+  <script>
+    const KIND_LABELS = {
+      language: 'Language',
+      feature: 'Tool',
+      board: 'Board',
+      background: 'Background / UI',
+      pieces: 'Pieces',
+      annotations: 'Annotations',
+      sounds: 'Sounds',
+      app_icon: 'App Icon',
+    };
+
+    const WHERE_LABELS = {
+      language: 'Appears in Settings → Languages & Extensions',
+      feature: 'Appears in Settings → Languages & Extensions',
+      board: 'Appears in Profile & Customizations → Board',
+      background: 'Appears in Profile & Customizations → UI',
+      pieces: 'Appears in Profile & Customizations → Pieces',
+      annotations: 'Appears in Profile & Customizations → Annotations',
+      sounds: 'Appears in Profile & Customizations → Sounds',
+      app_icon: 'Appears in Profile & Customizations → App Icon',
+    };
+
+    let allItems = [];
+    let activeKind = 'all';
+
+    const bodyEl = document.getElementById('catalogBody');
+    const countEl = document.getElementById('countLabel');
+    const searchEl = document.getElementById('searchInput');
+
+    function escapeHtml(s) {
+      return String(s || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function render() {
+      const q = (searchEl.value || '').trim().toLowerCase();
+      const filtered = allItems.filter((item) => {
+        if (activeKind !== 'all' && item.kind !== activeKind) return false;
+        if (!q) return true;
+        const hay = `${item.name} ${item.description} ${KIND_LABELS[item.kind] || item.kind} ${item.id}`.toLowerCase();
+        return hay.includes(q);
+      });
+
+      countEl.textContent = `Showing ${filtered.length} of ${allItems.length}`;
+
+      if (!filtered.length) {
+        bodyEl.innerHTML = '<tr><td class="empty-row" colspan="6">No extensions match your filter.</td></tr>';
+        return;
+      }
+
+      bodyEl.innerHTML = filtered.map((item) => `
+        <tr>
+          <td>
+            <div class="ext-name">${escapeHtml(item.name)}</div>
+            <div class="ext-desc">${escapeHtml(item.description)}</div>
+            <div class="ext-where">${escapeHtml(WHERE_LABELS[item.kind] || '')}</div>
+          </td>
+          <td class="cat-label">${escapeHtml(KIND_LABELS[item.kind] || item.kind)}</td>
+          <td class="mono">${escapeHtml(item.version)}</td>
+          <td class="mono">${escapeHtml(item.target_app_version)}</td>
+          <td class="mono">${escapeHtml(item.size_label)}</td>
+          <td>
+            <a class="dl-btn" href="${escapeHtml(item.download_url)}" download="${escapeHtml(item.filename)}">Download</a>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    document.querySelectorAll('.filter-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.filter-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        activeKind = btn.dataset.kind || 'all';
+        render();
+      });
+    });
+
+    searchEl.addEventListener('input', render);
+
+    fetch('./extensions/catalog.json', { cache: 'no-store' })
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+      .then((data) => {
+        allItems = Array.isArray(data.extensions) ? data.extensions : [];
+        render();
+      })
+      .catch((err) => {
+        countEl.textContent = 'Catalog unavailable';
+        bodyEl.innerHTML = `<tr><td class="empty-row" colspan="6">Could not load extension catalog (${escapeHtml(err.message)}). Reload the page to retry.</td></tr>`;
+      });
+  </script>
+</body>
+</html>

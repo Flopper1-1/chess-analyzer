@@ -46,6 +46,7 @@ import accuracy as ACC
 import fairplay as FP
 import library as LIB
 import themes
+import extensions
 import updater
 import explanations as EX
 import i18n
@@ -295,6 +296,7 @@ DEFAULT_KEYBINDS = [
     ("open_pgn", "Open / Paste PGN", "Ctrl+O"),
     ("save_library", "Save to library", "Ctrl+S"),
     ("open_library", "Open library", "Ctrl+L"),
+    ("toggle_fullscreen", "Toggle fullscreen", "F11"),
 ]
 
 
@@ -2237,6 +2239,30 @@ class ProfileDialog(QDialog):
         self._build_pieces_tab()
         self._build_annotations_tab()
 
+        # Unified extension status & Uninstall bar for the 6 customization tabs
+        self.ext_bar = QFrame()
+        self.ext_bar.setFrameShape(QFrame.StyledPanel)
+        eb_lay = QHBoxLayout(self.ext_bar)
+        eb_lay.setContentsMargins(10, 6, 10, 6)
+        eb_lay.setSpacing(8)
+        self.ext_meta_lbl = QLabel("")
+        self.ext_meta_lbl.setStyleSheet("font-size:12px;")
+        eb_lay.addWidget(self.ext_meta_lbl, 1)
+        self.btn_uninstall_ext = QPushButton(i18n.tr("ext.cust_uninstall"))
+        self.btn_uninstall_ext.clicked.connect(self._uninstall_current_cust_ext)
+        eb_lay.addWidget(self.btn_uninstall_ext)
+        self.btn_install_cust_ext = QPushButton(i18n.tr("ext.btn_install"))
+        self.btn_install_cust_ext.clicked.connect(self._install_cust_ext_file)
+        eb_lay.addWidget(self.btn_install_cust_ext)
+        self.btn_browse_cust_ext = QPushButton(i18n.tr("ext.btn_get_more"))
+        self.btn_browse_cust_ext.clicked.connect(
+            lambda: (QDesktopServices.openUrl(QUrl(extensions.EXTENSIONS_WEBSITE_URL)) or webbrowser.open(extensions.EXTENSIONS_WEBSITE_URL))
+        )
+        eb_lay.addWidget(self.btn_browse_cust_ext)
+        lay.addWidget(self.ext_bar)
+        self.tabs.currentChanged.connect(lambda _idx=0: self._refresh_cust_ext_bar())
+        self._refresh_cust_ext_bar()
+
         bb = QDialogButtonBox()
         self.btn_ok = bb.addButton(QDialogButtonBox.Ok)
         self.btn_close = bb.addButton(QDialogButtonBox.Close)
@@ -2460,6 +2486,101 @@ class ProfileDialog(QDialog):
         )
         self._on_icon_changed()
 
+    def _current_cust_context(self):
+        idx = self.tabs.currentIndex() if hasattr(self, "tabs") else -1
+        mapping = {
+            2: ("app_icon", getattr(self, "icon_chips", None), self._reload_icon_list, "_sel_app_icon"),
+            3: ("sounds", getattr(self, "sound_chips", None), self._reload_sound_list, "_sel_sound"),
+            4: ("board", getattr(self, "board_chips", None), self._reload_board_list, "_sel_board"),
+            5: ("background", getattr(self, "bg_chips", None), self._reload_bg_list, "_sel_bg"),
+            6: ("pieces", getattr(self, "pieces_chips", None), self._reload_pieces_list, "_sel_pieces"),
+            7: ("annotations", getattr(self, "anno_chips", None), self._reload_anno_list, "_sel_annotations"),
+        }
+        return mapping.get(idx)
+
+    def _refresh_cust_ext_bar(self):
+        if not hasattr(self, "ext_bar"):
+            return
+        ctx = self._current_cust_context()
+        if not ctx:
+            self.ext_bar.setVisible(False)
+            return
+        self.ext_bar.setVisible(True)
+        kind, chips, _reload_fn, _attr = ctx
+        item = chips.current_template() if chips is not None else None
+        if not item:
+            self.ext_meta_lbl.setText("")
+            self.btn_uninstall_ext.setEnabled(False)
+            return
+        meta = item.get("ext_meta") or extensions.get_customization_ext_meta(kind, item)
+        if meta.get("is_default"):
+            self.ext_meta_lbl.setText(i18n.tr("ext.cust_default_meta"))
+            self.btn_uninstall_ext.setEnabled(False)
+        elif meta.get("is_custom"):
+            self.ext_meta_lbl.setText(item.get("name", ""))
+            self.btn_uninstall_ext.setEnabled(False)
+        else:
+            self.ext_meta_lbl.setText(
+                i18n.tr(
+                    "ext.cust_meta",
+                    version=meta.get("version", "1.0.0"),
+                    target=meta.get("target_app_version", APP_VERSION),
+                    size=meta.get("size_label", ""),
+                )
+            )
+            self.btn_uninstall_ext.setEnabled(bool(meta.get("uninstallable")))
+
+    def _uninstall_current_cust_ext(self):
+        ctx = self._current_cust_context()
+        if not ctx:
+            return
+        kind, chips, reload_fn, attr = ctx
+        item = chips.current_template() if chips is not None else None
+        if not item:
+            return
+        name = item.get("name") or item.get("id")
+        if not _shift_held():
+            if QMessageBox.question(
+                self,
+                i18n.tr("ext.confirm_uninstall_title"),
+                i18n.tr("ext.confirm_uninstall_msg", name=name),
+            ) != QMessageBox.Yes:
+                return
+        if extensions.uninstall_customization(kind, str(item.get("id") or "")):
+            setattr(self, attr, extensions.CORE_DEFAULTS[kind])
+            reload_fn()
+            self._refresh_cust_ext_bar()
+
+    def _install_cust_ext_file(self):
+        p, _ = QFileDialog.getOpenFileName(
+            self, i18n.tr("ext.select_file_title"), "", i18n.tr("ext.file_filter")
+        )
+        if not p:
+            return
+        try:
+            info = extensions.install_hcaext(p)
+        except Exception as exc:
+            QMessageBox.warning(self, i18n.tr("ext.install_err_title"), i18n.tr("ext.install_err_msg", err=exc))
+            return
+        QMessageBox.information(
+            self,
+            i18n.tr("ext.installed_ok_title"),
+            i18n.tr(
+                "ext.installed_ok_msg",
+                name=info["name"],
+                version=info["version"],
+                target=info["target_app_version"],
+                size=info["size_label"],
+            ),
+        )
+        self._reload_icon_list()
+        self._reload_sound_list()
+        self._reload_board_list()
+        self._reload_bg_list()
+        self._reload_pieces_list()
+        self._reload_anno_list()
+        self._refresh_cust_ext_bar()
+
     def _on_icon_changed(self):
         item = self.icon_chips.current_template()
         if not item:
@@ -2475,6 +2596,7 @@ class ProfileDialog(QDialog):
         elif not item["locked"]:
             desc = i18n.tr("prof.icon_custom")
         self.app_icon_info.setText(f"<b>{item['name']}</b><br>{desc}")
+        self._refresh_cust_ext_bar()
 
     def _add_custom_icon(self):
         p, _ = QFileDialog.getOpenFileName(
@@ -2675,6 +2797,7 @@ class ProfileDialog(QDialog):
             btn_play.setEnabled(has_file)
             btn_set.setEnabled(not locked)
             btn_clr.setEnabled((not locked) and bool(path))
+        self._refresh_cust_ext_bar()
 
     def _preview_sound_slot(self, category: str, key: str):
         tpl = self.sound_chips.current_template()
@@ -2866,6 +2989,7 @@ class ProfileDialog(QDialog):
                   self.btn_png_light, self.btn_png_dark, self.board_opacity_slider, self.board_aero_chk,
                   self.btn_save_board, self.btn_del_board):
             w.setEnabled(not locked)
+        self._refresh_cust_ext_bar()
 
     def _create_board_tpl(self):
         nm, ok = QInputDialog.getText(self, i18n.tr("prof.new_board_title"), i18n.tr("prof.new_board_prompt"), QLineEdit.Normal, i18n.tr("prof.my_board"))
@@ -3189,6 +3313,7 @@ class ProfileDialog(QDialog):
             self.eff_density_slider, self.eff_speed_slider, self.btn_reset_all_colors,
         ):
             w.setEnabled(not locked)
+        self._refresh_cust_ext_bar()
         bg_id = bg.get("id", "")
         if bg_id == "halloween":
             desc = i18n.tr("prof.ui_halloween")
@@ -3204,6 +3329,7 @@ class ProfileDialog(QDialog):
             desc = i18n.tr("prof.ui_custom_cols", ui=bg.get("ui_color", ""), acc=bg.get("accent_color", ""))
         self.bg_info.setText(f"<b>{bg['name']}</b><br>{desc}")
         self._refresh_color_controls()
+        self._refresh_cust_ext_bar()
 
     def _refresh_color_controls(self):
         bg = themes.get_background_template(self._sel_bg, disable_holidays=self._disable_holidays)
@@ -3565,6 +3691,7 @@ class ProfileDialog(QDialog):
             st.setToolTip(path if has_img else i18n.tr("prof.default_glyph"))
             btn_set.setEnabled(not locked)
             btn_clr.setEnabled((not locked) and bool(path))
+        self._refresh_cust_ext_bar()
 
     def _create_pieces_tpl(self):
         nm, ok = QInputDialog.getText(self, i18n.tr("prof.new_pieces_title"), i18n.tr("prof.new_pieces_prompt"), QLineEdit.Normal, i18n.tr("prof.my_pieces"))
@@ -3841,6 +3968,7 @@ class ProfileDialog(QDialog):
             self._paint_btn(btn, col)
 
         self.refresh_icons(tpl)
+        self._refresh_cust_ext_bar()
 
     def _create_anno_tpl(self):
         nm, ok = QInputDialog.getText(
@@ -4318,10 +4446,10 @@ class SettingsDialog(QDialog):
         l3.addWidget(self.events_box)
         l3.addStretch(1)
 
-        # ---- language tab
+        # ---- languages & extensions tab
         page_lang = QWidget()
         l_lang = QVBoxLayout(page_lang)
-        tabs.addTab(page_lang, i18n.tr("settings.language"))
+        tabs.addTab(page_lang, i18n.tr("settings.tab_lang_ext"))
         lang_form = QFormLayout()
         self.language = QComboBox()
         for code, label in i18n.get_localized_languages():
@@ -4329,7 +4457,55 @@ class SettingsDialog(QDialog):
         self.language.setCurrentIndex(max(0, self.language.findData(getattr(s, "language", "en"))))
         lang_form.addRow(i18n.tr("settings.language"), self.language)
         l_lang.addLayout(lang_form)
-        l_lang.addStretch(1)
+
+        ext_note = QLabel(i18n.tr("ext.lang_note"))
+        ext_note.setWordWrap(True)
+        ext_note.setStyleSheet("font-size:11px;")
+        l_lang.addWidget(ext_note)
+
+        l_lang.addWidget(QLabel(f"<b>{i18n.tr('ext.installed_label')}</b>"))
+        self.ext_table = QTableWidget(0, 5)
+        self.ext_table.setHorizontalHeaderLabels([
+            i18n.tr("ext.col_name"),
+            i18n.tr("ext.col_version"),
+            i18n.tr("ext.col_target"),
+            i18n.tr("ext.col_size"),
+            i18n.tr("ext.col_status"),
+        ])
+        self.ext_table.verticalHeader().setVisible(False)
+        self.ext_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.ext_table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.ext_table.setSelectionMode(QAbstractItemView.SingleSelection)
+        eh = self.ext_table.horizontalHeader()
+        eh.setSectionResizeMode(0, QHeaderView.Stretch)
+        for ci in (1, 2, 3, 4):
+            eh.setSectionResizeMode(ci, QHeaderView.ResizeToContents)
+        self.ext_table.itemSelectionChanged.connect(self._sync_ext_buttons)
+        l_lang.addWidget(self.ext_table, 1)
+
+        self.ext_empty_lbl = QLabel(i18n.tr("ext.empty_hint"))
+        self.ext_empty_lbl.setWordWrap(True)
+        self.ext_empty_lbl.setStyleSheet("font-size:11px;color:#999;")
+        l_lang.addWidget(self.ext_empty_lbl)
+
+        ext_btns = QHBoxLayout()
+        self.btn_ext_toggle = QPushButton(i18n.tr("ext.btn_toggle_disable"))
+        self.btn_ext_toggle.clicked.connect(self._toggle_selected_extension)
+        self.btn_ext_delete = QPushButton(i18n.tr("ext.btn_delete"))
+        self.btn_ext_delete.clicked.connect(self._delete_selected_extension)
+        self.btn_ext_install = QPushButton(i18n.tr("ext.btn_install"))
+        self.btn_ext_install.clicked.connect(self._install_extension_dialog)
+        self.btn_ext_browse = QPushButton(i18n.tr("ext.btn_get_more"))
+        self.btn_ext_browse.clicked.connect(
+            lambda: (QDesktopServices.openUrl(QUrl(extensions.EXTENSIONS_WEBSITE_URL)) or webbrowser.open(extensions.EXTENSIONS_WEBSITE_URL))
+        )
+        ext_btns.addWidget(self.btn_ext_toggle)
+        ext_btns.addWidget(self.btn_ext_delete)
+        ext_btns.addStretch(1)
+        ext_btns.addWidget(self.btn_ext_install)
+        ext_btns.addWidget(self.btn_ext_browse)
+        l_lang.addLayout(ext_btns)
+        self._refresh_extensions_table()
 
         self._restart_requested = False
         self._restart_discard_settings = False
@@ -4386,6 +4562,107 @@ class SettingsDialog(QDialog):
         if not self._last_update_error:
             return
         UpdateErrorDialog(self._last_update_error, self).exec()
+
+    def _refresh_language_combo(self, preferred: Optional[str] = None):
+        cur = preferred if preferred is not None else (self.language.currentData() or "en")
+        self.language.blockSignals(True)
+        self.language.clear()
+        for code, label in i18n.get_localized_languages():
+            self.language.addItem(label, code)
+        idx = self.language.findData(cur)
+        self.language.setCurrentIndex(idx if idx >= 0 else 0)
+        self.language.blockSignals(False)
+
+    def _refresh_extensions_table(self):
+        if not hasattr(self, "ext_table"):
+            return
+        exts = extensions.list_le_extensions()
+        self._le_exts = exts
+        self.ext_table.setRowCount(len(exts))
+        for r_i, ex in enumerate(exts):
+            it_name = QTableWidgetItem(ex.get("name") or ex.get("id"))
+            it_name.setData(Qt.UserRole, ex.get("id"))
+            it_name.setToolTip(ex.get("description") or "")
+            self.ext_table.setItem(r_i, 0, it_name)
+            self.ext_table.setItem(r_i, 1, QTableWidgetItem(ex.get("version") or "1.0.0"))
+            self.ext_table.setItem(r_i, 2, QTableWidgetItem(ex.get("target_app_version") or APP_VERSION))
+            self.ext_table.setItem(r_i, 3, QTableWidgetItem(ex.get("size_label") or ""))
+            status_txt = i18n.tr("ext.status_enabled") if ex.get("enabled", True) else i18n.tr("ext.status_disabled")
+            self.ext_table.setItem(r_i, 4, QTableWidgetItem(status_txt))
+        self.ext_empty_lbl.setVisible(len(exts) == 0)
+        self._sync_ext_buttons()
+
+    def _selected_ext(self):
+        row = self.ext_table.currentRow() if hasattr(self, "ext_table") else -1
+        exts = getattr(self, "_le_exts", []) or []
+        if 0 <= row < len(exts):
+            return exts[row]
+        return None
+
+    def _sync_ext_buttons(self):
+        ex = self._selected_ext()
+        has_sel = ex is not None
+        self.btn_ext_toggle.setEnabled(has_sel)
+        self.btn_ext_delete.setEnabled(has_sel)
+        if ex is not None:
+            self.btn_ext_toggle.setText(
+                i18n.tr("ext.btn_toggle_disable") if ex.get("enabled", True) else i18n.tr("ext.btn_toggle_enable")
+            )
+
+    def _toggle_selected_extension(self):
+        ex = self._selected_ext()
+        if not ex:
+            return
+        extensions.set_extension_enabled(ex["id"], not bool(ex.get("enabled", True)))
+        self._refresh_extensions_table()
+        self._refresh_language_combo()
+
+    def _delete_selected_extension(self):
+        ex = self._selected_ext()
+        if not ex:
+            return
+        if not _shift_held():
+            if QMessageBox.question(
+                self,
+                i18n.tr("ext.confirm_delete_title"),
+                i18n.tr("ext.confirm_delete_msg", name=ex.get("name") or ex["id"]),
+            ) != QMessageBox.Yes:
+                return
+        extensions.delete_extension(ex["id"])
+        self._refresh_extensions_table()
+        self._refresh_language_combo()
+
+    def _install_extension_dialog(self):
+        p, _ = QFileDialog.getOpenFileName(
+            self, i18n.tr("ext.select_file_title"), "", i18n.tr("ext.file_filter")
+        )
+        if not p:
+            return
+        try:
+            info = extensions.install_hcaext(p)
+        except Exception as exc:
+            QMessageBox.warning(self, i18n.tr("ext.install_err_title"), i18n.tr("ext.install_err_msg", err=exc))
+            return
+        if info.get("kind") in extensions.CUSTOMIZATION_KINDS:
+            QMessageBox.information(
+                self,
+                i18n.tr("ext.installed_ok_title"),
+                i18n.tr("ext.installed_cust_msg", name=info["name"], version=info["version"], size=info["size_label"]),
+            )
+        else:
+            QMessageBox.information(
+                self,
+                i18n.tr("ext.installed_ok_title"),
+                i18n.tr(
+                    "ext.installed_ok_msg",
+                    name=info["name"],
+                    version=info["version"],
+                    target=info["target_app_version"],
+                    size=info["size_label"],
+                ),
+            )
+        self._refresh_extensions_table()
+        self._refresh_language_combo(preferred=info.get("lang_code") if info.get("kind") == "language" else None)
 
     def _on_changelog_selected(self, idx: int):
         txt = self.changelog_combo.itemData(idx) if hasattr(self, "changelog_combo") else ""
@@ -6241,7 +6518,47 @@ class MainWindow(QMainWindow):
 
     def dropEvent(self, e):
         for u in e.mimeData().urls():
-            self.load_path(u.toLocalFile()); break
+            path = u.toLocalFile()
+            if path and path.lower().endswith(".hcaext"):
+                try:
+                    info = extensions.install_hcaext(path)
+                    msg_key = "ext.installed_cust_msg" if info.get("kind") in extensions.CUSTOMIZATION_KINDS else "ext.installed_ok_msg"
+                    QMessageBox.information(
+                        self,
+                        i18n.tr("ext.installed_ok_title"),
+                        i18n.tr(
+                            msg_key,
+                            name=info["name"],
+                            version=info["version"],
+                            target=info["target_app_version"],
+                            size=info["size_label"],
+                        ),
+                    )
+                    self.apply_customizations()
+                    self.retranslate_ui()
+                except Exception as exc:
+                    QMessageBox.warning(self, i18n.tr("ext.install_err_title"), i18n.tr("ext.install_err_msg", err=exc))
+            elif path:
+                self.load_path(path)
+            break
+
+    def toggle_fullscreen(self):
+        zen = extensions.is_feature_enabled("ext-zen-fullscreen")
+        if self.isFullScreen():
+            self.showNormal()
+            if hasattr(self, "tb"):
+                self.tb.setVisible(True)
+        else:
+            if zen and hasattr(self, "tb"):
+                self.tb.setVisible(False)
+            self.showFullScreen()
+
+    def keyPressEvent(self, e):
+        if e.key() == Qt.Key_Escape and self.isFullScreen():
+            self.toggle_fullscreen()
+            e.accept()
+            return
+        super().keyPressEvent(e)
 
     def _keybind_callbacks(self):
         return {
@@ -6259,6 +6576,7 @@ class MainWindow(QMainWindow):
             "open_pgn": self.open_or_paste,
             "save_library": self.save_to_library,
             "open_library": self.open_library,
+            "toggle_fullscreen": self.toggle_fullscreen,
         }
 
     def load_keybinds(self) -> dict:
@@ -7136,7 +7454,11 @@ class MainWindow(QMainWindow):
                 tip += " – " + i18n.tr("tip.best_was", best=r.best_san)
             it.setToolTip(tip)
         self.table.setItem(row, 2, it)
-        self.table.setItem(row, 3, QTableWidgetItem(r.eval_after_text if r else ""))
+        eval_cell = r.eval_after_text if r else ""
+        if r and extensions.is_feature_enabled("ext-eval-delta") and r.cp_before is not None and r.cp_after is not None:
+            delta = (r.cp_after - r.cp_before) / 100.0
+            eval_cell = f"{eval_cell} (Δ{delta:+.2f})"
+        self.table.setItem(row, 3, QTableWidgetItem(eval_cell))
         plies = self.clock_data.get("plies", [])
         mt = (r.move_time_text if r and r.move_time_text else "") or (
             plies[k]["move_time_text"] if k < len(plies) else "")
@@ -7194,7 +7516,10 @@ class MainWindow(QMainWindow):
             copy.headers["ECO"], copy.headers["Opening"] = last_open
         copy.headers["Annotator"] = "%s (Stockfish, depth %d)" % (APP_TITLE, self.settings.depth)
         exporter = chess.pgn.StringExporter(headers=True, variations=False, comments=True)
-        return copy.accept(exporter)
+        out = copy.accept(exporter)
+        if extensions.is_feature_enabled("ext-clean-pgn-export"):
+            out = re.sub(r"\s*\[%clk\s+[^\]]+\]", "", out)
+        return out
 
     def save_game(self):
         if not self.games:

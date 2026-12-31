@@ -19,18 +19,19 @@ try:
 except Exception:
     certifi = None
 
-APP_VERSION = "v1.19.1"
+APP_VERSION = "v1.20.0"
 GITHUB_REPO = "Flopper1-1/chess-analyzer"
 RELEASES_LATEST_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 RELEASES_LIST_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases"
 RELEASES_PAGE_URL = f"https://github.com/{GITHUB_REPO}/releases/latest"
 
 CURRENT_CHANGELOG = (
-    "Holly's Chess Analyzer v1.19.1\n\n"
-    "• Fixed Set Up Position Drag Crash: Resolved a PySide6 TypeError when dragging pieces out of the Set Up Position palette.\n"
-    "• Crash Menu Restart Option: Added a 'Restart App' button directly inside the crash report dialog so you can relaunch cleanly after an unexpected error.\n"
-    "• Merged Board Setup Menu (Desktop & Web): Combined 'Set Up Board Position' and 'New Blank Board' into one button in the File menu that lets you start from your Existing Board, a randomized Chess960 Board, or a Blank Board.\n"
-    "• 16-Language Parity: Added translations for all new crash-restart and setup-choice prompts across all 16 supported languages."
+    "Holly's Chess Analyzer v1.20.0\n\n"
+    "• Languages & Extensions System: English is now built in and all other languages, themes, piece sets, annotation packs, sounds, app icons, and optional feature add-ons are packaged as downloadable .hcaext extensions with version, compatibility, and file size metadata.\n"
+    "• Manage Extensions in Settings: Renamed the Language tab to 'Languages & Extensions' where you can install, enable, disable, or delete language and feature extensions. Customization packs appear in their normal Profile & Customizations tabs with an Uninstall button.\n"
+    "• F11 Fullscreen Mode (Desktop & Web): Press F11 anytime to toggle fullscreen (Esc exits on desktop), plus an optional Zen Fullscreen Focus extension.\n"
+    "• Linux Support: Verified on Ubuntu 24.04 with PySide6 and Stockfish (added Linux install guide to README and website).\n"
+    "• Web Piece-Drag Fix: Dragging pieces from the setup palette on the website now displays only the piece icon instead of the button box."
 )
 
 

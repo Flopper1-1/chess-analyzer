@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./web/css/app.css?v=1.19.1" />
+  <link rel="stylesheet" href="./web/css/app.css?v=1.20.0" />
 </head>
 <body>
   <div class="app-shell">
@@ -30,6 +30,8 @@
         <button class="tb-btn" id="btnLibrary" type="button" data-i18n="tb.library">Library</button>
         <button class="tb-btn" id="btnSave" type="button" title="Save to Library (Shift-click skips rename prompt)" data-i18n-title="tb.save_tip" data-i18n="tb.save">Save Game</button>
         <button class="tb-btn" id="btnSettings" type="button" data-i18n="tb.settings">Settings</button>
+        <a class="tb-btn" id="btnExtensions" href="./extensions.html" data-i18n="tb.extensions">Extensions</a>
+        <button class="tb-btn" id="btnFullscreen" type="button" title="Fullscreen (F11)" data-i18n="tb.fullscreen">Fullscreen</button>
         <a class="tb-btn" id="btnReportBug" href="https://github.com/Flopper1-1/chess-analyzer/issues" target="_blank" rel="noopener" data-i18n="tb.report_bug">Report a Bug</a>
         <button class="tb-btn" id="btnSocials" type="button" data-i18n="tb.socials">Socials</button>
         <select id="langSelect" class="lang-select" aria-label="Language"></select>
@@ -427,6 +429,6 @@
 
   <div class="toast hidden" id="toast"></div>
 
-  <script type="module" src="./web/js/app.js?v=1.19.1"></script>
+  <script type="module" src="./web/js/app.js?v=1.20.0"></script>
 </body>
 </html>

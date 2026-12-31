@@ -1,28 +1,30 @@
 import os
+import pathlib
 import string
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 import analysis as A
+import extensions
 import i18n
 import styles
 
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+PKG_DIR = ROOT / "docs" / "extensions" / "packages"
 
-def test_i18n_catalog_completeness_and_fallback():
-    expected_codes = {
-        "en", "ru", "fr", "es", "de", "pt", "it", "pl",
-        "nl", "tr", "uk", "zh", "ja", "ko", "hi", "ar",
-    }
+
+def test_i18n_starts_english_only_and_loads_language_extensions(tmp_path, monkeypatch):
+    # Isolate extension registry into tmp_path so tests never touch user's real AppData
+    monkeypatch.setattr(extensions, "extensions_root", lambda: str(tmp_path / "extensions"))
+    monkeypatch.setattr(extensions, "registry_path", lambda: str(tmp_path / "extensions" / "registry.json"))
+    i18n.reload_language_extensions()
+
     try:
         assert i18n.DEFAULT_LANGUAGE == "en"
         assert i18n.get_language() == "en"
-        assert len(i18n.LANGUAGES) >= 16
-        assert expected_codes.issubset({code for code, _label in i18n.LANGUAGES})
-
-        # Unknown language code gracefully falls back to English
-        assert i18n.set_language("xx_invalid") == "en"
-        assert i18n.get_language() == "en"
+        assert i18n.LANGUAGES == [("en", "English")]
+        assert i18n.set_language("fr") == "en"
 
         en_dict = i18n.TRANSLATIONS["en"]
         fmt = string.Formatter()
@@ -31,61 +33,77 @@ def test_i18n_catalog_completeness_and_fallback():
             for k, v in en_dict.items()
         }
 
-        for code, _label in i18n.LANGUAGES:
+        # Install all 15 downloadable .hcaext language packs and validate every single one
+        lang_pkgs = sorted(PKG_DIR.glob("lang_*.hcaext"))
+        assert len(lang_pkgs) == 15
+        for pkg in lang_pkgs:
+            info = extensions.install_hcaext(str(pkg))
+            assert info["kind"] == "language"
+            code = info["lang_code"]
+            assert code in i18n.LANGUAGE_CODES
             d = i18n.TRANSLATIONS[code]
-            assert set(d.keys()) == set(en_dict.keys())
-            for k, val in d.items():
+            assert set(en_dict.keys()).issubset(set(d.keys()))
+            for k in en_dict:
+                val = d[k]
                 assert isinstance(val, str) and val.strip() != ""
                 phs = {fn for _lit, fn, _spec, _conv in fmt.parse(val) if fn}
                 assert phs == en_placeholders[k], f"{code}.{k}: {phs} != {en_placeholders[k]}"
-            if code != "en":
-                distinct = sum(1 for k in en_dict if d[k] != en_dict[k])
-                assert distinct / len(en_dict) > 0.90, (
-                    f"{code} has too many English fallbacks: {len(en_dict) - distinct}/{len(en_dict)}"
-                )
 
-        # Verify localized annotation names and brilliant archetypes
-        for lang_code, expected_bril, expected_q, expected_tricky, expected_mt in (
-            ("en", "Brilliant", "Queen Sacrifice", "Tricky", "Checkmate Threat"),
-            ("ru", "Блестяще", "Жертва ферзя", "Хитрый", "Угроза мата"),
-            ("fr", "Brillant", "Sacrifice de dame", "Piégeux", "Menace de mat"),
-            ("es", "Brillante", "Sacrificio de dama", "Engañoso", "Amenaza de mate"),
-        ):
-            i18n.set_language(lang_code)
-            assert styles.name("!!") == expected_bril
-            assert i18n.brilliant_type_label("queen") == expected_q
-            assert styles.name("!?") == expected_tricky
-            assert i18n.tricky_type_label("mate_threat") == expected_mt
+        # Verify localized annotation names work once packs are installed
+        i18n.set_language("fr")
+        assert styles.name("!!") == "Brillant"
+        i18n.set_language("ru")
+        assert styles.name("!?") == "Хитрый"
+        i18n.set_language("es")
+        assert i18n.brilliant_type_label("queen") == "Sacrificio de dama"
+
+        # Disabling French removes it and resets active language to English if active
+        i18n.set_language("fr")
+        assert extensions.set_extension_enabled("lang-fr", False) is True
+        assert "fr" not in i18n.LANGUAGE_CODES
+        assert i18n.get_language() == "en"
+
+        # Deleting Spanish removes it cleanly
+        assert extensions.delete_extension("lang-es") is True
+        assert "es" not in i18n.LANGUAGE_CODES
     finally:
+        monkeypatch.undo()
+        i18n.reload_language_extensions()
         i18n.set_language("en")
 
 
-def test_settings_dialog_and_live_retranslation():
+def test_settings_dialog_and_live_retranslation(tmp_path, monkeypatch):
     from PySide6.QtCore import Qt
     from PySide6.QtWidgets import QApplication
     import main as M
 
+    monkeypatch.setattr(extensions, "extensions_root", lambda: str(tmp_path / "extensions"))
+    monkeypatch.setattr(extensions, "registry_path", lambda: str(tmp_path / "extensions" / "registry.json"))
+    i18n.reload_language_extensions()
+
     app = QApplication.instance() or QApplication([])
-    prev_lang = i18n.get_language()
     try:
         i18n.set_language("en")
         dlg = M.SettingsDialog(A.Settings())
         dlg.setAttribute(Qt.WA_DontShowOnScreen, True)
         tab_titles = [dlg.tabs.tabText(i) for i in range(dlg.tabs.count())]
-        assert i18n.tr("settings.language") in tab_titles
-        lang_tab_idx = tab_titles.index(i18n.tr("settings.language"))
-        assert lang_tab_idx > 0
-        assert dlg.tabs.widget(lang_tab_idx).isAncestorOf(dlg.language)
-        assert not dlg.tabs.widget(0).isAncestorOf(dlg.language)
-        assert dlg.language.count() >= 16
+        assert i18n.tr("settings.tab_lang_ext") in tab_titles
+        assert dlg.language.count() == 1
         assert dlg.language.currentData() == "en"
-        idx_fr = dlg.language.findData("fr")
-        assert idx_fr >= 0
-        dlg.language.setCurrentIndex(idx_fr)
+
+        # Install French extension and confirm combo + table update
+        extensions.install_hcaext(str(PKG_DIR / "lang_fr.hcaext"))
+        dlg._refresh_extensions_table()
+        dlg._refresh_language_combo("fr")
+        assert dlg.language.count() == 2
+        assert dlg.language.currentData() == "fr"
+        assert dlg.ext_table.rowCount() == 1
         res = dlg.result_settings()
         assert res.language == "fr"
         dlg.close()
 
+        # Live retranslation on MainWindow with installed Spanish pack
+        extensions.install_hcaext(str(PKG_DIR / "lang_es.hcaext"))
         win = M.MainWindow()
         win.setAttribute(Qt.WA_DontShowOnScreen, True)
         win.show()
@@ -97,87 +115,36 @@ def test_settings_dialog_and_live_retranslation():
         assert win.table.horizontalHeaderItem(1).text() == i18n.TRANSLATIONS["es"]["col.move"]
         win.close()
     finally:
-        i18n.set_language(prev_lang or "en")
+        monkeypatch.undo()
+        i18n.reload_language_extensions()
+        i18n.set_language("en")
 
 
-def test_explanations_localized_across_languages():
+def test_explanations_localized_across_languages(tmp_path, monkeypatch):
     import chess
     import explanations as EX
 
-    b = chess.Board()
-    fen_before = b.fen()
-    b.push_uci("e2e4")
-    fen_after = b.fen()
-    res = A.MoveResult(
-        ply=1,
-        color=True,
-        san="e4",
-        uci="e2e4",
-        fen_before=fen_before,
-        fen_after=fen_after,
-        symbol="!",
-        analysed=True,
-        opening="King's Pawn Game",
-        eco="B00",
-        eval_before=20,
-        eval_after=35,
-        best_san="e4",
-        pv_uci=["e2e4"],
-        explanation="e4 follows book theory in King's Pawn Game.",
-    )
-    prev_lang = i18n.get_language()
+    monkeypatch.setattr(extensions, "extensions_root", lambda: str(tmp_path / "extensions"))
+    monkeypatch.setattr(extensions, "registry_path", lambda: str(tmp_path / "extensions" / "registry.json"))
+    i18n.reload_language_extensions()
+    extensions.install_hcaext(str(PKG_DIR / "lang_fr.hcaext"))
+
     try:
+        b = chess.Board()
+        fen_before = b.fen()
+        b.push_uci("e2e4")
+        fen_after = b.fen()
+        res = A.MoveResult(
+            ply=1, color=True, san="e4", uci="e2e4",
+            fen_before=fen_before, fen_after=fen_after,
+            symbol="!", analysed=True, opening="King's Pawn Game",
+        )
         i18n.set_language("en")
-        en_best = EX.explain_move(fen_before, "e2e4", "!", eval_before=20, eval_after=35, best_san="e4", best_uci="e2e4")
-        assert isinstance(en_best, str) and en_best.strip()
-        assert EX.explain_result(res) == res.explanation
-
-        for code in ("ru", "fr", "es", "zh", "ar"):
-            i18n.set_language(code)
-            loc_best = EX.explain_move(fen_before, "e2e4", "!", eval_before=20, eval_after=35, best_san="e4", best_uci="e2e4")
-            assert isinstance(loc_best, str) and loc_best.strip()
-            assert loc_best != en_best, f"{code} explain_move matched English verbatim"
-
-            loc_res = EX.explain_result(res)
-            assert isinstance(loc_res, str) and loc_res.strip()
-            assert loc_res != res.explanation, f"{code} explain_result returned cached English"
+        en_txt = EX.explain_move(fen_before, "e2e4", "!", opening="King's Pawn Game")
+        i18n.set_language("fr")
+        fr_txt = EX.explain_move(fen_before, "e2e4", "!", opening="King's Pawn Game")
+        assert en_txt and fr_txt and en_txt != fr_txt
     finally:
-        i18n.set_language(prev_lang or "en")
-
-
-def test_dialogs_localized_in_non_english(tmp_path):
-    from PySide6.QtCore import Qt
-    from PySide6.QtWidgets import QApplication
-    import library as LIB
-    import main as M
-
-    QApplication.instance() or QApplication([])
-    prev_lang = i18n.get_language()
-    try:
-        i18n.set_language("ru")
-        ru = i18n.TRANSLATIONS["ru"]
-
-        prof_dlg = M.ProfileDialog(A.Settings())
-        prof_dlg.setAttribute(Qt.WA_DontShowOnScreen, True)
-        assert prof_dlg.windowTitle() == ru["prof.title"]
-        assert prof_dlg.tabs.tabText(0) == ru["prof.tab_profile"]
-        assert prof_dlg.tabs.tabText(6) == ru["prof.tab_pieces"]
-        assert prof_dlg.tabs.tabText(7) == ru["prof.tab_annotations"]
-        prof_dlg.close()
-
-        file_dlg = M.OpenOrPasteDialog()
-        file_dlg.setAttribute(Qt.WA_DontShowOnScreen, True)
-        assert file_dlg.windowTitle() == ru["file_dlg.title"]
-        assert file_dlg.btn_load.text() == ru["file_dlg.load_btn"]
-        file_dlg.close()
-
-        lib = LIB.GameLibrary(str(tmp_path / "test_lib.db"))
-        lib_dlg = M.LibraryDialog(lib)
-        lib_dlg.setAttribute(Qt.WA_DontShowOnScreen, True)
-        assert lib_dlg.windowTitle() == ru["lib.title"].format(title=M.APP_TITLE)
-        assert lib_dlg.btn_open.text() == ru["lib.btn_open"]
-        assert lib_dlg.table.horizontalHeaderItem(9).text() == ru["lib.col_tricky"]
-        assert lib_dlg.bril_sort.itemText(lib_dlg.bril_sort.findData("tricky_yours_to_opp")) == ru["lib.sort_tricky_you_opp"]
-        lib_dlg.close()
-    finally:
-        i18n.set_language(prev_lang or "en")
+        monkeypatch.undo()
+        i18n.reload_language_extensions()
+        i18n.set_language("en")

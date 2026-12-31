@@ -4,11 +4,11 @@
 
   # Holly's Chess Analyzer
 
-  **Free, open-source offline chess game review & PGN analyzer for Windows powered by Stockfish 19 — featuring Brilliant (`!!`), Great (`!`), and Tricky (`!?`) move classifications, natural-language move explanations, accuracy & rating estimates, a saved games library, and 16 languages.**
+  **Free, open-source offline chess game review & PGN analyzer for Windows & Linux powered by Stockfish 19 — featuring Brilliant (`!!`), Great (`!`), and Tricky (`!?`) move classifications, natural-language move explanations, accuracy & rating estimates, a saved games library, F11 fullscreen, and downloadable `.hcaext` Languages & Extensions.**
 
-  ![Version](https://img.shields.io/badge/Version-v1.16.0-7a66f4?style=for-the-badge)
+  ![Version](https://img.shields.io/badge/Version-v1.20.0-7a66f4?style=for-the-badge)
   ![Downloads](https://img.shields.io/github/downloads/Flopper1-1/chess-analyzer/total?style=for-the-badge&color=26c2a3)
-  ![Platform](https://img.shields.io/badge/Platform-Windows%20.EXE-0078D6?style=for-the-badge)
+  ![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20Web-0078D6?style=for-the-badge)
   ![Engine](https://img.shields.io/badge/Stockfish-19%20Universal-d32f2f?style=for-the-badge)
   ![UI](https://img.shields.io/badge/GUI-PySide6-41cd52?style=for-the-badge)
   ![License](https://img.shields.io/badge/License-GPLv3-blue?style=for-the-badge)
@@ -42,8 +42,8 @@
   </tr>
   <tr>
     <td width="50%">
-      <h3>🖥️ 100% Offline Windows Desktop App</h3>
-      Download as a single standalone Windows executable (<code>Holly's Chess Analyzer.exe</code>) with Stockfish 19 bundled—no internet connection, no cloud queues, and no subscriptions required.
+      <h3>🖥️ 100% Offline Windows &amp; Linux Desktop App</h3>
+      Runs as a standalone Windows executable (<code>Holly's Chess Analyzer.exe</code>) with Stockfish 19 bundled, or natively on <b>Linux</b> (Ubuntu/Debian/Fedora/Arch) with Python, PySide6, and system Stockfish—no cloud queues or subscriptions required.
     </td>
     <td width="50%">
       <h3>📈 Evaluation Bar, Graph &amp; Accuracy</h3>
@@ -56,8 +56,8 @@
       Every move displays board-aware explanations detailing checkmate threats, forks, pins, skewers, hanging pieces, and stronger alternatives—plus interactive board piece dragging to explore alternate lines live.
     </td>
     <td width="50%">
-      <h3>🎨 16 Languages &amp; Theme Customizer</h3>
-      Switch live between <b>16 languages</b> (English, Russian, French, Spanish, German, Portuguese, Italian, Polish, Dutch, Turkish, Ukrainian, Chinese, Japanese, Korean, Hindi, Arabic), plus custom app icons, 8+ annotation packs, sound packs, board tiles, backgrounds, and piece sets.
+      <h3>🧩 Languages &amp; Extensions (<code>.hcaext</code>)</h3>
+      Starts cleanly with English built in. Download any of the 15 additional language packs, themes, piece sets, annotation packs, sounds, app icons, or add-ons from the <a href="https://flopper1-1.github.io/chess-analyzer/extensions.html">Extensions page</a> and manage or uninstall them anytime.
     </td>
   </tr>
 </table>
@@ -90,7 +90,16 @@
 2. Double-click to launch—Stockfish 19, ECO opening data, themes, and all 16 languages are already bundled inside.
 3. Open any `.pgn` file or paste PGN/FEN text (`Ctrl+O`) to run a full game review offline.
 
-### Running from Source (Desktop)
+### Running on Linux (Ubuntu / Debian)
+```bash
+sudo apt update && sudo apt install -y stockfish python3-pip
+git clone https://github.com/Flopper1-1/chess-analyzer.git
+cd chess-analyzer
+pip install -r requirements.txt
+python3 main.py
+```
+
+### Running from Source (Windows)
 ```powershell
 git clone https://github.com/Flopper1-1/chess-analyzer.git
 cd chess-analyzer
@@ -118,6 +127,7 @@ python main.py
 | <kbd>F2</kbd> | Rename current game (in main window or library) |
 | <kbd>Ctrl</kbd> + <kbd>O</kbd> | Open PGN file |
 | <kbd>Ctrl</kbd> + <kbd>S</kbd> | Save analysed game to Library |
+| <kbd>F11</kbd> | Toggle fullscreen mode (`Esc` exits on desktop) |
 | <kbd>Ctrl</kbd> + <kbd>L</kbd> | Open Saved Games Library |
 
 ---

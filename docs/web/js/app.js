@@ -20,10 +20,10 @@ import {
   resolveRatingSystem,
   summarizeAccuracy,
   toCanonicalElo,
-} from './classify.js?v=1.19.1';
-import { StockfishWasmEngine } from './engine.js?v=1.19.1';
-import { WebGameLibrary } from './library.js?v=1.19.1';
-import { applyDomTranslations, getStoredLanguage, populateLanguageSelect, trWeb } from './web_i18n.js?v=1.19.1';
+} from './classify.js?v=1.20.0';
+import { StockfishWasmEngine } from './engine.js?v=1.20.0';
+import { WebGameLibrary } from './library.js?v=1.20.0';
+import { applyDomTranslations, getStoredLanguage, populateLanguageSelect, trWeb } from './web_i18n.js?v=1.20.0';
 
 const SAMPLE_TRICKY_PGN = `[Event "Blackburne Shilling Trap Demo"]
 [Site "Holly's Chess Analyzer Web"]
@@ -2258,8 +2258,24 @@ function buildSetupPalette() {
     };
     btn.addEventListener('dragstart', (e) => {
       state.setupPaletteDrag = code;
-      e.dataTransfer?.setData('text/plain', code);
-      btn.click();
+      if (e.dataTransfer) {
+        e.dataTransfer.setData('text/plain', code);
+        e.dataTransfer.effectAllowed = 'copy';
+        const dragImg = document.createElement('img');
+        dragImg.src = `./web/assets/pieces/${PIECE_ASSET[code]}`;
+        dragImg.width = 48;
+        dragImg.height = 48;
+        dragImg.style.cssText = 'position:fixed;top:-9999px;left:-9999px;width:48px;height:48px;pointer-events:none;background:transparent;border:none;box-shadow:none;';
+        document.body.appendChild(dragImg);
+        try {
+          e.dataTransfer.setDragImage(dragImg, 24, 24);
+        } catch { /* fallback to browser default */ }
+        requestAnimationFrame(() => dragImg.remove());
+      }
+      state.setupBrush = code;
+      wrap.querySelectorAll('.setup-piece-btn').forEach((n) => n.classList.remove('active'));
+      el('btnSetupErase')?.classList.remove('active');
+      btn.classList.add('active');
     });
     btn.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'mouse') return;
@@ -2427,6 +2443,22 @@ el('btnSetupAnalyze')?.addEventListener('click', () => {
 
 el('btnSocials')?.addEventListener('click', () => {
   el('modalSocials')?.classList.remove('hidden');
+});
+
+function toggleWebFullscreen() {
+  if (!document.fullscreenElement) {
+    document.documentElement.requestFullscreen?.().catch(() => {});
+  } else {
+    document.exitFullscreen?.().catch(() => {});
+  }
+}
+
+el('btnFullscreen')?.addEventListener('click', toggleWebFullscreen);
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'F11') {
+    e.preventDefault();
+    toggleWebFullscreen();
+  }
 });
 
 el('inputPgnFile').onchange = async (e) => {
