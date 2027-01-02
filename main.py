@@ -5883,6 +5883,50 @@ class UpdateErrorDialog(QDialog):
             webbrowser.open(url)
 
 
+class DonationNoteDialog(QDialog):
+    """Modal displaying Holly's handwritten note on donations."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(i18n.tr("socials.donation_title"))
+        self.setModal(True)
+        self.setMinimumWidth(440)
+        lay = QVBoxLayout(self)
+        lay.setSpacing(12)
+        lay.setContentsMargins(18, 18, 18, 16)
+
+        note_card = QFrame(self)
+        note_card.setObjectName("DonationNoteCard")
+        note_card.setStyleSheet(
+            "QFrame#DonationNoteCard {"
+            "  background: #f6f0e4;"
+            "  border: 1px solid #d5c7ae;"
+            "  border-radius: 10px;"
+            "}"
+        )
+        card_lay = QVBoxLayout(note_card)
+        card_lay.setContentsMargins(24, 22, 24, 22)
+
+        self.note_label = QLabel(i18n.tr("socials.donation_msg"))
+        self.note_label.setWordWrap(True)
+        self.note_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.note_label.setStyleSheet(
+            "background: transparent;"
+            "color: #241f1b;"
+            "font-family: 'Segoe Print', 'Gabriola', 'Comic Sans MS', cursive;"
+            "font-size: 15px;"
+        )
+        card_lay.addWidget(self.note_label)
+        lay.addWidget(note_card)
+
+        btn_row = QHBoxLayout()
+        btn_row.addStretch(1)
+        close_btn = QPushButton(i18n.tr("btn.close"))
+        close_btn.clicked.connect(self.accept)
+        btn_row.addWidget(close_btn)
+        lay.addLayout(btn_row)
+
+
 class SocialsDialog(QDialog):
     """Dialog showing official Holly's Chess Analyzer social media links."""
 
@@ -5912,6 +5956,12 @@ class SocialsDialog(QDialog):
             btn.setToolTip(url)
             btn.clicked.connect(lambda _=False, u=url: self._open(u))
             lay.addWidget(btn)
+
+        self.btn_donation = QPushButton(f"{i18n.tr('socials.donation')}  —  {i18n.tr('socials.donation_hint')}")
+        self.btn_donation.setMinimumHeight(38)
+        self.btn_donation.setCursor(Qt.PointingHandCursor)
+        self.btn_donation.clicked.connect(lambda _=False: DonationNoteDialog(self).exec())
+        lay.addWidget(self.btn_donation)
 
         btn_row = QHBoxLayout()
         btn_row.addStretch(1)

@@ -11,8 +11,8 @@
   <link rel="icon" type="image/png" href="./web/icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./web/css/app.css?v=1.20.1" />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./web/css/app.css?v=1.22.1" />
 </head>
 <body>
   <div class="app-shell">
@@ -414,10 +414,27 @@
           <a class="social-link-btn" href="https://x.com/HollysChess" target="_blank" rel="noopener"><span>X</span><span class="social-handle">@HollysChess</span></a>
           <a class="social-link-btn" href="https://www.tiktok.com/@hollyschessanalyzer" target="_blank" rel="noopener"><span>TikTok</span><span class="social-handle">@hollyschessanalyzer</span></a>
           <a class="social-link-btn" href="https://www.youtube.com/channel/UCzLolSwpRwZAObt2s7olgSQ" target="_blank" rel="noopener"><span>YouTube</span><span class="social-handle">Holly's Chess Analyzer</span></a>
+          <button class="social-link-btn" id="btnDonation" type="button"><span data-i18n="socials.donation">Donation</span><span class="social-handle" data-i18n="socials.donation_hint">A note from Holly</span></button>
         </div>
       </div>
       <div class="modal-footer">
         <button class="tb-btn" data-close="modalSocials" type="button" data-i18n="lib.close">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Donation Note -->
+  <div class="modal-backdrop hidden" id="modalDonation" role="dialog" aria-modal="true" aria-labelledby="modalDonationTitle">
+    <div class="modal" style="max-width:460px;">
+      <div class="modal-header">
+        <h2 id="modalDonationTitle" data-i18n="socials.donation_title">Donation</h2>
+        <button class="modal-close" data-close="modalDonation" type="button" aria-label="Close">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="donation-note-card" data-i18n="socials.donation_msg">I currently do not accept donations, however if you could spread the word and recommend Holly's Chess Analyzer that would mean the world to me. Thank you for using my app -Holly</div>
+      </div>
+      <div class="modal-footer">
+        <button class="tb-btn" data-close="modalDonation" type="button" data-i18n="lib.close">Close</button>
       </div>
     </div>
   </div>

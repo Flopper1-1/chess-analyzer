@@ -125,10 +125,22 @@ def test_qt_dialogs_and_empty_board_safety():
     assert "UPD-SSL-EXPIRED" in ed.details_edit.toPlainText()
     ed.close()
 
-    # SocialsDialog initializes cleanly
+    # SocialsDialog initializes cleanly and includes Donation tab + verbatim note
+    donation_msg = "I currently do not accept donations, however if you could spread the word and recommend Holly's Chess Analyzer that would mean the world to me. Thank you for using my app -Holly"
     soc = M.SocialsDialog()
     soc.setAttribute(Qt.WA_DontShowOnScreen, True)
+    assert hasattr(soc, "btn_donation")
     soc.close()
+    don = M.DonationNoteDialog()
+    don.setAttribute(Qt.WA_DontShowOnScreen, True)
+    assert don.note_label.text() == donation_msg
+    don.close()
+    assert "donation" not in updater.CURRENT_CHANGELOG.lower()
+    for web_doc in ("index.html", "app.html"):
+        wtxt = (ROOT / "docs" / web_doc).read_text(encoding="utf-8")
+        assert 'id="btnDonation"' in wtxt
+        assert 'id="modalDonation"' in wtxt
+        assert donation_msg in wtxt
 
     # BoardWidget safely paints an empty board in setup mode
     bw = M.BoardWidget()

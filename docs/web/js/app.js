@@ -23,7 +23,7 @@ import {
 } from './classify.js?v=1.20.1';
 import { StockfishWasmEngine } from './engine.js?v=1.20.1';
 import { WebGameLibrary } from './library.js?v=1.20.1';
-import { applyDomTranslations, getStoredLanguage, populateLanguageSelect, trWeb } from './web_i18n.js?v=1.20.1';
+import { applyDomTranslations, getStoredLanguage, populateLanguageSelect, trWeb } from './web_i18n.js?v=1.22.1';
 
 const SAMPLE_TRICKY_PGN = `[Event "Blackburne Shilling Trap Demo"]
 [Site "Holly's Chess Analyzer Web"]
@@ -2443,6 +2443,10 @@ el('btnSetupAnalyze')?.addEventListener('click', () => {
 
 el('btnSocials')?.addEventListener('click', () => {
   el('modalSocials')?.classList.remove('hidden');
+});
+
+el('btnDonation')?.addEventListener('click', () => {
+  el('modalDonation')?.classList.remove('hidden');
 });
 
 function toggleWebFullscreen() {
